@@ -271,7 +271,8 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
         </Aviso>
       )}
 
-      {/* Black Friday + duelo */}
+      {/* Black Friday + duelo: some quando a campanha acaba */}
+      {naBlack && (
       <div className="grid gap-4 lg:grid-cols-5">
         <Cartao titulo="🖤 Black Friday" className="lg:col-span-3" acao={<span className="text-xs text-slate-500">11/11 a 30/11</span>}>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -304,6 +305,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
           <PlacarDuelo beija={{ votos: votos['beija-flor'], ...vendasDuelo['beija-flor'] }} viradouro={{ votos: votos.viradouro, ...vendasDuelo.viradouro }} />
         </Cartao>
       </div>
+      )}
 
       {/* Gráfico */}
       <section id="grafico">
@@ -311,7 +313,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
           titulo="Faturamento (pedidos pagos)"
           acao={
             <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-white p-0.5 text-sm">
-              {(Object.keys(GRAFICOS) as Grafico[]).map((g) => (
+              {(Object.keys(GRAFICOS) as Grafico[]).filter((g) => g !== 'bf' || naBlack).map((g) => (
                 <Link key={g} href={`/painel?grafico=${g}#grafico`} scroll={false} className={`rounded-md px-3 py-1 ${grafico === g ? 'bg-[#0B1B34] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>
                   {GRAFICOS[g]}
                 </Link>
