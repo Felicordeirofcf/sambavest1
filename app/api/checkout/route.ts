@@ -23,6 +23,7 @@ const METODOS: Record<string, { gateway: string; titulo: string; desconto: numbe
 };
 
 import { descontoPixAtual, DESCONTO_PIX_PADRAO } from '../../../lib/pix';
+import { documentoValido } from '../../../lib/documento';
 import { registrarFalha } from '../../../lib/automacao/monitor';
 import { marcarConvertido } from '../../../lib/automacao/abandono';
 
@@ -86,28 +87,38 @@ export async function POST(request: Request) {
       telefone: txt(cliente?.telefone),
       numeroDocumento: txt(cliente?.numeroDocumento),
       endereco: txt(cliente?.endereco),
-      numero: txt(cliente?.numero) || 'S/N',
+      numero: txt(cliente?.numero),
       complemento: txt(cliente?.complemento),
       bairro: txt(cliente?.bairro),
       cidade: txt(cliente?.cidade),
       cep: txt(cliente?.cep),
-      uf: txt(cliente?.uf) || 'RJ',
+      uf: txt(cliente?.uf).toUpperCase(),
     };
 
-    const documentoValido = [11, 14].includes(clienteFinal.numeroDocumento.replace(/\D/g, '').length);
+    // Confere os digitos verificadores, nao so o tamanho: CPF errado virava cobranca
+    // que a AppMax recusava depois, com o cliente achando que a loja falhou.
+    const docOk = documentoValido(clienteFinal.numeroDocumento);
     const cepValido = clienteFinal.cep.replace(/\D/g, '').length === 8;
     const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clienteFinal.email);
+    const ufValida = /^[A-Z]{2}$/.test(clienteFinal.uf);
     if (
       !clienteFinal.nome ||
       !emailValido ||
-      !documentoValido ||
       !cepValido ||
       !clienteFinal.endereco ||
+      !clienteFinal.numero ||
+      !ufValida ||
       !clienteFinal.bairro ||
       !clienteFinal.cidade
     ) {
       return NextResponse.json(
-        { success: false, error: 'Preencha nome, e-mail, CPF/CNPJ e endereço completo com CEP válido.' },
+        { success: false, error: 'Preencha nome, e-mail, endereço completo (com número), bairro, cidade, estado e CEP válidos.' },
+        { status: 400 }
+      );
+    }
+    if (!docOk) {
+      return NextResponse.json(
+        { success: false, error: 'CPF ou CNPJ inválido. Confira os números e tente de novo.' },
         { status: 400 }
       );
     }
@@ -214,6 +225,11 @@ export async function POST(request: Request) {
     const gratis = freteGratis(cotacao, subtotalProdutos, pecas, produtos.map((p) => p.name));
     const valorFrete = gratis ? 0 : centavos(cotacao.price);
 
+    // O numero da casa tambem vai no endereco padrao do WooCommerce, e nao so no
+    // metadado _billing_number: pedido editado a mao no wp-admin nao preenche o
+    // metadado, e a etiqueta saia "S/N" (foi o que aconteceu no pedido #1170).
+    const ruaComNumero = `${clienteFinal.endereco}, ${clienteFinal.numero}`;
+
     // 🛍️ PEDIDO CRIADO COMO CONVIDADO (Garante acesso direto à chave de pagamento sem login)
     const wcOrderPayload: any = {
       customer_id: 0,
@@ -223,7 +239,7 @@ export async function POST(request: Request) {
       billing: {
         first_name: firstName,
         last_name: lastName,
-        address_1: clienteFinal.endereco,
+        address_1: ruaComNumero,
         address_2: clienteFinal.complemento,
         city: clienteFinal.cidade,
         state: clienteFinal.uf,
@@ -235,7 +251,7 @@ export async function POST(request: Request) {
       shipping: {
         first_name: firstName,
         last_name: lastName,
-        address_1: clienteFinal.endereco,
+        address_1: ruaComNumero,
         address_2: clienteFinal.complemento,
         city: clienteFinal.cidade,
         state: clienteFinal.uf,
@@ -245,9 +261,16 @@ export async function POST(request: Request) {
       line_items: lineItems,
       shipping_lines: [
         {
+          // method_id segue 'flat_rate' porque e o metodo que existe de fato no
+          // WooCommerce; o servico real do Melhor Envio vai no meta da linha e em
+          // _sv_melhorenvio_servico, para a etiqueta sair na transportadora certa.
           method_id: 'flat_rate',
           method_title: gratis ? `${cotacao.name} (FRETE GRÁTIS)` : cotacao.name,
           total: valorFrete.toFixed(2),
+          meta_data: [
+            { key: '_melhorenvio_servico_id', value: String(cotacao.id) },
+            { key: '_melhorenvio_servico_nome', value: cotacao.name },
+          ],
         },
       ],
       meta_data: [

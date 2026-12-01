@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useCartStore } from '../../store/cartStore';
+import { documentoValido } from '../../lib/documento';
 import ShippingCalculator from '../../components/product/ShippingCalculator';
 import { ganhaFreteGratis, type ShippingQuote } from '../../lib/shipping';
 import Link from 'next/link';
@@ -303,6 +304,8 @@ export default function CheckoutPage() {
       : (telLimpo.length === 10 || (telLimpo.length === 11 && telLimpo[2] === '9')) && /^[1-9][1-9]/.test(telLimpo);
     if (!telOk) faltando.push('Telefone / WhatsApp com DDD (celular: DDD + 9 + 8 números)');
     if (![11, 14].includes(docLimpo.length)) faltando.push('CPF (11 números) ou CNPJ (14 números)');
+    else if (!documentoValido(docLimpo))
+      faltando.push('CPF/CNPJ válido (confira os números: algum dígito está errado)');
     if (cepLimpo.length !== 8) faltando.push('CEP com 8 números');
     if (formData.uf.length !== 2) faltando.push('Estado (UF)');
     if (!formData.endereco.trim()) faltando.push('Endereço');
@@ -392,8 +395,10 @@ export default function CheckoutPage() {
       console.log("🔗 URL de pagamento gerada:", data.paymentUrl);
 
       if (data.paymentUrl) {
-        clearCart();
-        // Redirecionamento forçado para a página de pagamento gerada
+        // A sacola só é esvaziada quando o navegador realmente sai desta página.
+        // Antes limpávamos antes de redirecionar: se a página de pagamento falhasse,
+        // o cliente voltava para uma sacola vazia e desistia da compra.
+        window.addEventListener('pagehide', () => clearCart(), { once: true });
         setTimeout(() => {
           window.location.assign(data.paymentUrl);
         }, 150);
