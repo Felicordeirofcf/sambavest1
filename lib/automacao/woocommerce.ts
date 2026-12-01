@@ -198,6 +198,14 @@ export function enderecoEntrega(pedido: WcPedido) {
     numero = '';
   }
 
+  // Desde dez/26 o checkout grava "Rua X, 123" em address_1 além do metadado, para o
+  // número sobreviver a edição manual do pedido. Aqui tiramos a repetição, senão a
+  // etiqueta sairia "Rua X, 123, 123".
+  if (numero) {
+    const fim = new RegExp(`,\\s*${numero.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`);
+    rua = rua.replace(fim, '').trim();
+  }
+
   return {
     nome: `${end.first_name || ''} ${end.last_name || ''}`.trim(),
     rua,
