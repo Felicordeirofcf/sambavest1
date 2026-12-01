@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { podeOtimizar } from '../../lib/imagem';
 import { descontoPixAtual } from '../../lib/pix';
+import { ehRetro } from '../../lib/shipping';
 import { useRouter } from 'next/navigation';
 
 export default function ProductCard({ product }: { product: any }) {
@@ -212,6 +213,12 @@ export default function ProductCard({ product }: { product: any }) {
             </span>
           </div>
           )}
+
+          {/* A condição do frete grátis precisa ficar explícita já na vitrine,
+              para ninguém achar que são 2 camisas pelo preço de uma. */}
+          <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wide text-[#0B1B34]/70">
+            🚚 {ehRetro(product?.name) ? 'Frete grátis nesta camisa' : 'Frete grátis levando 2 camisas'}
+          </span>
         </div>
       </Link>
     </div>
