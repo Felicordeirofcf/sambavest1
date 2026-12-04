@@ -38,6 +38,8 @@ type Slide = {
   title: string;
   subtitle: string;
   image: string;
+  /** Versao 16:9 pensada pro celular; quando existe, substitui a imagem larga em telas pequenas. */
+  imageMobile?: string;
   ctaText: string;
   ctaHref: string;
   fullImage?: boolean;
@@ -51,6 +53,7 @@ const slides: Slide[] = [
     title: 'Grande Rio 2027 — Sankofa Tabon, camisa oficial por R$ 99,00',
     subtitle: '',
     image: '/products/hero-grande-rio-2027.jpg',
+    imageMobile: '/products/hero-grande-rio-2027-mobile.jpg',
     ctaText: 'Garanta a sua',
     ctaHref: '/produto/camisa-grande-rio-enredo-2027-sankofa-tabon',
     fullImage: true,
@@ -99,6 +102,17 @@ export default function HeroCarousel() {
                 // 🚀 USANDO ASPECT RATIO DINÂMICO
                 className="relative block aspect-[16/9] w-full md:aspect-[21/9]"
               >
+                {slide.imageMobile && (
+                  <Image
+                    src={slide.imageMobile}
+                    alt={slide.title}
+                    fill
+                    priority={i === 0}
+                    fetchPriority={i === 0 ? 'high' : 'auto'}
+                    sizes="100vw"
+                    className="object-cover bg-[#09090A] md:hidden"
+                  />
+                )}
                 <Image
                   src={slide.image}
                   alt={slide.title}
@@ -106,7 +120,9 @@ export default function HeroCarousel() {
                   priority={i === 0} // Mantém o pré-carregamento do Next.js
                   fetchPriority={i === 0 ? 'high' : 'auto'} // 🚀 MÁGICA AQUI: Força o Google no 4G a baixar essa imagem antes de tudo!
                   sizes="100vw"
-                  className="object-contain bg-[#0B1B34] transition-transform duration-[10000ms] hover:scale-105"
+                  className={`object-contain bg-[#0B1B34] transition-transform duration-[10000ms] hover:scale-105 ${
+                    slide.imageMobile ? 'hidden md:block' : ''
+                  }`}
                 />
 
                 {slide.poster && <PosterOverlay title={slide.poster.title} cta={slide.poster.cta} />}
