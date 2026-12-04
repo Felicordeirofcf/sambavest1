@@ -67,6 +67,8 @@ async function montarOfertas(): Promise<OfertaCombo[]> {
 
   const ofertas = await Promise.all(
     antigas.map(async (p): Promise<OfertaCombo | null> => {
+      // "– VARIAÇÕES" é organização interna do Woo; na loja o cliente não precisa ver.
+      const nome = p.name.replace(/\s*[-–]\s*VARIAÇÕES\s*$/i, '').trim();
       const imagem = p.images?.[0]?.src || '';
       const link = `${config.siteUrl}/produto/${p.slug}`;
 
@@ -75,7 +77,7 @@ async function montarOfertas(): Promise<OfertaCombo[]> {
       if (p.type !== 'variable') {
         const preco = Number(p.price || p.regular_price || 0);
         return {
-          nome: p.name,
+          nome,
           link,
           imagem,
           precoCheio: preco,
@@ -115,7 +117,7 @@ async function montarOfertas(): Promise<OfertaCombo[]> {
 
       const precos = modelos.flatMap((m) => m.tamanhos.map((t) => t.preco));
       return {
-        nome: p.name,
+        nome,
         link,
         imagem,
         precoCheio: Math.min(...precos),
