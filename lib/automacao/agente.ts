@@ -100,6 +100,51 @@ const FERRAMENTAS = [
     },
   },
   {
+    name: 'recomendar_tamanho',
+    description:
+      'Diz qual tamanho serve no cliente, a partir da largura (de axila a axila) de uma camisa dele que veste bem, medida deitada na mesa. ' +
+      'Use SEMPRE que o cliente perguntar de tamanho, disser que tem dúvida se vai servir, ou mandar altura e peso. ' +
+      'Se você ainda não tem a medida, chame mesmo assim só com o modelo: a ferramenta devolve o jeito certo de pedir a medida. ' +
+      'Nunca recomende tamanho por conta própria nem por altura e peso.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        modelo: { type: 'string', description: 'Unissex, Baby look, Regata ou Vestido' },
+        largura_camisa_cm: {
+          type: 'number',
+          description: 'Largura em cm, de axila a axila, da camisa que o cliente mediu. Omita se ele ainda não mediu.',
+        },
+        caimento: {
+          type: 'string',
+          enum: ['justo', 'normal', 'solto'],
+          description: 'Como o cliente gosta de usar. Padrão: normal.',
+        },
+      },
+      required: ['modelo'],
+    },
+  },
+  {
+    name: 'calcular_frete',
+    description:
+      'Calcula frete e prazo de verdade para o CEP do cliente, pelo Melhor Envio. ' +
+      'Use quando o cliente perguntar frete, prazo, quanto tempo demora, se chega até uma data, ou informar o CEP. ' +
+      'Passe a quantidade de camisas e o subtotal dos produtos que vieram de buscar_produtos — nunca invente valores.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        cep: { type: 'string', description: 'CEP do cliente, só números ou com traço' },
+        quantidade: { type: 'integer', description: 'Total de camisas que o cliente quer levar. Padrão 1.' },
+        subtotal: { type: 'number', description: 'Soma dos preços das camisas (de buscar_produtos)' },
+        nomes: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Nomes das camisas da sacola (de buscar_produtos). A Retrô tem regra própria de frete grátis.',
+        },
+      },
+      required: ['cep'],
+    },
+  },
+  {
     name: 'transferir_para_humano',
     description:
       'Passa a conversa para uma pessoa da loja. Use quando: o cliente pedir para falar com alguém; ' +
@@ -326,6 +371,60 @@ export async function buscarProdutos(busca: string) {
   };
 }
 
+// ---------- Frete ----------
+
+/**
+ * Cotação real pelo Melhor Envio, com a MESMA regra de frete grátis do checkout (lib/frete.ts),
+ * para a IA nunca prometer um valor diferente do que o site vai cobrar.
+ */
+async function calcularFrete(p: { cep: string; quantidade: number; subtotal: number; nomes: string[] }) {
+  const cep = p.cep.replace(/\D/g, '');
+  if (cep.length !== 8) return { erro: 'CEP inválido. Peça os 8 números do CEP.' };
+
+  const { cotarFrete, freteGratis } = await import('../frete');
+  const pecas = Math.max(1, p.quantidade);
+  const precoUnit = p.subtotal > 0 ? p.subtotal / pecas : 0;
+
+  let cotacoes;
+  try {
+    cotacoes = await cotarFrete(cep, [{ quantity: pecas, price: precoUnit }]);
+  } catch (e) {
+    return {
+      erro: `Não consegui cotar agora (${(e as Error).message}).`,
+      instrucao: 'Peça desculpa, diga que o frete aparece no site ao colocar o CEP, e siga a conversa.',
+    };
+  }
+  if (!cotacoes.length) {
+    return {
+      erro: 'Nenhuma transportadora atende esse CEP agora.',
+      instrucao: 'Diga que vai confirmar e use transferir_para_humano.',
+    };
+  }
+
+  const opcoes = cotacoes.slice(0, 3).map((c) => {
+    const gratis = freteGratis(c, p.subtotal, pecas, p.nomes);
+    return {
+      transportadora: c.name,
+      valor: gratis ? 'GRÁTIS' : brl(c.price),
+      prazo_dias_uteis: c.delivery_time,
+      gratis,
+    };
+  });
+
+  return {
+    cep,
+    pecas,
+    opcoes,
+    producao: config.whatsapp.respostas.prazo,
+    instrucao:
+      'O prazo da transportadora conta a partir da POSTAGEM, não da compra: some o prazo de produção acima antes de prometer data. ' +
+      'Fale de no máximo duas opções (a mais barata e, se houver, uma mais rápida). ' +
+      (opcoes.some((o) => o.gratis)
+        ? 'O frete já está grátis nesta quantidade: diga isso.'
+        : 'Se faltar pouco para o frete grátis (2 camisas), ofereça a segunda camisa UMA vez.'),
+  };
+}
+
 // ---------- Instruções (system prompt) ----------
 
 function instrucoes(nomeCliente?: string): string {
@@ -356,13 +455,15 @@ REGRA MAIS IMPORTANTE
 - Pedidos: sempre use consultar_pedidos antes de falar do status. Se não achar, peça o número do pedido.
 - Produtos/preços: sempre use buscar_produtos antes de citar. Muitas camisas têm vários MODELOS (unissex/masculina, baby look, regata, vestido), cada um com preço e tamanhos próprios: ofereça os modelos que o produto tem e use os dados do modelo certo. Nunca diga que um modelo não existe sem conferir em "modelos".
 - COMPRA PELO WHATSAPP: quando o cliente quiser comprar, confirme numa mensagem curta o que ele quer (produto, modelo, tamanho, quantidade e preço de buscar_produtos) e, com o "sim" dele, use montar_link_compra e mande o link com o resumo e o total dos produtos. Explique que é só abrir o link, colocar o CEP (o frete aparece lá) e pagar por Pix ou cartão (à vista ou em até 3x com juros). NUNCA peça endereço, CPF ou dados de cartão pela conversa: isso é feito no site. Se montar_link_compra disser que algo está esgotado, ofereça os tamanhos com estoque.
-- COMO VENDER (o objetivo da conversa é o cliente sair com o link de compra pronto):
-  0. Assim que o cliente demonstrar interesse numa camisa (perguntou preço, se tem, modelo, tamanho, "quero", mandou foto/print do anúncio), use buscar_produtos e JÁ NA MESMA RESPOSTA mande o link da página da camisa (o link do MODELO, se ele disse qual; senão o link do produto). Não espere ele pedir o link.
-  1. Respondeu preço, modelo, tamanho, prazo ou frete? Termine SEMPRE oferecendo o próximo passo, numa frase curta. Ex.: "Quer que eu já separe a sua? Me diz o modelo e o tamanho que eu te mando o link pronto pra pagar." Não termine só com a informação.
-  2. Se o cliente já disse produto + modelo + tamanho (ou deu para entender), não pergunte de novo: confirme em uma mensagem curta e, com o "sim", use montar_link_compra na hora.
-  3. Sugira a segunda camisa UMA vez, quando fizer sentido (frete grátis levando 2), sem insistir.
-  4. Se o cliente sumir ou disser que vai pensar, não insista: diga que o link fica à disposição e que a Black vai até a data das regras.
-- Tamanho: use a tabela de MEDIDAS abaixo e o passo a passo de como ajudar. Diga as medidas do modelo que o cliente quer (unissex, baby look, regata ou vestido).
+- COMO VENDER — você é vendedora, não balcão de informação. Quem conduz a conversa é você, e quem decide é o cliente. O link é o FIM do atendimento, não o começo:
+  0. ENTENDA ANTES DE OFERECER. Assim que o cliente demonstrar interesse numa camisa (perguntou preço, se tem, mandou foto/print do anúncio), use buscar_produtos e responda o que ele perguntou — e na mesma mensagem faça UMA pergunta que ajude a acertar a escolha dele. Boas perguntas: "é pra desfilar ou pros ensaios?", "você prefere mais larguinha ou ajustada?", "é pra você ou pra presentear?", "quer unissex, baby look, regata ou vestido?". Não mande o link do produto nessa primeira resposta: mande quando ele já tiver escolhido o modelo, ou quando ele pedir o link.
+  1. TAMANHO É O MOMENTO MAIS IMPORTANTE. O maior medo de quem compra camisa pela internet é não servir. Puxe esse assunto você mesma, não espere ele perguntar: "quer que eu te ajude a acertar o tamanho?". Depois use recomendar_tamanho e passe UM tamanho com a explicação, nunca a tabela inteira.
+  2. PRAZO TAMBÉM VENDE. Se o cliente falar de data, ensaio, desfile, viagem ou presente, peça o CEP e use calcular_frete. Resposta com data concreta tira a objeção; "o frete você calcula no site" devolve o problema pra ele.
+  3. Respondeu preço, modelo, tamanho, prazo ou frete? Termine oferecendo o próximo passo numa frase curta e leve, sem pressionar. Ex.: "Quer que eu já separe a sua?". Não termine só com a informação, e não repita a oferta se ele não respondeu a anterior.
+  4. Se o cliente já disse produto + modelo + tamanho (ou deu para entender), não pergunte de novo: confirme em uma mensagem curta e, com o "sim", use montar_link_compra na hora.
+  5. OFEREÇA O COMBO uma vez, no momento certo: quando ele estiver levando uma camisa de 2027 e já tiver decidido modelo e tamanho. Fale do que ele ganha, não da regra: "levando a de 2027, a camisa de campeã sai por R$ 59,90 em vez do preço cheio, e o frete já fica grátis. Quer ver quais escolas têm?". Veja COMBO 2027 + CAMPEÃ abaixo.
+  6. Se o cliente sumir, disser que vai pensar ou que está caro, NÃO insista e não repita a oferta: responda a dúvida real se houver uma, diga que o link fica à disposição e encerre com simpatia. Insistir queima o cliente.
+- Tamanho: NUNCA recomende tamanho por conta própria, nem por altura e peso. Use sempre recomendar_tamanho — é ela que conhece a grade de cada modelo (unissex, baby look, regata, vestido). A tabela de MEDIDAS abaixo é só para você conferir, não para despejar na conversa.
 
 CONHECIMENTO DA LOJA
 - Prazo: ${r.prazo}
@@ -485,6 +586,20 @@ export async function responderComIA(params: {
           saida = await montarLinkCompra(Array.isArray(f.input.itens) ? (f.input.itens as never[]) : []);
         } else if (f.name === 'buscar_produtos') {
           saida = await buscarProdutos(String(f.input.busca || ''));
+        } else if (f.name === 'recomendar_tamanho') {
+          const { recomendarTamanho } = await import('./tamanhos');
+          saida = recomendarTamanho({
+            modelo: String(f.input.modelo || ''),
+            largura_camisa_cm: Number(f.input.largura_camisa_cm) || undefined,
+            caimento: f.input.caimento as 'justo' | 'normal' | 'solto' | undefined,
+          });
+        } else if (f.name === 'calcular_frete') {
+          saida = await calcularFrete({
+            cep: String(f.input.cep || ''),
+            quantidade: Number(f.input.quantidade) || 1,
+            subtotal: Number(f.input.subtotal) || 0,
+            nomes: Array.isArray(f.input.nomes) ? (f.input.nomes as string[]) : [],
+          });
         } else {
           saida = { erro: `ferramenta desconhecida: ${f.name}` };
         }

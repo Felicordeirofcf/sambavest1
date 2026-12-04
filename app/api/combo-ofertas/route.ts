@@ -1,0 +1,144 @@
+// Ofertas do combo: as camisas de enredo antigas (2025/2026) que valem a vaga de combo.
+//
+// Serve o bump do checkout (components/checkout/BumpCombo.tsx). Devolve a VARIAÇÃO de cada
+// tamanho, porque a sacola guarda o id da variação e é por ele que /api/checkout confere preço
+// e estoque. O desconto em si NÃO vem daqui: quem aplica é lib/combo.ts, na sacola e no servidor.
+import { NextResponse } from 'next/server';
+import { wc } from '../../../lib/automacao/woocommerce';
+import { PRECO_COMBO_ANTIGA } from '../../../lib/combo';
+import { config } from '../../../lib/automacao/config';
+
+export const dynamic = 'force-dynamic';
+
+const RE_ANTIGA = /\b20(25|26)\b/;
+const RE_NOVA = /\b2027\b/;
+const MAX_OFERTAS = 6;
+
+type WcProduto = {
+  id: number;
+  type?: string;
+  name: string;
+  slug: string;
+  price: string;
+  regular_price: string;
+  stock_status: string;
+  images?: { src: string }[];
+};
+
+type WcVariacao = {
+  id: number;
+  price: string;
+  stock_status: string;
+  attributes: { name: string; option: string }[];
+  image?: { src: string };
+};
+
+export type OfertaCombo = {
+  nome: string;
+  link: string;
+  imagem: string;
+  /** Preço cheio mais baixo do produto, só para mostrar o "de / por". */
+  precoCheio: number;
+  precoCombo: number;
+  modelos: {
+    modelo: string;
+    tamanhos: { id: number; tamanho: string; preco: number }[];
+  }[];
+};
+
+const normalizar = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const ORDEM = ['PP', 'P', 'M', 'G', 'GG', 'XG', 'XGG', 'EXG', 'EXGG'];
+const ordenar = (a: string, b: string) => {
+  const ia = ORDEM.indexOf(a.toUpperCase());
+  const ib = ORDEM.indexOf(b.toUpperCase());
+  return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+};
+
+let cache: { em: number; ofertas: OfertaCombo[] } | null = null;
+
+async function montarOfertas(): Promise<OfertaCombo[]> {
+  const lista = await wc<WcProduto[]>('/products?status=publish&per_page=100');
+
+  const antigas = lista
+    .filter((p) => RE_ANTIGA.test(p.name) && !RE_NOVA.test(p.name))
+    .filter((p) => p.stock_status !== 'outofstock')
+    .filter((p) => Number(p.price || p.regular_price || 0) > PRECO_COMBO_ANTIGA)
+    .slice(0, MAX_OFERTAS);
+
+  const ofertas = await Promise.all(
+    antigas.map(async (p): Promise<OfertaCombo | null> => {
+      const imagem = p.images?.[0]?.src || '';
+      const link = `${config.siteUrl}/produto/${p.slug}`;
+
+      // Produto simples: não tem variação, então não entra no bump (a sacola precisa de um id
+      // que o checkout saiba conferir, e aqui o id do próprio produto serve).
+      if (p.type !== 'variable') {
+        const preco = Number(p.price || p.regular_price || 0);
+        return {
+          nome: p.name,
+          link,
+          imagem,
+          precoCheio: preco,
+          precoCombo: PRECO_COMBO_ANTIGA,
+          modelos: [{ modelo: 'Único', tamanhos: [{ id: p.id, tamanho: 'Único', preco }] }],
+        };
+      }
+
+      let vs: WcVariacao[];
+      try {
+        vs = await wc<WcVariacao[]>(`/products/${p.id}/variations?per_page=100`);
+      } catch {
+        return null; // sem variações não dá para adicionar à sacola com segurança
+      }
+
+      const attr = (v: WcVariacao, re: RegExp) =>
+        v.attributes.find((a) => re.test(normalizar(a.name)))?.option || '';
+
+      const grupos = new Map<string, { id: number; tamanho: string; preco: number }[]>();
+      for (const v of vs) {
+        if (v.stock_status === 'outofstock') continue;
+        const preco = Number(v.price || 0);
+        if (!(preco > PRECO_COMBO_ANTIGA)) continue;
+        const modelo = attr(v, /modelo|tipo|model/) || 'Único';
+        const tamanho = attr(v, /tamanho|size/) || 'Único';
+        grupos.set(modelo, [...(grupos.get(modelo) || []), { id: v.id, tamanho, preco }]);
+      }
+
+      const modelos = [...grupos.entries()]
+        .map(([modelo, tamanhos]) => ({
+          modelo,
+          tamanhos: tamanhos.sort((a, b) => ordenar(a.tamanho, b.tamanho)),
+        }))
+        .filter((m) => m.tamanhos.length > 0);
+
+      if (!modelos.length) return null;
+
+      const precos = modelos.flatMap((m) => m.tamanhos.map((t) => t.preco));
+      return {
+        nome: p.name,
+        link,
+        imagem,
+        precoCheio: Math.min(...precos),
+        precoCombo: PRECO_COMBO_ANTIGA,
+        modelos,
+      };
+    })
+  );
+
+  return ofertas.filter((o): o is OfertaCombo => o !== null);
+}
+
+export async function GET() {
+  try {
+    if (cache && Date.now() - cache.em < 5 * 60_000) {
+      return NextResponse.json({ ok: true, ofertas: cache.ofertas });
+    }
+    const ofertas = await montarOfertas();
+    cache = { em: Date.now(), ofertas };
+    return NextResponse.json({ ok: true, ofertas });
+  } catch (e) {
+    // O bump é um extra: se o Woo falhar, o checkout segue sem ele.
+    console.error('[combo-ofertas]', (e as Error).message);
+    return NextResponse.json({ ok: false, ofertas: [] });
+  }
+}
