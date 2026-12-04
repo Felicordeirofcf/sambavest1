@@ -5,6 +5,7 @@ export async function generateStaticParams() {
   return [];
 }
 
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import ProductCard from '../../../components/product/ProductCard';
 import { mapaLimitado } from '../../../lib/limite';
@@ -109,6 +110,55 @@ async function getProdutosWooCommercePorCategoria(categorySlug: string) {
     console.error('❌ Erro ao carregar produtos da categoria:', error);
     return [];
   }
+}
+
+/**
+ * Metadados por categoria. Sem isto, /categoria/* herdava o titulo generico do site
+ * e nao disputava buscas como "camisa de enredo 2027" ou "camisa grande rio".
+ */
+const SEO: Record<string, { titulo: string; descricao: string }> = {
+  todos: {
+    titulo: 'Todas as Camisas de Enredo',
+    descricao:
+      'Todas as camisas oficiais de enredo da Samba Vest: Grande Rio, Beija-Flor, Viradouro e Salgueiro. Do P ao XGG, frete gratis levando 2 camisas.',
+  },
+  'carnaval-2027': {
+    titulo: 'Camisas de Enredo Carnaval 2027',
+    descricao:
+      'Camisas oficiais dos enredos do Carnaval 2027: Grande Rio (Sankofa Tabon), Beija-Flor (Zeneida) e Viradouro (Grio). Produto licenciado, tecido leve, frete gratis levando 2 camisas.',
+  },
+  'camisas-de-escola-de-samba': {
+    titulo: 'Camisas Oficiais de Escola de Samba',
+    descricao:
+      'Camisas oficiais licenciadas das escolas de samba do Grupo Especial do Rio. Enredos 2025 e 2027, do P ao XGG, entrega para todo o Brasil.',
+  },
+  'campeas-do-carnaval': {
+    titulo: 'Camisas das Campeas do Carnaval',
+    descricao:
+      'Camisas oficiais das escolas campeas do Carnaval. Estampas de enredo licenciadas, tecido leve, entrega para todo o Brasil.',
+  },
+};
+
+export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+  const { slug } = await Promise.resolve(params);
+  const chave = slug || 'todos';
+  const dados = SEO[chave] ?? {
+    titulo: chave.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+    descricao:
+      'Camisas oficiais de enredo das escolas de samba. Tecido leve, do P ao XGG, frete gratis levando 2 camisas.',
+  };
+  const url = `https://sambavest.com/categoria/${chave}`;
+  return {
+    title: `${dados.titulo} | Samba Vest`,
+    description: dados.descricao,
+    alternates: { canonical: url },
+    openGraph: {
+      type: 'website',
+      url,
+      title: `${dados.titulo} | Samba Vest`,
+      description: dados.descricao,
+    },
+  };
 }
 
 export default async function CategoryPage({ params }: { params: { slug: string } }) {
