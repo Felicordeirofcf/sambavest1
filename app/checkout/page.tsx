@@ -9,6 +9,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { podeOtimizar } from '../../lib/imagem';
 import { descontoPixItem } from '../../lib/pix';
+import { calcularCombo } from '../../lib/combo';
 import { marcarEtapa, origemAtual } from '../../components/analytics/Etapa';
 import { rastrear, dadosItens } from '../../lib/pixel';
 
@@ -263,6 +264,15 @@ export default function CheckoutPage() {
   const activeItems = getActiveItems();
   
   const subtotal = activeItems.reduce((acc: number, item: any) => acc + (item.price * item.quantity), 0);
+
+  // Combo 2027 + antiga: mesma conta que o servidor faz em /api/checkout (lib/combo.ts).
+  const combos = calcularCombo(
+    activeItems.map((i: any) => ({ name: i.name, price: i.price, quantity: i.quantity }))
+  );
+  const descontoCombo = combos.reduce(
+    (acc: number, linha, i: number) => acc + linha.unidades * (activeItems[i].price - linha.preco),
+    0
+  );
   
   // 💰 Desconto do Pix, item a item: produtos de preço já promocional ficam de fora (lib/pix.ts).
   // A sacola não guarda SKU, então aqui casa pelo nome; quem cobra de verdade é o servidor,
@@ -270,17 +280,19 @@ export default function CheckoutPage() {
   const isPixSelected = paymentMethod === 'appmax_pix';
   const descontoPix = isPixSelected
     ? activeItems.reduce(
-        (acc: number, item: any) =>
-          acc + item.price * item.quantity * descontoPixItem({ name: item.name }),
+        (acc: number, item: any, i: number) =>
+          acc +
+          item.price * (item.quantity - combos[i].unidades) * descontoPixItem({ name: item.name }),
         0
       )
     : 0;
+
   const pctPix = subtotal > 0 ? descontoPix / subtotal : 0;
   // true quando todos os itens da sacola tem o mesmo desconto (nenhum de fora)
   const descontoUniforme =
     activeItems.length > 0 &&
     activeItems.every((i: any) => descontoPixItem({ name: i.name }) === descontoPixItem({ name: activeItems[0].name }));
-  const subtotalComDesconto = subtotal - descontoPix;
+  const subtotalComDesconto = subtotal - descontoCombo - descontoPix;
 
   // O frete grátis depende do subtotal atual (ex.: trocar Pix por cartão muda o subtotal),
   // então recalcula aqui com a mesma regra do servidor.
@@ -564,7 +576,7 @@ export default function CheckoutPage() {
               {activeItems.length === 0 ? (
                 <p className="text-xs text-gray-500 py-4">Seu carrinho está vazio.</p>
               ) : (
-                activeItems.map((item: any) => (
+                activeItems.map((item: any, i: number) => (
                   <div key={`${item.id}-${item.size}`} className="flex gap-4 py-4 border-b last:border-0">
                     <Image src={item.image} width={80} height={96} unoptimized={!podeOtimizar(item.image)} alt={item.name} className="w-20 h-24 object-contain bg-[#FAF7EF] p-1" />
                     <div className="flex-1 flex flex-col justify-between">
@@ -576,10 +588,20 @@ export default function CheckoutPage() {
                         <p className="text-xs text-gray-500 mt-1">Tamanho: {item.size}</p>
                         <p className="text-xs text-gray-500 italic">Qtd: {item.quantity}</p>
                       </div>
-                      <p className="text-sm font-bold text-[#1E2233]">
-                        R$ {(isPixSelected ? item.price * (1 - descontoPixItem({ name: item.name })) : item.price).toFixed(2).replace('.', ',')}
-                        {isPixSelected && descontoPixItem({ name: item.name }) > 0 && <span className="text-[10px] text-emerald-600 ml-1 font-normal">(pix)</span>}
-                      </p>
+                      {combos[i].unidades >= item.quantity ? (
+                        <p className="text-sm font-bold text-[#1E2233]">
+                          <span className="text-xs font-normal text-gray-400 line-through mr-2">
+                            R$ {item.price.toFixed(2).replace('.', ',')}
+                          </span>
+                          R$ {combos[i].preco.toFixed(2).replace('.', ',')}
+                          <span className="text-[10px] text-[#C8102E] ml-1 font-bold">(combo)</span>
+                        </p>
+                      ) : (
+                        <p className="text-sm font-bold text-[#1E2233]">
+                          R$ {(isPixSelected ? item.price * (1 - descontoPixItem({ name: item.name })) : item.price).toFixed(2).replace('.', ',')}
+                          {isPixSelected && descontoPixItem({ name: item.name }) > 0 && <span className="text-[10px] text-emerald-600 ml-1 font-normal">(pix)</span>}
+                        </p>
+                      )}
                     </div>
                   </div>
                 ))
@@ -596,6 +618,13 @@ export default function CheckoutPage() {
                   <span>Subtotal</span>
                   <span>R$ {subtotal.toFixed(2).replace('.', ',')}</span>
                 </div>
+
+                {descontoCombo > 0 && (
+                  <div className="flex justify-between text-sm font-bold text-[#C8102E]">
+                    <span>Combo 2027 + antiga</span>
+                    <span>- R$ {descontoCombo.toFixed(2).replace('.', ',')}</span>
+                  </div>
+                )}
 
                 {isPixSelected && descontoPix > 0 && (
                   <div className="flex justify-between text-emerald-600 font-medium">

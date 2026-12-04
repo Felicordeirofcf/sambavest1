@@ -5,6 +5,7 @@ import Image from 'next/image';
 import ProductCard from '../components/product/ProductCard';
 import HeroCarousel from '../components/home/HeroCarousel';
 import AboutAtelie from '../components/home/AboutAtelie';
+import ComboSection from '../components/home/ComboSection';
 import InstagramReels from '../components/home/InstagramReels'; // 📱 Importação da seção de Reels do Instagram
 import { mapaLimitado } from '../lib/limite';
 
@@ -236,6 +237,9 @@ export default async function HomePage() {
             </Link>
           </div>
         </section>
+
+        {/* Combos: entram depois da vitrine 2027, quando o cliente já viu as camisas e os preços */}
+        <ComboSection />
 
         {/* 📱 Seção de Reels do Instagram logo após as camisas */}
         <InstagramReels />
