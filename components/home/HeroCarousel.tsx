@@ -47,6 +47,15 @@ type Slide = {
 
 const slides: Slide[] = [
   {
+    badge: 'Grande Rio 2027',
+    title: 'Grande Rio 2027 — Sankofa Tabon, camisa oficial por R$ 99,00',
+    subtitle: '',
+    image: '/products/hero-grande-rio-2027.jpg',
+    ctaText: 'Garanta a sua',
+    ctaHref: '/produto/camisa-grande-rio-enredo-2027-sankofa-tabon',
+    fullImage: true,
+  },
+  {
     badge: 'Samba Vest',
     title: 'A Paixão que Veste a Sua Escola!',
     subtitle: '',
