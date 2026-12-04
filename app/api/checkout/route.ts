@@ -23,6 +23,7 @@ const METODOS: Record<string, { gateway: string; titulo: string; desconto: numbe
 };
 
 import { descontoPixAtual, descontoPixItem, DESCONTO_PIX_PADRAO } from '../../../lib/pix';
+import { calcularCombo } from '../../../lib/combo';
 import { documentoValido } from '../../../lib/documento';
 import { registrarFalha } from '../../../lib/automacao/monitor';
 import { marcarConvertido } from '../../../lib/automacao/abandono';
@@ -176,7 +177,12 @@ export async function POST(request: Request) {
     // Pix: 10% fora da Black Friday, 0% durante (o preço já é o da Black).
     // O desconto é por item: produtos de preço já promocional ficam de fora (lib/pix.ts).
     const metodoTemDesconto = metodo.desconto > 0;
-    const lineItems = produtos.map((p) => {
+    // Combo: levando uma camisa 2027, cada antiga sai por PRECO_COMBO_ANTIGA (lib/combo.ts).
+    // Calculado aqui, no servidor, a partir do preço do WooCommerce --- o navegador não decide.
+    const combos = calcularCombo(
+      produtos.map((p) => ({ name: p.name, price: Number(p.price), quantity: quantidades.get(p.id)! }))
+    );
+    const lineItems = produtos.map((p, indice) => {
       const preco = Number(p.price);
       if (p.status !== 'publish' || !p.purchasable || p.stock_status === 'outofstock' || !(preco > 0)) {
         throw new ErroCheckout(`"${p.name}" não está disponível para compra no momento.`);
@@ -193,7 +199,12 @@ export async function POST(request: Request) {
       const quantity = quantidades.get(p.id)!;
       const cheio = centavos(preco * quantity);
       const descontoDoItem = metodoTemDesconto ? descontoPixItem({ sku: p.sku, name: p.name }) : 0;
-      const comDesconto = centavos(cheio * (1 - descontoDoItem));
+      // As unidades que entram no combo já saem com preço promocional e não acumulam Pix;
+      // as que sobram seguem no preço cheio, com o desconto do Pix normalmente.
+      const combo = combos[indice];
+      const noCombo = centavos(combo.preco * combo.unidades);
+      const fora = centavos(preco * (quantity - combo.unidades) * (1 - descontoDoItem));
+      const comDesconto = centavos(noCombo + fora);
       subtotalProdutos += comDesconto;
       const parentId = Number(p.parent_id || 0);
       return {

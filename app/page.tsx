@@ -5,6 +5,7 @@ import Image from 'next/image';
 import ProductCard from '../components/product/ProductCard';
 import HeroCarousel from '../components/home/HeroCarousel';
 import AboutAtelie from '../components/home/AboutAtelie';
+import ComboSection from '../components/home/ComboSection';
 import InstagramReels from '../components/home/InstagramReels'; // 📱 Importação da seção de Reels do Instagram
 import { mapaLimitado } from '../lib/limite';
 
@@ -154,6 +155,9 @@ export default async function HomePage() {
         <div className="w-full">
           <HeroCarousel />
         </div>
+
+        {/* Combos: camisa 2027 + camisa de campeã por um preço fechado */}
+        <ComboSection />
 
         {/* Banners de Categorias com Duas Imagens por Card */}
         <section className="w-full max-w-7xl mx-auto px-4 py-8 md:py-12">
