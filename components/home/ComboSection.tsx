@@ -71,7 +71,15 @@ export default async function ComboSection() {
   if (combos.length === 0) return null;
 
   return (
-    <section className="w-full bg-[#0B1B34] py-12 md:py-16">
+    <section className="relative w-full bg-[#0B1B34] py-12 md:py-16">
+      {/* Faixa kente separando a seção do banner, que também é escuro */}
+      <div
+        className="absolute inset-x-0 top-0 h-1.5"
+        style={{
+          backgroundImage:
+            'repeating-linear-gradient(90deg,#C8102E 0 14px,#F4A024 14px 28px,#1B7A3E 28px 42px)',
+        }}
+      />
       <div className="mx-auto max-w-7xl px-4">
         <div className="mb-8 text-center md:mb-10">
           <span className="inline-block rounded-full bg-[#C8102E] px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-white">
