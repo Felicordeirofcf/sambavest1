@@ -156,6 +156,9 @@ export default async function HomePage() {
           <HeroCarousel />
         </div>
 
+        {/* Combos: logo abaixo do banner, é a oferta que o cliente precisa ver primeiro */}
+        <ComboSection />
+
         {/* Banners de Categorias com Duas Imagens por Card */}
         <section className="w-full max-w-7xl mx-auto px-4 py-8 md:py-12">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
@@ -237,9 +240,6 @@ export default async function HomePage() {
             </Link>
           </div>
         </section>
-
-        {/* Combos: entram depois da vitrine 2027, quando o cliente já viu as camisas e os preços */}
-        <ComboSection />
 
         {/* 📱 Seção de Reels do Instagram logo após as camisas */}
         <InstagramReels />
