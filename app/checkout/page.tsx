@@ -10,6 +10,7 @@ import Image from 'next/image';
 import { podeOtimizar } from '../../lib/imagem';
 import { descontoPixItem } from '../../lib/pix';
 import { calcularCombo } from '../../lib/combo';
+import BumpCombo from '../../components/checkout/BumpCombo';
 import { marcarEtapa, origemAtual } from '../../components/analytics/Etapa';
 import { rastrear, dadosItens } from '../../lib/pixel';
 
@@ -607,6 +608,15 @@ export default function CheckoutPage() {
                 ))
               )}
             </div>
+
+            <BumpCombo
+              itens={activeItems.map((i: { id: number | string; name: string; price: number; quantity: number }) => ({
+                id: i.id,
+                name: i.name,
+                price: i.price,
+                quantity: i.quantity,
+              }))}
+            />
           </div>
 
           <div className="w-full lg:w-[400px] space-y-6">
