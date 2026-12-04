@@ -11,7 +11,7 @@ import { PRECO_COMBO_ANTIGA } from '../../lib/combo';
 const PARES: { nova: number; antiga: number }[] = [
   { nova: 1195, antiga: 873 }, // Grande Rio 2027  +  Viradouro 2025
   { nova: 823, antiga: 631 },  // Beija-Flor 2027  +  Salgueiro 2025 (Laila)
-  { nova: 804, antiga: 888 },  // Viradouro 2027   +  Salgueiro 2025 (De Corpo Fechado)
+  { nova: 804, antiga: 873 },  // Viradouro 2027   +  Viradouro 2025 (mesma escola)
 ];
 
 type Prod = { id: number; name: string; slug: string; price: number; imagem: string };
