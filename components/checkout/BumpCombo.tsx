@@ -88,10 +88,12 @@ export default function BumpCombo({ itens }: { itens: ItemSacola[] }) {
         </h3>
       </div>
       <p className="mb-5 text-xs text-gray-500">
-        Você tem {vagas === 1 ? 'uma camisa' : `${vagas} camisas`} do Carnaval 2027 na sacola
-        {vagas === 1 ? '' : ''}, então {vagas === 1 ? 'uma camisa antiga sai' : `até ${vagas} camisas antigas saem`} por
-        R$ {reais(PRECO_COMBO_ANTIGA)} no lugar do preço cheio. O desconto entra sozinho — não precisa de cupom. E com
-        duas camisas o frete sai grátis.
+        Pela sua camisa do Carnaval 2027,{' '}
+        {vagas === 1
+          ? 'mais uma camisa de enredo antiga sai'
+          : `mais ${vagas} camisas de enredo antigas saem`}{' '}
+        por R$ {reais(PRECO_COMBO_ANTIGA)} no lugar do preço cheio. O desconto entra sozinho — não precisa de cupom. E
+        com duas camisas o frete sai grátis.
       </p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -119,7 +121,7 @@ export default function BumpCombo({ itens }: { itens: ItemSacola[] }) {
               )}
 
               <div className="flex min-w-0 flex-1 flex-col">
-                <p className="truncate text-xs font-bold uppercase leading-snug text-[#1E2233]">
+                <p className="line-clamp-2 text-xs font-bold uppercase leading-snug text-[#1E2233]">
                   {oferta.nome}
                 </p>
 
