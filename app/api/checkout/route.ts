@@ -36,6 +36,8 @@ type ProdutoWc = {
   id: number;
   parent_id?: number;
   name: string;
+  /** Usado para saber se o produto fica de fora do desconto do Pix (lib/pix.ts). */
+  sku?: string;
   status: string;
   price: string;
   purchasable: boolean;
