@@ -8,7 +8,7 @@
 // o desconto do Pix. As unidades que sobram (sem vaga de combo) seguem no preco cheio
 // e continuam com o Pix normalmente.
 
-export const PRECO_COMBO_ANTIGA = 69.9;
+export const PRECO_COMBO_ANTIGA = 59.9;
 
 /** O nome do produto carrega o ano do enredo; e o unico dado que a sacola guarda alem de id e preco. */
 const RE_NOVA = /\b2027\b/;
