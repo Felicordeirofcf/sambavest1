@@ -31,7 +31,7 @@ export function regrasComerciais(agora = Date.now()): string {
   const black = faseBF(agora) === 'durante';
   const pix = black
     ? 'Pix (aprovação na hora) ou cartão de crédito. Durante a Black Friday não há desconto extra no Pix: o preço da Black já é o preço final.'
-    : `Pix (aprovação na hora, com ${Math.round(DESCONTO_PIX_PADRAO * 100)}% de desconto no site) ou cartão de crédito.`;
+    : `Pix (aprovação na hora, com ${Math.round(DESCONTO_PIX_PADRAO * 100)}% de desconto no site) ou cartão de crédito. EXCEÇÃO: a camisa da Grande Rio 2027 (Sankofa Tabon) está com preço de lançamento e NÃO tem o desconto do Pix — o preço dela é o mesmo em Pix e cartão.`;
   return [
     `PAGAMENTO: ${pix} Cartão de crédito à vista ou em até 3x COM juros do cartão (o valor de cada parcela aparece na tela de pagamento, antes de confirmar). Nunca diga "sem juros". Não há boleto no site.`,
     `FRETE: calculado no carrinho/checkout pelo CEP, para todo o Brasil. Levando 2 camisas ou mais (ou acima de ${brl(FRETE_GRATIS_A_PARTIR_DE)} em produtos), a opção de frete mais barata sai GRÁTIS: use isso para sugerir a segunda camisa. A camisa Retrô (Viradouro Retrô 80 anos) tem frete grátis mesmo sozinha. Não informe valor de frete: peça para calcular no site com o CEP.`,

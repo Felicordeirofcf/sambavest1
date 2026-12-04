@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { useCartStore } from '../../../store/cartStore';
 import ShippingCalculator from '../../../components/product/ShippingCalculator';
 import { rastrear, dadosItens } from '../../../lib/pixel';
-import { descontoPixAtual } from '../../../lib/pix';
+import { descontoPixItem } from '../../../lib/pix';
 import { marcarEtapa } from '../../../components/analytics/Etapa';
 import Image from 'next/image';
 import { podeOtimizar } from '../../../lib/imagem';
@@ -308,7 +308,7 @@ export default function ProductClient({ product, modeloUrl = null, black }: { pr
   ) || null, [variantsList, availableModels, selectedModel]);
   const baseProductPrice = Number(varianteDoModelo?.price || product?.price || 0);
   const currentPrice = matchedVariant && Number(matchedVariant.price) > 0 ? Number(matchedVariant.price) : baseProductPrice;
-  const pctPix = descontoPixAtual();
+  const pctPix = descontoPixItem({ sku: (product as any)?.sku, name: product?.name });
   const precoPix = currentPrice * (1 - pctPix);
   // Preço "de" (riscado): o da variação escolhida; antes da escolha, o do produto
   const precoCheio = Number(matchedVariant?.regular_price || varianteDoModelo?.regular_price || product?.regular_price || 0);

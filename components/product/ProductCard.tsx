@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { podeOtimizar } from '../../lib/imagem';
-import { descontoPixAtual } from '../../lib/pix';
+import { descontoPixItem } from '../../lib/pix';
 import { ehRetro } from '../../lib/shipping';
 import { useRouter } from 'next/navigation';
 
@@ -72,7 +72,7 @@ export default function ProductCard({ product }: { product: any }) {
 
   // 💰 Cálculo universal do Desconto Pix (10% OFF)
   const productPrice = Number(product.price || 0);
-  const pctPix = descontoPixAtual();
+  const pctPix = descontoPixItem({ sku: (product as any)?.sku, name: product?.name });
   const precoPix = productPrice * (1 - pctPix);
 
   return (
