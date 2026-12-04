@@ -8,7 +8,7 @@ import { ganhaFreteGratis, type ShippingQuote } from '../../lib/shipping';
 import Link from 'next/link';
 import Image from 'next/image';
 import { podeOtimizar } from '../../lib/imagem';
-import { descontoPixAtual } from '../../lib/pix';
+import { descontoPixItem } from '../../lib/pix';
 import { marcarEtapa, origemAtual } from '../../components/analytics/Etapa';
 import { rastrear, dadosItens } from '../../lib/pixel';
 
@@ -264,10 +264,22 @@ export default function CheckoutPage() {
   
   const subtotal = activeItems.reduce((acc: number, item: any) => acc + (item.price * item.quantity), 0);
   
-  // 💰 Cálculo Dinâmico do Desconto Pix (10% OFF se a opção selecionada for Pix)
+  // 💰 Desconto do Pix, item a item: produtos de preço já promocional ficam de fora (lib/pix.ts).
+  // A sacola não guarda SKU, então aqui casa pelo nome; quem cobra de verdade é o servidor,
+  // que usa o SKU e é a fonte da verdade.
   const isPixSelected = paymentMethod === 'appmax_pix';
-  const pctPix = descontoPixAtual();
-  const descontoPix = isPixSelected ? subtotal * pctPix : 0;
+  const descontoPix = isPixSelected
+    ? activeItems.reduce(
+        (acc: number, item: any) =>
+          acc + item.price * item.quantity * descontoPixItem({ name: item.name }),
+        0
+      )
+    : 0;
+  const pctPix = subtotal > 0 ? descontoPix / subtotal : 0;
+  // true quando todos os itens da sacola tem o mesmo desconto (nenhum de fora)
+  const descontoUniforme =
+    activeItems.length > 0 &&
+    activeItems.every((i: any) => descontoPixItem({ name: i.name }) === descontoPixItem({ name: activeItems[0].name }));
   const subtotalComDesconto = subtotal - descontoPix;
 
   // O frete grátis depende do subtotal atual (ex.: trocar Pix por cartão muda o subtotal),
@@ -522,7 +534,7 @@ export default function CheckoutPage() {
                     className="accent-[#0B1B34]" 
                   />
                   <div>
-                    <span className="block text-sm font-bold text-[#0B1B34]">Pix {pctPix > 0 && <span className="text-xs text-emerald-600 font-bold ml-1">({Math.round(pctPix * 100)}% de Desconto)</span>}</span>
+                    <span className="block text-sm font-bold text-[#0B1B34]">Pix {descontoUniforme && pctPix > 0 && <span className="text-xs text-emerald-600 font-bold ml-1">({Math.round(pctPix * 100)}% de Desconto)</span>}</span>
                     <span className="text-xs text-gray-500">Aprova na hora e gera o QR Code / Copia e Cola.</span>
                   </div>
                 </label>
@@ -565,8 +577,8 @@ export default function CheckoutPage() {
                         <p className="text-xs text-gray-500 italic">Qtd: {item.quantity}</p>
                       </div>
                       <p className="text-sm font-bold text-[#1E2233]">
-                        R$ {(isPixSelected ? item.price * (1 - pctPix) : item.price).toFixed(2).replace('.', ',')}
-                        {isPixSelected && pctPix > 0 && <span className="text-[10px] text-emerald-600 ml-1 font-normal">(pix)</span>}
+                        R$ {(isPixSelected ? item.price * (1 - descontoPixItem({ name: item.name })) : item.price).toFixed(2).replace('.', ',')}
+                        {isPixSelected && descontoPixItem({ name: item.name }) > 0 && <span className="text-[10px] text-emerald-600 ml-1 font-normal">(pix)</span>}
                       </p>
                     </div>
                   </div>
@@ -585,9 +597,10 @@ export default function CheckoutPage() {
                   <span>R$ {subtotal.toFixed(2).replace('.', ',')}</span>
                 </div>
 
-                {isPixSelected && pctPix > 0 && (
+                {isPixSelected && descontoPix > 0 && (
                   <div className="flex justify-between text-emerald-600 font-medium">
-                    <span>Desconto Pix ({Math.round(pctPix * 100)}%)</span>
+                    {/* Só mostra o % quando vale para a sacola toda; com item de fora, o % viraria média */}
+                    <span>Desconto Pix{descontoUniforme ? ` (${Math.round(pctPix * 100)}%)` : ''}</span>
                     <span>- R$ {descontoPix.toFixed(2).replace('.', ',')}</span>
                   </div>
                 )}

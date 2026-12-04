@@ -22,7 +22,7 @@ const METODOS: Record<string, { gateway: string; titulo: string; desconto: numbe
   },
 };
 
-import { descontoPixAtual, DESCONTO_PIX_PADRAO } from '../../../lib/pix';
+import { descontoPixAtual, descontoPixItem, DESCONTO_PIX_PADRAO } from '../../../lib/pix';
 import { documentoValido } from '../../../lib/documento';
 import { registrarFalha } from '../../../lib/automacao/monitor';
 import { marcarConvertido } from '../../../lib/automacao/abandono';
@@ -171,8 +171,9 @@ export async function POST(request: Request) {
     );
 
     let subtotalProdutos = 0;
-    // Pix: 10% fora da Black Friday, 0% durante (o preço já é o da Black)
-    const descontoDoMetodo = metodo.desconto > 0 ? descontoPixAtual() : 0;
+    // Pix: 10% fora da Black Friday, 0% durante (o preço já é o da Black).
+    // O desconto é por item: produtos de preço já promocional ficam de fora (lib/pix.ts).
+    const metodoTemDesconto = metodo.desconto > 0;
     const lineItems = produtos.map((p) => {
       const preco = Number(p.price);
       if (p.status !== 'publish' || !p.purchasable || p.stock_status === 'outofstock' || !(preco > 0)) {
@@ -189,7 +190,8 @@ export async function POST(request: Request) {
       }
       const quantity = quantidades.get(p.id)!;
       const cheio = centavos(preco * quantity);
-      const comDesconto = centavos(cheio * (1 - descontoDoMetodo));
+      const descontoDoItem = metodoTemDesconto ? descontoPixItem({ sku: p.sku, name: p.name }) : 0;
+      const comDesconto = centavos(cheio * (1 - descontoDoItem));
       subtotalProdutos += comDesconto;
       const parentId = Number(p.parent_id || 0);
       return {
