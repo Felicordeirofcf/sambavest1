@@ -10,9 +10,16 @@
 
 export const PRECO_COMBO_ANTIGA = 59.9;
 
+/**
+ * Perfume oficial da Grande Rio levado junto com uma camisa de 2027. Preco cheio R$ 99
+ * (o mesmo da loja oficial da escola), R$ 79,90 dentro do combo.
+ */
+export const PRECO_COMBO_PERFUME = 79.9;
+
 /** O nome do produto carrega o ano do enredo; e o unico dado que a sacola guarda alem de id e preco. */
 const RE_NOVA = /\b2027\b/;
 const RE_ANTIGA = /\b20(25|26)\b/;
+const RE_PERFUME = /perfume|col[oô]nia/i;
 
 export type ItemCombo = {
   name?: string | null;
@@ -25,7 +32,11 @@ export function ehNova(item: { name?: string | null }): boolean {
 }
 
 export function ehAntiga(item: { name?: string | null }): boolean {
-  return RE_ANTIGA.test(item.name || '');
+  return RE_ANTIGA.test(item.name || '') && !ehPerfume(item);
+}
+
+export function ehPerfume(item: { name?: string | null }): boolean {
+  return RE_PERFUME.test(item.name || '');
 }
 
 export type LinhaCombo = {
@@ -41,14 +52,28 @@ export type LinhaCombo = {
  */
 export function calcularCombo(itens: ItemCombo[]): LinhaCombo[] {
   let vagas = itens.reduce((s, i) => s + (ehNova(i) ? i.quantity : 0), 0);
+  const linhas: LinhaCombo[] = itens.map((item) => ({ unidades: 0, preco: item.price }));
 
-  return itens.map((item) => {
-    const vale = ehAntiga(item) && !ehNova(item) && item.price > PRECO_COMBO_ANTIGA;
-    if (!vale || vagas <= 0) return { unidades: 0, preco: item.price };
-    const unidades = Math.min(vagas, item.quantity);
-    vagas -= unidades;
-    return { unidades, preco: PRECO_COMBO_ANTIGA };
-  });
+  /** Preenche as vagas com um tipo de item; nada acontece se nao houver vaga. */
+  const preencher = (
+    elegivel: (item: ItemCombo) => boolean,
+    precoCombo: number
+  ) => {
+    itens.forEach((item, i) => {
+      if (vagas <= 0 || ehNova(item)) return;
+      if (!elegivel(item) || !(item.price > precoCombo)) return;
+      const unidades = Math.min(vagas, item.quantity);
+      vagas -= unidades;
+      linhas[i] = { unidades, preco: precoCombo };
+    });
+  };
+
+  // As antigas primeiro: economizam mais por vaga (R$ 40 contra R$ 19,10 do perfume), entao,
+  // com os dois na sacola, quem fica com a vaga e quem da o maior desconto ao cliente.
+  preencher(ehAntiga, PRECO_COMBO_ANTIGA);
+  preencher(ehPerfume, PRECO_COMBO_PERFUME);
+
+  return linhas;
 }
 
 /** Quanto a sacola inteira economiza com o combo (sem contar Pix nem frete). */

@@ -1,18 +1,29 @@
 // Configuração de Tipagem e Integração de Frete (Melhor Envio / Sistema)
 
-export const FREE_SHIPPING_THRESHOLD = 300; // Ajuste o valor do frete grátis conforme sua preferência
-/** Frete grátis a partir desta quantidade de camisas na sacola (a opção mais barata sai grátis). */
-export const FRETE_GRATIS_PECAS = 2;
+/** Frete grátis a partir deste subtotal de produtos (a opção mais barata sai grátis). */
+export const FREE_SHIPPING_THRESHOLD = 200;
 
 /** Camisa Retrô: a margem aguenta o frete, então sai com frete grátis mesmo sozinha. */
 export const ehRetro = (nome?: string) => /retr[oô]/i.test(nome || '');
 
 /**
- * Regra única do frete grátis (site, checkout e servidor): 2+ camisas, R$ 300+ em produtos,
- * ou pelo menos uma camisa Retrô na sacola (nomes dos itens).
+ * Regra única do frete grátis (site, checkout e servidor): R$ 200+ em produtos, ou pelo menos
+ * uma camisa Retrô na sacola (nomes dos itens).
+ *
+ * Até 05/12 valia também "2 camisas ou mais", a qualquer valor. Saiu porque o frete grátis
+ * comia a margem justamente nos pedidos de duas peças mais baratas — o combo de R$ 158,90, por
+ * exemplo, rendia menos que vender uma camisa sozinha.
+ *
+ * `pecas` continua no argumento porque as telas ainda passam, e para não quebrar chamada antiga.
  */
-export function ganhaFreteGratis(subtotal: number, pecas: number, nomes: string[] = []): boolean {
-  return pecas >= FRETE_GRATIS_PECAS || subtotal >= FREE_SHIPPING_THRESHOLD || nomes.some(ehRetro);
+export function ganhaFreteGratis(subtotal: number, _pecas: number, nomes: string[] = []): boolean {
+  return subtotal >= FREE_SHIPPING_THRESHOLD || nomes.some(ehRetro);
+}
+
+/** Quanto falta para o frete grátis; 0 quando já ganhou. */
+export function faltaParaFreteGratis(subtotal: number, nomes: string[] = []): number {
+  if (nomes.some(ehRetro)) return 0;
+  return Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
 }
 
 export type ShippingQuote = {

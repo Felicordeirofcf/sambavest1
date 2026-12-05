@@ -5,7 +5,7 @@ import { useCartStore } from '../../store/cartStore';
 import Link from 'next/link';
 import Image from 'next/image';
 import { podeOtimizar } from '../../lib/imagem';
-import { FRETE_GRATIS_PECAS, ganhaFreteGratis } from '../../lib/shipping';
+import { faltaParaFreteGratis, ganhaFreteGratis } from '../../lib/shipping';
 
 export default function Minicart() {
   const { items, isOpen, closeCart, removeItem, alterarQuantidade } = useCartStore();
@@ -109,7 +109,7 @@ export default function Minicart() {
                 </p>
               ) : (
                 <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 ring-1 ring-amber-200">
-                  🎁 Falta {FRETE_GRATIS_PECAS - pecas} camisa para ganhar FRETE GRÁTIS
+                  🎁 Faltam R$ {faltaParaFreteGratis(subtotal, items.map((i) => i.name)).toFixed(2).replace('.', ',')} para ganhar FRETE GRÁTIS
                 </p>
               )}
 

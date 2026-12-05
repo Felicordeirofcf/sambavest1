@@ -135,7 +135,7 @@ export default function BumpCombo({
             R$ {reais(PRECO_COMBO_ANTIGA)} no lugar do preço cheio.
           </>
         )}{' '}
-        O desconto entra sozinho — não precisa de cupom. E com duas camisas o frete sai grátis.
+        O desconto entra sozinho — não precisa de cupom.
       </p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
