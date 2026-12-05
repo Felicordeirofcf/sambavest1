@@ -29,6 +29,7 @@ type WcVariacao = {
   id: number;
   price: string;
   stock_status: string;
+  stock_quantity?: number | null;
   attributes: { name: string; option: string }[];
   image?: { src: string };
 };
@@ -42,7 +43,8 @@ export type OfertaCombo = {
   precoCombo: number;
   modelos: {
     modelo: string;
-    tamanhos: { id: number; tamanho: string; preco: number }[];
+    /** estoque: null quando o produto nao controla estoque. */
+    tamanhos: { id: number; tamanho: string; preco: number; estoque: number | null }[];
   }[];
 };
 
@@ -82,7 +84,7 @@ async function montarOfertas(): Promise<OfertaCombo[]> {
           imagem,
           precoCheio: preco,
           precoCombo: PRECO_COMBO_ANTIGA,
-          modelos: [{ modelo: 'Único', tamanhos: [{ id: p.id, tamanho: 'Único', preco }] }],
+          modelos: [{ modelo: 'Único', tamanhos: [{ id: p.id, tamanho: 'Único', preco, estoque: null }] }],
         };
       }
 
@@ -96,14 +98,16 @@ async function montarOfertas(): Promise<OfertaCombo[]> {
       const attr = (v: WcVariacao, re: RegExp) =>
         v.attributes.find((a) => re.test(normalizar(a.name)))?.option || '';
 
-      const grupos = new Map<string, { id: number; tamanho: string; preco: number }[]>();
+      const grupos = new Map<string, { id: number; tamanho: string; preco: number; estoque: number | null }[]>();
       for (const v of vs) {
         if (v.stock_status === 'outofstock') continue;
         const preco = Number(v.price || 0);
         if (!(preco > PRECO_COMBO_ANTIGA)) continue;
         const modelo = attr(v, /modelo|tipo|model/) || 'Único';
         const tamanho = attr(v, /tamanho|size/) || 'Único';
-        grupos.set(modelo, [...(grupos.get(modelo) || []), { id: v.id, tamanho, preco }]);
+        const estoque = typeof v.stock_quantity === 'number' ? v.stock_quantity : null;
+        if (estoque !== null && estoque <= 0) continue;
+        grupos.set(modelo, [...(grupos.get(modelo) || []), { id: v.id, tamanho, preco, estoque }]);
       }
 
       const modelos = [...grupos.entries()]

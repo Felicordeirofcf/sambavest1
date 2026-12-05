@@ -10,6 +10,8 @@ import Image from 'next/image';
 import { podeOtimizar } from '../../../lib/imagem';
 import { WHATSAPP_NUMBER } from '../../../lib/whatsapp';
 import { ehRetro } from '../../../lib/shipping';
+import { ehNova } from '../../../lib/combo';
+import BumpCombo from '../../../components/checkout/BumpCombo';
 
 // ViewContent uma vez por produto por carregamento (a página pode remontar ao ler o ?modelo=)
 const jaRastreados = new Set<number>();
@@ -689,6 +691,11 @@ export default function ProductClient({ product, modeloUrl = null, black }: { pr
             <p className={`mb-4 text-center text-xs font-bold ${bk ? 'text-emerald-300' : 'text-emerald-700'}`}>
               🚚 {ehRetro(product?.name) ? 'Frete grátis nesta camisa' : 'Frete grátis levando 2 camisas'}
             </p>
+
+            {/* Oferta do combo aqui, e não só no checkout: quem desiste antes nunca via. */}
+            {ehNova({ name: product?.name }) && (
+              <BumpCombo itens={[]} modo="produto" tamanhoPreferido={selectedSize} />
+            )}
 
             <a
               href={whatsappUrl}
