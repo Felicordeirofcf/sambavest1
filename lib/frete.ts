@@ -60,12 +60,19 @@ export async function cotarFreteDetalhado(
       ...(servicos.length ? { services: servicos.join(',') } : {}),
     },
   });
-  if (!Array.isArray(data)) {
+  // Pedindo UM servico so (MELHOR_ENVIO_SERVICOS com um id), o Melhor Envio responde com o
+  // objeto da cotacao em vez de uma lista de um item. Normaliza antes de seguir.
+  const lista: unknown[] = Array.isArray(data)
+    ? data
+    : data && typeof data === 'object'
+      ? [data]
+      : [];
+  if (!lista.length) {
     console.error('Erro Melhor Envio:', data);
     throw new Error('Falha ao calcular frete no Melhor Envio');
   }
 
-  const cotacoes: CotacaoFrete[] = data
+  const cotacoes: CotacaoFrete[] = (lista as any[])
     .filter((cotacao) => !cotacao.error && cotacao.price)
     .map((cotacao) => ({
       id: Number(cotacao.id),
@@ -77,7 +84,7 @@ export async function cotarFreteDetalhado(
     .sort((a, b) => a.price - b.price)
     .map((c, i) => ({ ...c, maisBarato: i === 0 }));
   // Serviços que o Melhor Envio não ofereceu para este trecho (ex.: PAC), com o motivo dado por ele
-  const indisponiveis = data
+  const indisponiveis = (lista as any[])
     .filter((cotacao) => cotacao.error || !cotacao.price)
     .map((cotacao) => `${cotacao.company?.name || ''} - ${cotacao.name || cotacao.id}: ${cotacao.error || 'sem preço'}`);
   if (indisponiveis.length) console.warn('[frete] serviços indisponíveis para', cepDestino, JSON.stringify(indisponiveis));
