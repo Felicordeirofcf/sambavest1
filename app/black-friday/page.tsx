@@ -139,7 +139,7 @@ function Cartao({ p, fase, destaque }: { p: ProdutoBF; fase: ReturnType<typeof f
               Economize {brl(de - preco)}
             </p>
           )}
-          <p className="mt-1 text-xs text-white/50"><b className="text-emerald-300">{apelido(p) === 'retro' ? 'Frete grátis' : 'Frete grátis levando 2'}</b> · {p.modelos?.length ? `${p.modelos.join(' e ')}, ` : ''}{tamanhos}</p>
+          <p className="mt-1 text-xs text-white/50"><b className="text-emerald-300">{apelido(p) === 'retro' ? 'Frete grátis' : 'Frete grátis acima de R$ 200'}</b> · {p.modelos?.length ? `${p.modelos.join(' e ')}, ` : ''}{tamanhos}</p>
         </div>
 
         {fase === 'durante' && !href ? (
@@ -214,7 +214,7 @@ export default async function BlackFridayPage() {
             <CamisaTopo p={viradouro} fase={fase} />
           </div>
           <p className="mt-3 text-xs text-white/80 sm:text-sm">
-            <b className="text-emerald-300">🚚 Frete GRÁTIS levando 2</b> · 💳 Pix ou cartão · 📏 P ao EXG
+            <b className="text-emerald-300">🚚 Frete GRÁTIS acima de R$ 200</b> · 💳 Pix ou cartão · 📏 P ao EXG
           </p>
           <div className="mt-4">
             {fase === 'antes' && <Contagem alvo={BF.inicio.toISOString()} rotulo="A avenida abre em" />}
@@ -257,7 +257,7 @@ export default async function BlackFridayPage() {
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-12 sm:grid-cols-3">
           {[
             ['💳', 'Pix ou cartão', 'Pague no Pix (aprovação na hora) ou no cartão de crédito. Preço da Black já com desconto.'],
-            ['🚚', 'Frete para todo o Brasil', 'Levando 2 camisas ou mais, o frete mais barato é GRÁTIS. Com 1 camisa, o frete é calculado no carrinho.'],
+            ['🚚', 'Frete para todo o Brasil', 'Acima de R$ 200 em produtos, o frete mais barato é GRÁTIS. Abaixo disso, o frete é calculado no carrinho.'],
             ['📏', 'Do P ao EXG', 'Confira a tabela de medidas na página de cada camisa antes de escolher.'],
           ].map(([icone, titulo, texto]) => (
             <div key={titulo} className="rounded-2xl border border-white/10 p-5">

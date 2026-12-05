@@ -144,7 +144,7 @@ export default async function ComboSection() {
                 </div>
 
                 <p className="mt-2 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-                  🚚 Frete grátis levando as duas
+                  🚚 Frete grátis acima de R$ 200
                 </p>
 
                 <div className="mt-4 grid grid-cols-2 gap-2">

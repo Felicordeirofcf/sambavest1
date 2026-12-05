@@ -5,13 +5,21 @@
 // e estoque. O desconto em si NÃO vem daqui: quem aplica é lib/combo.ts, na sacola e no servidor.
 import { NextResponse } from 'next/server';
 import { wc } from '../../../lib/automacao/woocommerce';
-import { PRECO_COMBO_ANTIGA } from '../../../lib/combo';
+import { PRECO_COMBO_ANTIGA, PRECO_COMBO_PERFUME } from '../../../lib/combo';
 import { config } from '../../../lib/automacao/config';
 
 export const dynamic = 'force-dynamic';
 
 const RE_ANTIGA = /\b20(25|26)\b/;
 const RE_NOVA = /\b2027\b/;
+const RE_PERFUME = /perfume|col[oô]nia/i;
+
+/** Preco de combo de um produto, ou null quando ele nao entra em combo nenhum. */
+function precoDeCombo(nome: string): number | null {
+  if (RE_PERFUME.test(nome)) return PRECO_COMBO_PERFUME;
+  if (RE_ANTIGA.test(nome) && !RE_NOVA.test(nome)) return PRECO_COMBO_ANTIGA;
+  return null;
+}
 const MAX_OFERTAS = 6;
 
 type WcProduto = {
@@ -61,14 +69,17 @@ let cache: { em: number; ofertas: OfertaCombo[] } | null = null;
 async function montarOfertas(): Promise<OfertaCombo[]> {
   const lista = await wc<WcProduto[]>('/products?status=publish&per_page=100');
 
-  const antigas = lista
-    .filter((p) => RE_ANTIGA.test(p.name) && !RE_NOVA.test(p.name))
+  const elegiveis = lista
+    .filter((p) => precoDeCombo(p.name) !== null)
     .filter((p) => p.stock_status !== 'outofstock')
-    .filter((p) => Number(p.price || p.regular_price || 0) > PRECO_COMBO_ANTIGA)
+    .filter((p) => Number(p.price || p.regular_price || 0) > (precoDeCombo(p.name) as number))
+    // O perfume rende mais margem que as camisas antigas, entao abre a lista.
+    .sort((a, b) => Number(RE_PERFUME.test(b.name)) - Number(RE_PERFUME.test(a.name)))
     .slice(0, MAX_OFERTAS);
 
   const ofertas = await Promise.all(
-    antigas.map(async (p): Promise<OfertaCombo | null> => {
+    elegiveis.map(async (p): Promise<OfertaCombo | null> => {
+      const precoCombo = precoDeCombo(p.name) as number;
       // "– VARIAÇÕES" é organização interna do Woo; na loja o cliente não precisa ver.
       const nome = p.name.replace(/\s*[-–]\s*VARIAÇÕES\s*$/i, '').trim();
       const imagem = p.images?.[0]?.src || '';
@@ -83,7 +94,7 @@ async function montarOfertas(): Promise<OfertaCombo[]> {
           link,
           imagem,
           precoCheio: preco,
-          precoCombo: PRECO_COMBO_ANTIGA,
+          precoCombo,
           modelos: [{ modelo: 'Único', tamanhos: [{ id: p.id, tamanho: 'Único', preco, estoque: null }] }],
         };
       }
@@ -102,7 +113,7 @@ async function montarOfertas(): Promise<OfertaCombo[]> {
       for (const v of vs) {
         if (v.stock_status === 'outofstock') continue;
         const preco = Number(v.price || 0);
-        if (!(preco > PRECO_COMBO_ANTIGA)) continue;
+        if (!(preco > precoCombo)) continue;
         const modelo = attr(v, /modelo|tipo|model/) || 'Único';
         const tamanho = attr(v, /tamanho|size/) || 'Único';
         const estoque = typeof v.stock_quantity === 'number' ? v.stock_quantity : null;
@@ -125,7 +136,7 @@ async function montarOfertas(): Promise<OfertaCombo[]> {
         link,
         imagem,
         precoCheio: Math.min(...precos),
-        precoCombo: PRECO_COMBO_ANTIGA,
+        precoCombo,
         modelos,
       };
     })

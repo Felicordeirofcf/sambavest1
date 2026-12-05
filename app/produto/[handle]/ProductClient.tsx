@@ -567,7 +567,7 @@ export default function ProductClient({ product, modeloUrl = null, black }: { pr
                 <span className="flex-1 leading-tight">
                   <span className={`block text-sm font-extrabold ${bk ? 'text-emerald-300' : 'text-emerald-800'}`}>Enviamos para todo o Brasil</span>
                   <span className={`block text-xs ${bk ? 'text-white/70' : 'text-emerald-900/80'}`}>
-                    <u className="underline-offset-2">Calcule o frete com seu CEP</u> · <b>frete grátis levando 2 camisas</b>
+                    <u className="underline-offset-2">Calcule o frete com seu CEP</u> · <b>frete grátis acima de R$ 200</b>
                   </span>
                 </span>
               </button>
@@ -689,7 +689,7 @@ export default function ProductClient({ product, modeloUrl = null, black }: { pr
               <span>🛒</span> Adicionar e escolher outra camisa
             </button>
             <p className={`mb-4 text-center text-xs font-bold ${bk ? 'text-emerald-300' : 'text-emerald-700'}`}>
-              🚚 {ehRetro(product?.name) ? 'Frete grátis nesta camisa' : 'Frete grátis levando 2 camisas'}
+              🚚 {ehRetro(product?.name) ? 'Frete grátis nesta camisa' : 'Frete grátis acima de R$ 200'}
             </p>
 
             {/* Oferta do combo aqui, e não só no checkout: quem desiste antes nunca via. */}

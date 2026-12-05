@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     default: 'Samba Vest | Camisas Oficiais de Enredo',
     template: '%s | Samba Vest',
   },
-  description: `Samba Vest — camisas oficiais de enredo das escolas campeãs e Lançamentos Carnaval 2027. Estampas exclusivas, tecido leve e de secagem rápida, do P ao EXG. Frete grátis levando 2 camisas.`,
+  description: `Samba Vest — camisas oficiais de enredo das escolas campeãs e Lançamentos Carnaval 2027. Estampas exclusivas, tecido leve e de secagem rápida, do P ao EXG. Frete grátis acima de R$ 200.`,
   
   keywords: [
     'camisa de enredo',

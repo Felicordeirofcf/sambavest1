@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useCartStore } from '../../store/cartStore';
-import { FRETE_GRATIS_PECAS, ganhaFreteGratis, type ShippingQuote } from '../../lib/shipping';
+import { FREE_SHIPPING_THRESHOLD, ganhaFreteGratis, type ShippingQuote } from '../../lib/shipping';
 
 export type { ShippingQuote };
 
@@ -182,7 +182,7 @@ export default function ShippingCalculator({ subtotal, onQuote, productContext, 
           ))}
           {!gratis && (
             <p className="mt-1 text-xs font-semibold text-emerald-700">
-              🎁 Levando {FRETE_GRATIS_PECAS} camisas ou mais, a opção mais barata sai GRÁTIS.
+              🎁 Acima de R$ {FREE_SHIPPING_THRESHOLD} em produtos, a opção mais barata sai GRÁTIS.
             </p>
           )}
         </div>
