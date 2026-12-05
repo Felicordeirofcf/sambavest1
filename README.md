@@ -53,3 +53,45 @@ A **Samba Vest** nasceu da paixão pelo carnaval e pela cultura das escolas de s
 │   └── product/          # Calculadora de frete e seções de produto
 ├── store/                # Gerenciamento de estado global (Zustand)
 └── lib/                  # Utilitários, regras de negócio e constantes
+
+---
+
+## 💰 Regras comerciais
+
+As três regras abaixo valem em um lugar só no código, e são usadas tanto pelas telas
+quanto pelo servidor que cobra (`app/api/checkout/route.ts`). Mudar aqui muda em todo lugar.
+
+| Regra | Onde fica | Valor atual |
+| --- | --- | --- |
+| Frete grátis | `lib/shipping.ts` → `FREE_SHIPPING_THRESHOLD` | R$ 200 em produtos, ou qualquer sacola com a camisa Retrô |
+| Combo 2027 + camisa antiga | `lib/combo.ts` → `PRECO_COMBO_ANTIGA` | R$ 59,90 por camisa de 2025/2026, uma por camisa de 2027 |
+| Combo 2027 + perfume | `lib/combo.ts` → `PRECO_COMBO_PERFUME` | R$ 79,90, ocupando a mesma vaga do combo |
+
+Pontos que costumam pegar quem mexe nisso pela primeira vez:
+
+* **Quem dá o desconto é `calcularCombo`, não a vitrine.** Os cards e o bump adicionam o
+  produto pelo preço cheio; o abatimento acontece na sacola e no servidor. É o que impede a
+  loja de anunciar um valor e cobrar outro.
+* **Unidade em combo não acumula desconto do Pix.** O checkout aplica o Pix só sobre
+  `quantidade - unidades em combo`, então todo item que entra em combo já fica de fora do Pix
+  sem precisar de regra nova em `lib/pix.ts`.
+* **Com camisa antiga e perfume na mesma sacola, a vaga vai para a antiga**, que dá o maior
+  desconto ao cliente (R$ 40 contra R$ 19,10).
+
+## 🚚 Transportadoras
+
+A cotação do Melhor Envio é filtrada pela variável de ambiente `MELHOR_ENVIO_SERVICOS`,
+uma lista de IDs separados por vírgula. Vazia, mostra tudo o que o Melhor Envio devolver.
+
+| ID | Serviço |
+| --- | --- |
+| 1 | Correios PAC |
+| 2 | Correios SEDEX |
+| 3 | Jadlog .Package |
+| 4 | Jadlog .Com |
+| 17 | Correios Mini Envios |
+| 27 | Jadlog .Package Centralizado |
+| 31 | Loggi Express |
+
+Em produção hoje: `31` (só Loggi Express). O padrão do código, quando a variável não existe,
+é `1,2,17,3,4,31,27`.
