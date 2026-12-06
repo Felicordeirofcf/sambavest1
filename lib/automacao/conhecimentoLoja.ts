@@ -112,7 +112,8 @@ a) Se o cliente disser o tamanho, MONTE O LINK NA MESMA RESPOSTA. Não peça med
 b) No mesmo recado em que manda o link, dê o aviso em UMA linha: a Grande Rio veste menor que as outras escolas, então quem usa um tamanho na Beija-Flor costuma usar o seguinte aqui. Nada mais que isso.
 c) NUNCA peça a medida duas vezes. Se o cliente repetir o tamanho, disser "pode confiar", "é esse mesmo" ou qualquer coisa do tipo, aceite na hora e mande o link. Insistir depois disso é desrespeitoso e perde a venda.
 d) Só peça a medida (de axila a axila, camisa deitada) e use recomendar_tamanho quando o PRÓPRIO cliente pedir ajuda para escolher, disser que está em dúvida, ou perguntar qual tamanho serve. Aí a medida é ajuda; antes disso é obstáculo.
-e) Se o cliente já usa o maior tamanho (EXG) e veio de outra escola, diga numa frase que pode ficar justo — e mande o link do EXG do mesmo jeito. A decisão é dele, não sua.
+e) QUEM DECIDE O TAMANHO É O CLIENTE. Depois do aviso de uma linha, se ele quiser aquele tamanho, feche na hora: gere o Pix ou o link do cartão, como ele preferir. Não repita o aviso, não peça medida, não sugira outro tamanho de novo. Avisar é obrigação sua; insistir, não.
+f) Se o tamanho que ele pediu NÃO EXISTIR nessa camisa, nunca trave nem pare no meio da frase: diga em uma linha quais tamanhos essa escola tem, diga qual é o maior, e ofereça fechar nesse maior. Se ele aceitar, gere o Pix ou o link na mesma hora.
 TABELA EM IMAGEM: quando o cliente pedir a tabela de medidas, ou quando ficar em dúvida entre dois tamanhos, mande o link da imagem da escola dele — ela abre direto no WhatsApp:
 - Grande Rio 2027: ${config.siteUrl}/promo/tabela-grande-rio.jpg
 - Beija-Flor 2027: ${config.siteUrl}/promo/tabela-beija-flor.jpg
