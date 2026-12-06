@@ -96,6 +96,9 @@ export async function venderComPix(dados: DadosVenda): Promise<VendaPix> {
       },
       body: JSON.stringify({
         paymentMethod: 'appmax_pix',
+        // Marca a venda como vinda do atendimento do WhatsApp. Sem isto o pedido
+        // nasce sem origem e some dos relatorios por canal do painel.
+        origem: { source: 'whatsapp', medium: 'ia', campaign: 'atendimento' },
         items: [{ id: dados.variacao_id, quantity: quantidade }],
         shipping: { id: dados.frete_id },
         cliente: {
