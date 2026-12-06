@@ -2,7 +2,7 @@
 import type { EstadoServico } from '../../components/painel/analytics';
 import { alertasLigados, chatTelegram } from '../automacao/alertas';
 import { config, integracoes } from '../automacao/config';
-import { falhasNosDias, TIPOS_FALHA, ultimaExecucao, type TipoFalha } from '../automacao/monitor';
+import { falhasNosDias, TIPOS_FALHA, ultimaExecucao, ultimaFalha, type TipoFalha } from '../automacao/monitor';
 import { ultimaSaude } from '../automacao/saude';
 import { quando } from './analytics';
 import type { PedidoResumo } from './dados';
@@ -38,7 +38,11 @@ export async function montarMonitoramento({
     chatTelegram().catch(() => undefined),
   ]);
   const contaAds = integracoes.metaAds() ? await (await import('../../lib/automacao/metaAds')).contaAnuncios().catch(() => null) : null;
-  const [saude, falhas24h] = await Promise.all([ultimaSaude(), falhasNosDias([diaLocal(agora), diaLocal(agora - DIA)])]);
+  const [saude, falhas24h, ultFrete] = await Promise.all([
+    ultimaSaude(),
+    falhasNosDias([diaLocal(agora), diaLocal(agora - DIA)]),
+    ultimaFalha('frete-erro'),
+  ]);
   const ultimoPago = pedidos.filter(pago).sort((a, b) => quando(b) - quando(a))[0];
   const recusados24h = pedidos.filter((p) => p.status === 'failed' && agora - p.criado < DIA).length;
   const qtdPend = (tipo: string) => pend.find((p) => p.tipo === tipo)?.pedidos.length || 0;
@@ -52,16 +56,26 @@ export async function montarMonitoramento({
     }));
   const servicos: Servico[] = [
     ...servicosSaude,
-    {
-      nome: 'Checkout e frete (até 48 h)',
-      estado: falhas24h['frete-erro'] || falhas24h['checkout-erro'] ? 'erro' : totalFalhas ? 'atencao' : 'ok',
-      detalhe: totalFalhas
-        ? (Object.keys(falhas24h) as TipoFalha[])
-            .filter((k) => falhas24h[k])
-            .map((k) => `${TIPOS_FALHA[k]}: ${falhas24h[k]}`)
-            .join(' · ')
-        : 'nenhuma falha de frete ou checkout registrada',
-    },
+    (() => {
+      // Uma falha de frete so conta como problema ATUAL se aconteceu depois do ultimo
+      // teste de saude que passou. Incidente ja resolvido vira aviso, nao erro vermelho.
+      const freteOkAgora = Boolean(saude?.checks.find((c) => c.nome === 'Cálculo de frete')?.ok);
+      const freteResolvido = Boolean(falhas24h['frete-erro']) && freteOkAgora && (ultFrete?.em ?? 0) < (saude?.em ?? 0);
+      const freteAberto = Boolean(falhas24h['frete-erro']) && !freteResolvido;
+      const lista = (Object.keys(falhas24h) as TipoFalha[])
+        .filter((k) => falhas24h[k])
+        .map((k) => `${TIPOS_FALHA[k]}: ${falhas24h[k]}`)
+        .join(' · ');
+      return {
+        nome: 'Checkout e frete (até 48 h)',
+        estado: (freteAberto || falhas24h['checkout-erro'] ? 'erro' : totalFalhas ? 'atencao' : 'ok') as EstadoServico,
+        detalhe: !totalFalhas
+          ? 'nenhuma falha de frete ou checkout registrada'
+          : freteResolvido
+            ? `${lista} · resolvido: a última foi ${haQuanto(ultFrete!.em, agora)} e o teste de frete passou depois disso`
+            : lista,
+      };
+    })(),
     {
       nome: 'WooCommerce (loja)',
       estado: erro ? 'erro' : 'ok',
