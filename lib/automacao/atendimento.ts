@@ -388,6 +388,18 @@ export async function processarMensagem(
   const comHumano = Boolean(conversa.humanoAte && conversa.humanoAte > agora);
 
   const iaLigada = config.whatsapp.ia.ativa && iaDisponivel();
+
+  // A loja só atende automaticamente quem ela já procurou: campanha, aviso de pedido,
+  // lembrete de carrinho ou uma mensagem de uma pessoa da loja. Quem chega sozinho
+  // (número desconhecido, golpe, robô de outra empresa) vai para uma pessoa.
+  const lojaFalouAntes = conversa.mensagens.some((x) => x.de !== 'cliente' && x.em < agora);
+  if (config.whatsapp.respostas.soQuemJaFalamos && !lojaFalouAntes) {
+    res.intencao = 'primeiro contato do cliente: a IA não responde';
+    res.humano = true;
+    res.alertas = await alertarDono(conversa, trecho, 'Contato novo (a IA não respondeu)', true);
+    return res;
+  }
+
   if ((!r.ativas && !iaLigada) || comHumano) {
     res.alertas = await alertarDono(conversa, trecho, comHumano ? 'Cliente respondeu' : 'Nova mensagem', false);
     return res;

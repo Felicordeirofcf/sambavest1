@@ -142,6 +142,10 @@ export const config = {
       prazo: env('WHATSAPP_RESPOSTA_PRAZO') || 'O prazo de envio é de 3 a 7 dias úteis.',
       boasVindas: env('WHATSAPP_RESPOSTA_BOAS_VINDAS'),
       humano: env('WHATSAPP_RESPOSTA_HUMANO'),
+      // Só responde automaticamente quem a loja já procurou antes (campanha, aviso de
+      // pedido, lembrete de carrinho ou mensagem de uma pessoa). Contato que chega
+      // sozinho vai para uma pessoa. Desligue com WHATSAPP_SO_QUEM_JA_FALAMOS=false.
+      soQuemJaFalamos: flag('WHATSAPP_SO_QUEM_JA_FALAMOS', true),
       // Depois que a conversa vai para o humano, o robô fica quieto por estas horas
       silencioHoras: num('WHATSAPP_HUMANO_SILENCIO_HORAS', 12),
     },
