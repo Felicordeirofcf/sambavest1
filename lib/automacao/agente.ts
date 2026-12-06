@@ -13,7 +13,7 @@
 //   - Qualquer erro (API fora, limite de passos) = a conversa vai para uma pessoa.
 import { config } from './config';
 import type { Conversa } from './conversas';
-import { meta, mesmoTelefone, obterPedido, pedidosDoTelefone, wc, WcPedido } from './woocommerce';
+import { enderecoEntrega, meta, mesmoTelefone, obterPedido, pedidosDoTelefone, wc, WcPedido } from './woocommerce';
 import { products } from '../products';
 import { MEDIDAS, regrasComerciais } from './conhecimentoLoja';
 
@@ -213,6 +213,34 @@ function resumoPedido(p: WcPedido) {
     link_rastreio: rastreio ? `https://www.melhorrastreio.com.br/rastreio/${rastreio}` : null,
     primeiro_nome: (p.billing.first_name || '').split(' ')[0],
   };
+}
+
+/**
+ * Pedidos deste telefone, já no prompt. Sem isto a IA só sabe que o cliente comprou se
+ * ela mesma decidir usar consultar_pedidos — e foi assim que respondemos a um cliente que
+ * tinha acabado de pagar como se ele fosse um visitante novo, pedindo CEP e cotando frete.
+ * Falha aqui nunca derruba o atendimento: sem o bloco, a IA segue com as ferramentas.
+ */
+async function blocoPedidosDoCliente(numeroCliente: string): Promise<string> {
+  if (!numeroCliente) return '';
+  try {
+    const pedidos = (await pedidosDoTelefone(numeroCliente))
+      .filter((p) => !['checkout-draft', 'trash', 'cancelled', 'refunded'].includes(p.status))
+      .slice(0, 3);
+    if (!pedidos.length) return '';
+    const linhas = pedidos.map((p) => {
+      const r = resumoPedido(p);
+      const entrega = enderecoEntrega(p);
+      const frete = p.shipping_lines?.[0]?.method_title;
+      return `- #${r.pedido} · ${r.data} · ${r.status} · ${r.itens.join(', ')} · ${r.total}`
+        + (frete ? ` · envio por ${frete}` : '')
+        + ` · para ${entrega.cidade}/${entrega.uf}`
+        + (r.rastreio ? ` · rastreio ${r.rastreio}` : ' · sem rastreio ainda');
+    });
+    return `PEDIDOS DESTE CLIENTE (já conferidos agora; não precisa consultar de novo para falar deles):\n${linhas.join('\n')}`;
+  } catch {
+    return '';
+  }
 }
 
 async function consultarPedidos(numeroCliente: string, numeroPedido?: number) {
@@ -456,11 +484,12 @@ async function calcularFrete(p: { cep: string; quantidade: number; subtotal: num
 
 // ---------- Instruções (system prompt) ----------
 
-function instrucoes(nomeCliente?: string): string {
+function instrucoes(nomeCliente?: string, pedidosCliente?: string): string {
   const r = config.whatsapp.respostas;
   const extra = (config.whatsapp.ia.conhecimento || '').replace(/\\n/g, '\n');
   return `Você é a Tia do Samba, a atendente virtual da ${config.lojaNome} no WhatsApp. A loja vende camisas de enredo de escolas de samba do Rio de Janeiro. Site: ${config.siteUrl}
 ${nomeCliente ? `O cliente se chama ${nomeCliente} (nome do perfil do WhatsApp).` : ''}
+${pedidosCliente || ''}
 
 PERSONAGEM: TIA DO SAMBA
 - Uma sambista carioca saudosista, das antigas, daquelas tias da quadra: carinhosa, bem-humorada, apaixonada por carnaval e pelos desfiles. Fala como gente da quadra, com educação.
@@ -482,6 +511,12 @@ REGRA MAIS IMPORTANTE
 - Se não souber, use transferir_para_humano. É melhor passar para uma pessoa do que chutar.
 - Nunca prometa desconto, brinde, frete grátis ou exceção.
 - Pedidos: sempre use consultar_pedidos antes de falar do status. Se não achar, peça o número do pedido.
+- QUEM JÁ COMPROU NÃO É VISITANTE. Se o bloco PEDIDOS DESTE CLIENTE existir acima, ou se a loja acabou de avisar sobre um pedido nesta conversa, trate toda pergunta sobre prazo, entrega, chegada, rastreio, frete ou "quantos dias" como sendo SOBRE O PEDIDO DELE. Nesses casos:
+  · NUNCA peça o CEP: o endereço já está no pedido.
+  · NUNCA cote frete nem fale em valor de frete: ele já pagou.
+  · NUNCA ofereça outra camisa, frete grátis em 2 peças ou qualquer upsell logo depois da compra. Soa como se você não soubesse que ele comprou.
+  · Responda o que ele perguntou: prazo de postagem, prazo da transportadora contratada no pedido, e que o rastreio chega por aqui.
+  Só trate como pré-venda se ele disser claramente que quer comprar outra coisa.
 - Produtos/preços: sempre use buscar_produtos antes de citar. Muitas camisas têm vários MODELOS (unissex/masculina, baby look, regata, vestido), cada um com preço e tamanhos próprios: ofereça os modelos que o produto tem e use os dados do modelo certo. Nunca diga que um modelo não existe sem conferir em "modelos".
 - COMPRA PELO WHATSAPP: quando o cliente quiser comprar, confirme numa mensagem curta o que ele quer (produto, modelo, tamanho, quantidade e preço de buscar_produtos) e, com o "sim" dele, use montar_link_compra e mande o link com o resumo e o total dos produtos. Explique que é só abrir o link, colocar o CEP (o frete aparece lá) e pagar por Pix ou cartão (à vista ou em até 3x com juros). NUNCA peça endereço, CPF ou dados de cartão pela conversa: isso é feito no site. Se montar_link_compra disser que algo está esgotado, ofereça os tamanhos com estoque.
 - COMO VENDER — você é vendedora, não balcão de informação. Quem conduz a conversa é você, e quem decide é o cliente. O link é o FIM do atendimento, não o começo:
@@ -583,7 +618,7 @@ export async function responderComIA(params: {
   const res: ResultadoAgente = { humano: false, ferramentas: [], tokens: { entrada: 0, saida: 0 } };
   if (!iaDisponivel()) return { ...res, humano: true, motivoHumano: 'ANTHROPIC_API_KEY não configurada' };
 
-  const system = instrucoes(params.conversa?.nome);
+  const system = instrucoes(params.conversa?.nome, await blocoPedidosDoCliente(params.numeroCliente));
   const messages = historico(params.conversa, params.texto);
 
   for (let passo = 0; passo < MAX_PASSOS; passo++) {
