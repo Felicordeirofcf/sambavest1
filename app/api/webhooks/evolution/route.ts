@@ -14,6 +14,9 @@ import { alterarConversa } from '../../../../lib/automacao/conversas';
 import { MensagemEvolution, motivoSemTelefone, registrarDiag, telefoneDaMensagem, textoEvolution } from '../../../../lib/automacao/evolution';
 import { adquirirTrava } from '../../../../lib/automacao/kv';
 
+/** Caractere invisível que o disparo de campanha acrescenta no fim da legenda. */
+const MARCA_DISPARO = '\u200c';
+
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
@@ -78,14 +81,18 @@ export async function POST(request: Request) {
     // Resposta que o robô/IA acabou de mandar: ele mesmo registra na conversa
     if (await ehSaidaDoRobo(numero, texto)) continue;
     const em = Number(m.messageTimestamp) * 1000 || Date.now();
-    // Enviada pela loja: pelo celular (app) ou pelo próprio painel (já registrada com o mesmo ID)
+    // Disparo de campanha (script na Evolution): marcado com um caractere invisível no fim.
+    // Não é uma pessoa respondendo, então NÃO pode calar a IA — senão a lista inteira
+    // fica sem atendimento justamente quando os clientes respondem à campanha.
+    const ehDisparo = texto.includes(MARCA_DISPARO);
+    const limpo = texto.split(MARCA_DISPARO).join('');
     await alterarConversa(numero, (c) => {
       if (c.mensagens.some((x) => x.id === id)) return;
       c.numero = c.numero || numero;
-      c.mensagens.push({ id, de: 'loja', texto: `${texto} (pelo celular)`, em });
+      c.mensagens.push({ id, de: 'loja', texto: ehDisparo ? `${limpo} (campanha)` : `${limpo} (pelo celular)`, em });
       c.naoLidas = 0;
       // Uma pessoa respondeu pelo celular: a IA fica quieta nesta conversa por um tempo
-      c.humanoAte = Date.now() + config.whatsapp.respostas.silencioHoras * 3_600_000;
+      if (!ehDisparo) c.humanoAte = Date.now() + config.whatsapp.respostas.silencioHoras * 3_600_000;
     });
     gravadas++;
   }
