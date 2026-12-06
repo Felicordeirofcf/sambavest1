@@ -94,9 +94,37 @@ export const PECAS_MEDIDAS: PecaMedida[] = [
   { escola: 'Beija-Flor 2027', tamanho: 'GG', manga: 92, barra: 63, altura: 78 },
 ];
 
-const textoPecas = PECAS_MEDIDAS.map(
-  (m) => `- ${m.escola} ${m.tamanho}: ${m.manga} cm de manga a manga, ${m.barra} cm na barra, ${m.altura} cm de altura`
-).join('\n');
+/**
+ * Degraus entre tamanhos, tirados da grade do fornecedor (GRADE, modelo Unissex),
+ * em relação ao GG. Servem para estimar os outros tamanhos a partir do GG medido:
+ * medimos uma peça por escola e usamos esses saltos para o resto da escada.
+ */
+const DEGRAU: Record<string, { larg: number; alt: number }> = {
+  P: { larg: -12, alt: -9 },
+  M: { larg: -9, alt: -9 },
+  G: { larg: -3, alt: -3 },
+  GG: { larg: 0, alt: 0 },
+  XGG: { larg: 3, alt: 8 },
+  EXG: { larg: 9, alt: 16 },
+};
+
+/** A escada de uma escola, a partir do GG medido. Só o GG é medido; o resto é conta. */
+export function escadaDaEscola(m: PecaMedida) {
+  return Object.entries(DEGRAU).map(([tamanho, d]) => ({
+    tamanho,
+    barra: m.barra + d.larg,
+    manga: m.manga + d.larg,
+    altura: m.altura + d.alt,
+    medido: tamanho === m.tamanho,
+  }));
+}
+
+const textoPecas = PECAS_MEDIDAS.map((m) => {
+  const linhas = escadaDaEscola(m)
+    .map((l) => `${l.tamanho} ${l.barra}/${l.manga}/${l.altura}${l.medido ? ' (medido)' : ''}`)
+    .join(' | ');
+  return `- ${m.escola} — barra/manga a manga/altura, em cm: ${linhas}`;
+}).join('\n');
 
 const linhaTexto = (g: (typeof GRADE)[number]) =>
   `- ${g.descricao}: ` +
@@ -105,7 +133,7 @@ const linhaTexto = (g: (typeof GRADE)[number]) =>
 export const MEDIDAS = `MEDIDAS (centímetros, peça esticada na mesa; podem variar até 2 cm para mais ou para menos). Material: 100% poliéster.
 ${GRADE.map(linhaTexto).join('\n')}
 COMO AJUDAR NO TAMANHO: peça para o cliente medir, deitada na mesa, uma camisa dele que vista bem (de axila a axila) e use a ferramenta recomendar_tamanho com essa medida — ela devolve o tamanho certo e o que dizer. Se ficar entre dois tamanhos, a ferramenta já considera o caimento que o cliente prefere. Não chute tamanho por altura/peso: se o cliente só tiver altura e peso, explique como medir uma camisa dele; se mesmo assim ele não conseguir, transfira para uma pessoa.
-MEDIDAS CONFERIDAS NA PEÇA (fita métrica, não catálogo):
+MEDIDAS POR ESCOLA (uma peça de cada escola foi medida com fita, no tamanho GG; os outros tamanhos são estimados a partir dela, usando os degraus da grade do fornecedor). Quando citar um tamanho que NÃO está marcado como medido, diga que é aproximado:
 ${textoPecas}
 A MODELAGEM MUDA DE UMA ESCOLA PARA OUTRA: cada escola tem o seu próprio fornecedor, então o mesmo tamanho não veste igual. No GG conferido, a Grande Rio é 7 cm mais estreita de manga a manga e 10 cm mais estreita na barra que a Beija-Flor. Se o cliente disser que já tem camisa de OUTRA escola e que ela serve, não garanta que o mesmo tamanho serve nesta: diga que a modelagem muda, compare pelas medidas acima quando existirem, e se não houver medida conferida daquela escola, peça a medida da camisa dele ou passe para uma pessoa. REGRA DA GRANDE RIO (vale para TODA conversa sobre a camisa da Grande Rio 2027 / Sankofa Tabon): ela veste bem menor que as outras. O GG da Grande Rio tem 53 cm na barra; o GG da Beija-Flor tem 63 cm. São 10 cm, quase dois tamanhos da grade. Por isso:
 a) Quem veste um tamanho na Beija-Flor (ou em qualquer outra escola) precisa SUBIR pelo menos um tamanho na Grande Rio. Nunca diga que o mesmo tamanho serve.
