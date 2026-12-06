@@ -206,6 +206,11 @@ export function enderecoEntrega(pedido: WcPedido) {
     rua = rua.replace(fim, '').trim();
   }
 
+  // "0", "00", "-" e afins não são número de porta. O Bling recusa a NF-e com eles
+  // ("informações obrigatórias faltando na nota"); o aceito nesse caso é S/N.
+  // Acontece muito em endereço de quadra/lote, onde a rua não tem numeração.
+  if (numero && !/[1-9]/.test(numero)) numero = '';
+
   return {
     nome: `${end.first_name || ''} ${end.last_name || ''}`.trim(),
     rua,
