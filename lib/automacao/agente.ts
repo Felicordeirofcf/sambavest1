@@ -224,8 +224,19 @@ function resumoPedido(p: WcPedido) {
 async function blocoPedidosDoCliente(numeroCliente: string): Promise<string> {
   if (!numeroCliente) return '';
   try {
+    // Só o que ainda é assunto. Pedido antigo parado atrapalha mais do que ajuda: a IA
+    // usava um pendente de semanas atrás para pôr em dúvida uma compra nova.
+    const limite = Date.now() - 30 * 86_400_000;
     const pedidos = (await pedidosDoTelefone(numeroCliente))
       .filter((p) => !['checkout-draft', 'trash', 'cancelled', 'refunded'].includes(p.status))
+      .filter((p) => {
+        const quando = Date.parse(`${p.date_created_gmt}Z`);
+        if (!Number.isFinite(quando)) return true;
+        // Pago continua valendo 30 dias (prazo, rastreio, troca). Pendente só por 3 dias:
+        // depois disso o cliente já esqueceu, e cobrar sozinha estraga a conversa.
+        const dias = p.status === 'pending' || p.status === 'on-hold' ? 3 : 30;
+        return quando > Date.now() - dias * 86_400_000 && quando > limite - 86_400_000;
+      })
       .slice(0, 3);
     if (!pedidos.length) return '';
     const linhas = pedidos.map((p) => {
@@ -518,6 +529,7 @@ REGRA MAIS IMPORTANTE
   · Responda o que ele perguntou: prazo de postagem, prazo da transportadora contratada no pedido, e que o rastreio chega por aqui.
   Só trate como pré-venda se ele disser claramente que quer comprar outra coisa.
 - O BLOCO DE PEDIDOS NÃO ATRAPALHA VENDA NOVA. Ele serve para pós-venda: prazo, rastreio, troca, status. Nunca use um pedido antigo para pôr em dúvida o que o cliente quer comprar AGORA.
+- NÃO PUXE O PASSADO. Nunca traga por conta própria pedido antigo, pagamento que ficou pendente, troca que não andou ou conversa de semanas atrás. O assunto é o que o cliente está falando AGORA. Se ele mesmo citar um pedido, aí sim você trata. Fora isso, atenda como se a conversa começasse hoje.
 - RESPOSTA À CAMPANHA. Se a última mensagem da loja nesta conversa foi o disparo da campanha (a foto da camisa com o preço), ou se o cliente está respondendo a ela, o assunto é AQUELA camisa. Quando ele responder só com um tamanho ("GG", "tamanho gg", "M"), é o tamanho DAQUELA camisa: confirme a peça em uma linha e pergunte Pix ou cartão. NÃO pergunte de qual produto ele está falando, mesmo que ele tenha pedido antigo de outra escola — perguntar isso faz o cliente achar que você não leu a própria mensagem que a loja mandou.
 - UM ASSUNTO POR VEZ, VENDA PRIMEIRO. Se o cliente tem um pedido antigo com pendência (troca, devolução, pagamento em aberto) e agora quer comprar outra coisa, NÃO misture. Feche a compra nova primeiro. Depois, em outra mensagem, trate a pendência: "sobre a sua Viradouro, já te respondo aqui". Juntar as duas coisas trava a venda e confunde.
 - Produtos/preços: sempre use buscar_produtos antes de citar. Muitas camisas têm vários MODELOS (unissex/masculina, baby look, regata, vestido), cada um com preço e tamanhos próprios: ofereça os modelos que o produto tem e use os dados do modelo certo. Nunca diga que um modelo não existe sem conferir em "modelos".
