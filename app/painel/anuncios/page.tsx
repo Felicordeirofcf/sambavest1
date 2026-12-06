@@ -8,6 +8,7 @@ import { iaAnunciosDisponivel, lerAnaliseAnuncios, lerDecisoes } from '../../../
 import { AnaliseIA } from '../../../components/painel/AnaliseIA';
 import { rotinaMelhorias } from '../../../lib/automacao/alertas';
 import { diagnosticar } from '../../../lib/painel/diagnostico';
+import { calcularLucro, custoPeca } from '../../../lib/painel/lucro';
 import { Aviso, Cartao, Kpi, brl, dataHora, pct } from '../../../components/painel/ui';
 import { config, integracoes } from '../../../lib/automacao/config';
 import { anuncios, contaAnuncios, NOME_STATUS, porDia, STATUS_CONTA, totais, type Periodo } from '../../../lib/automacao/metaAds';
@@ -114,6 +115,7 @@ export default async function AnunciosPage({ searchParams }: { searchParams: Pro
   });
 
   const gasto = tot?.gasto || 0;
+  const conta = calcularLucro(pagosAnuncio, gasto);
   const roas = gasto > 0 ? faturamentoAnuncio / gasto : null;
   const custoVenda = pagosAnuncio.length ? gasto / pagosAnuncio.length : null;
   const ctr = tot && tot.impressoes ? tot.cliquesLink / tot.impressoes : null;
@@ -264,6 +266,43 @@ export default async function AnunciosPage({ searchParams }: { searchParams: Pro
         />
         <Kpi rotulo="Custo por venda" valor={custoVenda !== null ? brl(custoVenda) : '—'} ajuda="gasto ÷ pedidos pagos do anúncio" />
       </div>
+
+      {/* Lucro real: ROAS conta faturamento, este bloco conta o que sobra */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi
+          rotulo="Lucro real do anúncio"
+          valor={conta.pedidos ? brl(conta.lucro) : '—'}
+          ajuda={conta.pedidos ? `faturamento − peças (${brl(custoPeca())} cada) − Simples − frete grátis − anúncio` : 'aparece com o primeiro pedido pago'}
+        />
+        <Kpi
+          rotulo="Lucro por pedido"
+          valor={conta.lucroPorPedido !== null ? brl(conta.lucroPorPedido) : '—'}
+          ajuda={conta.ticket !== null ? `ticket médio ${brl(conta.ticket)}` : ''}
+        />
+        <Kpi
+          rotulo="Custo por venda no limite"
+          valor={conta.cpaEquilibrio !== null ? brl(conta.cpaEquilibrio) : '—'}
+          ajuda="acima disso cada venda dá prejuízo"
+        />
+        <Kpi
+          rotulo="ROAS de equilíbrio"
+          valor={conta.roasEquilibrio !== null ? `${conta.roasEquilibrio.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}×` : '—'}
+          ajuda={
+            conta.roas !== null && conta.roasEquilibrio !== null
+              ? conta.lucro >= 0
+                ? `está em ${conta.roas.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}×: acima da linha`
+                : `está em ${conta.roas.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}×: abaixo da linha`
+              : 'o ROAS que empata a conta'
+          }
+        />
+      </div>
+
+      {conta.noPrejuizo && (
+        <Aviso>
+          Com a camisa a {brl(custoPeca())}, estas {conta.pedidos} venda(s) deram prejuízo de {brl(Math.abs(conta.lucro))}. Para empatar, o custo por venda precisa
+          cair de {custoVenda !== null ? brl(custoVenda) : '—'} para {conta.cpaEquilibrio !== null ? brl(conta.cpaEquilibrio) : '—'}.
+        </Aviso>
+      )}
 
       {/* Funil */}
       <div className="grid gap-4 lg:grid-cols-2">
