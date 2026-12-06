@@ -8,6 +8,7 @@ import { configurarWebhook, criarInstancia, desconectar } from '../../lib/automa
 import { processarPedido } from '../../lib/automacao/pedidos';
 import { adicionarNota, obterPedido, salvarNoPedido, wc } from '../../lib/automacao/woocommerce';
 import { exigirLogin, sairDoPainel, tentarEntrar } from '../../lib/painel/auth';
+import { auditar } from '../../lib/painel/registroAcoes';
 import { limparCache } from '../../lib/painel/dados';
 import { carregarFinanceiro } from '../../lib/painel/financeiro';
 import { ETAPAS, obterContato, salvarContato } from '../../lib/painel/crm';
@@ -39,6 +40,7 @@ function idPedido(formData: FormData): number {
 /** Roda de novo as automações do pedido (Bling, NF-e, envio, avisos). */
 export async function reprocessar(formData: FormData) {
   await exigirLogin();
+  await auditar('reprocessar');
   const id = idPedido(formData);
   let msg = '';
   let tipo: 'ok' | 'erro' = 'ok';
@@ -61,6 +63,7 @@ export async function reprocessar(formData: FormData) {
 /** Informa o código de rastreio à mão; a automação avisa o cliente e conclui o pedido. */
 export async function informarRastreio(formData: FormData) {
   await exigirLogin();
+  await auditar('informarRastreio');
   const id = idPedido(formData);
   const codigo = txt(formData, 'codigo').toUpperCase().replace(/\s/g, '');
   if (!/^[A-Z0-9](?:[A-Z0-9-]{6,38})[A-Z0-9]$/.test(codigo)) voltarPedido(id, 'Código de rastreio inválido.', 'erro');
@@ -80,6 +83,7 @@ const STATUS_PERMITIDOS = ['processing', 'completed', 'cancelled', 'on-hold'];
 
 export async function mudarStatus(formData: FormData) {
   await exigirLogin();
+  await auditar('mudarStatus');
   const id = idPedido(formData);
   const status = txt(formData, 'status');
   if (!STATUS_PERMITIDOS.includes(status)) voltarPedido(id, 'Status inválido.', 'erro');
@@ -98,6 +102,7 @@ export async function mudarStatus(formData: FormData) {
 
 export async function anotar(formData: FormData) {
   await exigirLogin();
+  await auditar('anotar');
   const id = idPedido(formData);
   const texto = txt(formData, 'nota');
   if (!texto) voltarPedido(id, 'Escreva a nota.', 'erro');
@@ -114,6 +119,7 @@ export async function anotar(formData: FormData) {
 /** Responde o cliente no WhatsApp (só dentro da janela de 24h). */
 export async function responderWhatsapp(formData: FormData) {
   await exigirLogin();
+  await auditar('responderWhatsapp');
   const numero = txt(formData, 'numero').replace(/\D/g, '');
   const texto = txt(formData, 'texto');
   const voltar = txt(formData, 'voltar') || '/painel/clientes';
@@ -130,6 +136,7 @@ export async function responderWhatsapp(formData: FormData) {
 
 export async function atualizarDados() {
   await exigirLogin();
+  await auditar('atualizarDados');
   await limparCache();
   revalidatePath('/painel');
   redirect('/painel');
@@ -137,6 +144,7 @@ export async function atualizarDados() {
 
 export async function atualizarFinanceiro() {
   await exigirLogin();
+  await auditar('atualizarFinanceiro');
   let erro = '';
   try {
     await carregarFinanceiro(true);
@@ -150,6 +158,7 @@ export async function atualizarFinanceiro() {
 /** Abre a autorização do Bling com um "state" de uso único (o callback só aceita assim). */
 export async function conectarBling() {
   await exigirLogin();
+  await auditar('conectarBling');
   redirect(await linkDeAutorizacao());
 }
 
@@ -163,6 +172,7 @@ function chaveCrm(formData: FormData): string {
 
 export async function salvarCrm(formData: FormData) {
   await exigirLogin();
+  await auditar('salvarCrm');
   const chave = chaveCrm(formData);
   const c = await obterContato(chave);
   if (!c) redirect('/painel/crm');
@@ -177,6 +187,7 @@ export async function salvarCrm(formData: FormData) {
 
 export async function notaCrm(formData: FormData) {
   await exigirLogin();
+  await auditar('notaCrm');
   const chave = chaveCrm(formData);
   const texto = txt(formData, 'nota').slice(0, 2000);
   const c = await obterContato(chave);
@@ -189,6 +200,7 @@ export async function notaCrm(formData: FormData) {
 /** Marca a conversa como lida (zera as não lidas no atendimento e no CRM). */
 export async function lidaCrm(formData: FormData) {
   await exigirLogin();
+  await auditar('lidaCrm');
   const chave = chaveCrm(formData);
   const c = await obterContato(chave);
   if (c && (await obterConversa(c.numero))) {
@@ -202,6 +214,7 @@ export async function lidaCrm(formData: FormData) {
 /** Move o contato de etapa (usado pelo quadro kanban, sem recarregar a página). */
 export async function moverEtapaCrm(chave: string, etapa: string): Promise<{ ok: boolean }> {
   await exigirLogin();
+  await auditar('moverEtapaCrm');
   const k = String(chave || '').replace(/\D/g, '');
   if (!k || !ETAPAS.some((e) => e.id === etapa)) return { ok: false };
   const c = await obterContato(k);
@@ -221,6 +234,7 @@ function voltarWhats(msg: string, tipo: 'ok' | 'erro' = 'ok'): never {
 /** Cria a conexão (instância) e já aponta o recebimento de mensagens para o site. */
 export async function criarConexaoWhatsapp() {
   await exigirLogin();
+  await auditar('criarConexaoWhatsapp');
   let erro = '';
   try {
     await criarInstancia();
@@ -241,6 +255,7 @@ export async function criarConexaoWhatsapp() {
 
 export async function configurarRecebimentoWhatsapp() {
   await exigirLogin();
+  await auditar('configurarRecebimentoWhatsapp');
   let url = '';
   try {
     url = await configurarWebhook();
@@ -252,6 +267,7 @@ export async function configurarRecebimentoWhatsapp() {
 
 export async function desconectarWhatsapp(formData: FormData) {
   await exigirLogin();
+  await auditar('desconectarWhatsapp');
   if (txt(formData, 'confirmar') !== 'sim') voltarWhats('Marque a confirmação para desconectar.', 'erro');
   try {
     await desconectar();
@@ -269,6 +285,7 @@ function voltarAlertas(msg: string, tipo: 'ok' | 'erro' = 'ok'): never {
 
 export async function gerarLinkTelegram() {
   await exigirLogin();
+  await auditar('gerarLinkTelegram');
   const { linkConexaoTelegram } = await import('../../lib/automacao/alertas');
   let link = '';
   try {
@@ -281,6 +298,7 @@ export async function gerarLinkTelegram() {
 
 export async function confirmarTelegram() {
   await exigirLogin();
+  await auditar('confirmarTelegram');
   const { confirmarConexaoTelegram } = await import('../../lib/automacao/alertas');
   let nome = '';
   try {
@@ -293,6 +311,7 @@ export async function confirmarTelegram() {
 
 export async function salvarAlertas(formData: FormData) {
   await exigirLogin();
+  await auditar('salvarAlertas');
   const { TIPOS_ALERTA, salvarPreferenciasAlertas } = await import('../../lib/automacao/alertas');
   const prefs = {} as Record<keyof typeof TIPOS_ALERTA, boolean>;
   for (const t of Object.keys(TIPOS_ALERTA) as (keyof typeof TIPOS_ALERTA)[]) prefs[t] = formData.get(t) === 'on';
@@ -302,6 +321,7 @@ export async function salvarAlertas(formData: FormData) {
 
 export async function testarAlerta() {
   await exigirLogin();
+  await auditar('testarAlerta');
   const { alertarCelular, textoResumoDoDia } = await import('../../lib/automacao/alertas');
   let canais: string[] = [];
   try {
@@ -319,6 +339,7 @@ ${await textoResumoDoDia()}`);
 
 export async function escolherFotoVestida(formData: FormData) {
   await exigirLogin();
+  await auditar('escolherFotoVestida');
   const { OFERTAS, chaveFotoVestida, produtosBF } = await import('../../lib/blackfriday');
   const oferta = txt(formData, 'oferta');
   const url = txt(formData, 'url');
@@ -340,6 +361,7 @@ export async function escolherFotoVestida(formData: FormData) {
 /** Marca um carrinho abandonado ou pedido não pago como "já chamei no WhatsApp". */
 export async function marcarChamadoRecuperar(formData: FormData) {
   await exigirLogin();
+  await auditar('marcarChamadoRecuperar');
   const k = txt(formData, 'k');
   if (/^(a|p):[\w-]{1,64}$/.test(k)) {
     const { marcarChamado } = await import('../../lib/painel/recuperar');
@@ -357,6 +379,7 @@ const voltarAtendimento = (numero: string, extra = ''): never =>
 /** Ações de uma conversa: marcar lida, assumir (pausa a IA) ou devolver para a IA. */
 export async function acaoAtendimento(formData: FormData) {
   await exigirLogin();
+  await auditar('acaoAtendimento');
   const numero = txt(formData, 'numero').replace(/\D/g, '');
   const acao = txt(formData, 'acao');
   if (numero && (await obterConversa(numero))) {
@@ -383,6 +406,7 @@ export async function acaoAtendimento(formData: FormData) {
 /** Resposta digitada na tela de atendimento (sai pelo WhatsApp conectado). */
 export async function responderAtendimento(formData: FormData) {
   await exigirLogin();
+  await auditar('responderAtendimento');
   const numero = txt(formData, 'numero').replace(/\D/g, '');
   const texto = txt(formData, 'texto').slice(0, 4000);
   if (!numero || !texto) voltarAtendimento(numero);
@@ -401,6 +425,7 @@ export async function responderAtendimento(formData: FormData) {
 /** Botão "Analisar agora" no painel de anúncios. */
 export async function gerarAnaliseAnuncios() {
   await exigirLogin();
+  await auditar('gerarAnaliseAnuncios');
   let erro = '';
   try {
     const { analisarAnuncios } = await import('../../lib/automacao/agenteAnuncios');
@@ -415,6 +440,7 @@ export async function gerarAnaliseAnuncios() {
 /** "Fiz" / "Ignorar" / "Desfazer" numa sugestão da IA. */
 export async function decidirSugestaoAnuncio(formData: FormData) {
   await exigirLogin();
+  await auditar('decidirSugestaoAnuncio');
   const id = txt(formData, 'id').slice(0, 80);
   const acao = txt(formData, 'acao');
   if (id && (acao === 'fiz' || acao === 'ignorar' || acao === 'desfazer')) {

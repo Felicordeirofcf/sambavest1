@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { config } from '../automacao/config';
 import { kvGet, kvSet } from '../automacao/kv';
 import { entrar as entrarAtendimento, logado as logadoAtendimento, sair as sairAtendimento } from '../automacao/painel';
+import { auditar } from './registroAcoes';
 
 const COOKIE = 'sv_painel';
 const TENTATIVAS = 8;
@@ -50,7 +51,10 @@ export async function tentarEntrar(tentativa: string): Promise<'ok' | 'senha' | 
   } catch {
     // sem Upstash: segue sem limite
   }
-  if (usadas >= TENTATIVAS) return 'bloqueado';
+  if (usadas >= TENTATIVAS) {
+    await auditar('login-bloqueado', `${usadas} tentativas erradas na janela`);
+    return 'bloqueado';
+  }
 
   const a = crypto.createHash('sha256').update(tentativa).digest();
   const b = crypto.createHash('sha256').update(senha || crypto.randomUUID()).digest();
@@ -60,6 +64,7 @@ export async function tentarEntrar(tentativa: string): Promise<'ok' | 'senha' | 
     } catch {
       // ignora
     }
+    await auditar('login-falhou', `tentativa ${usadas + 1} de ${TENTATIVAS}`);
     await new Promise((r) => setTimeout(r, 1200));
     return 'senha';
   }
@@ -76,10 +81,12 @@ export async function tentarEntrar(tentativa: string): Promise<'ok' | 'senha' | 
   });
   // Mesmo login libera o atendimento do WhatsApp (/atendimento), se ele tiver senha configurada.
   if (config.whatsapp.painelSenha) await entrarAtendimento();
+  await auditar('login-ok');
   return 'ok';
 }
 
 export async function sairDoPainel(): Promise<void> {
+  await auditar('saiu');
   const jar = await cookies();
   jar.delete({ name: COOKIE, path: '/' });
   jar.delete({ name: COOKIE, path: '/painel' }); // logins antigos

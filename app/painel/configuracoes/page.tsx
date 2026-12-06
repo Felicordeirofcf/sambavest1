@@ -9,6 +9,7 @@ import { exigirLogin } from '../../../lib/painel/auth';
 import { pedidosRecentes } from '../../../lib/painel/dados';
 import { pendencias } from '../../../lib/painel/metricas';
 import { montarMonitoramento } from '../../../lib/painel/monitoramento';
+import { ultimasAcoes } from '../../../lib/painel/registroAcoes';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -25,9 +26,51 @@ const ATALHOS: { href: string; titulo: string; texto: string; icone: ReactNode; 
   { href: 'https://api.sambavest.com/wp-admin/', titulo: 'WooCommerce', texto: 'Painel do WordPress: produtos, preços, cupons e plugins.', icone: '🛒', externo: true },
 ];
 
+const NOME_ACAO: Record<string, string> = {
+  'login-ok': 'Entrou no painel',
+  'login-falhou': 'Senha errada',
+  'login-bloqueado': 'Login bloqueado por tentativas',
+  saiu: 'Saiu do painel',
+  reprocessar: 'Reprocessou um pedido',
+  informarRastreio: 'Informou rastreio',
+  mudarStatus: 'Mudou o status de um pedido',
+  anotar: 'Anotou num pedido',
+  responderWhatsapp: 'Respondeu no WhatsApp',
+  atualizarDados: 'Atualizou os dados',
+  atualizarFinanceiro: 'Atualizou o financeiro',
+  conectarBling: 'Conectou o Bling',
+  salvarCrm: 'Editou um contato do CRM',
+  notaCrm: 'Anotou no CRM',
+  lidaCrm: 'Marcou conversa como lida',
+  moverEtapaCrm: 'Moveu etapa no CRM',
+  criarConexaoWhatsapp: 'Criou conexão de WhatsApp',
+  configurarRecebimentoWhatsapp: 'Configurou recebimento do WhatsApp',
+  desconectarWhatsapp: 'Desconectou o WhatsApp',
+  gerarLinkTelegram: 'Gerou link do Telegram',
+  confirmarTelegram: 'Confirmou o Telegram',
+  salvarAlertas: 'Salvou os alertas',
+  testarAlerta: 'Testou um alerta',
+  escolherFotoVestida: 'Trocou foto de produto',
+  marcarChamadoRecuperar: 'Marcou cliente como chamado',
+  acaoAtendimento: 'Ação no atendimento',
+  responderAtendimento: 'Respondeu um atendimento',
+  gerarAnaliseAnuncios: 'Gerou análise de anúncios',
+  decidirSugestaoAnuncio: 'Decidiu sugestão de anúncio',
+};
+
+const quandoTexto = (ms: number, agora: number) => {
+  const min = Math.round((agora - ms) / 60_000);
+  if (min < 1) return 'agora há pouco';
+  if (min < 60) return `há ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 48) return `há ${h} h`;
+  return new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+};
+
 export default async function Configuracoes() {
   await exigirLogin();
   const agora = agoraMs();
+  const acoes = await ultimasAcoes(30);
   let erro = '';
   let pedidos: Awaited<ReturnType<typeof pedidosRecentes>> = [];
   try {
@@ -84,6 +127,27 @@ export default async function Configuracoes() {
             <LinhaServico key={s.nome} nome={s.nome} estado={s.estado} detalhe={s.detalhe} />
           ))}
         </ul>
+      </Cartao>
+
+      <Cartao titulo="O que foi feito no painel">
+        {acoes.length === 0 ? (
+          <p className="text-sm text-slate-500">Nada registrado ainda. A partir de agora toda ação do painel fica anotada aqui por 90 dias.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {acoes.map((a, i) => (
+              <li key={`${a.em}-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
+                <span className="text-sm text-slate-800">
+                  {NOME_ACAO[a.acao] || a.acao}
+                  {a.detalhe ? <span className="text-slate-500"> · {a.detalhe}</span> : null}
+                </span>
+                <span className="text-xs text-slate-500">
+                  {quandoTexto(a.em, agora)}
+                  {a.ip && a.ip !== 'desconhecido' ? ` · ${a.ip}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </Cartao>
     </div>
   );
