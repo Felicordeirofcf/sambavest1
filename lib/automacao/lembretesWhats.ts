@@ -97,6 +97,15 @@ async function candidatos(): Promise<Candidato[]> {
 
 // ---------- Prévia (só leitura, para a conferência de saúde) ----------
 
+/**
+ * Conversa de verdade nas últimas 6 h. O disparo de campanha NÃO conta: ele toca em
+ * centenas de números de uma vez e, sem esta exceção, cala o lembrete de carrinho de
+ * todo mundo que entrou na campanha.
+ */
+const ehCampanha = (m: { de: string; texto: string }) => m.de === 'loja' && m.texto.trimEnd().endsWith('(campanha)');
+const conversaRecente = (c: { mensagens: { de: string; texto: string; em: number }[] } | null | undefined) =>
+  Boolean(c?.mensagens.some((m) => Date.now() - m.em < 6 * 3_600_000 && !ehCampanha(m)));
+
 /** Quem receberia lembrete agora e por que os outros ficariam de fora. Não envia nem trava nada. */
 export async function previaLembretes() {
   const porTipo: Record<string, { candidatos: number; jaAvisados: number; semTelefone: number; pediuSair: number; conversando: number; prontos: number }> = {};
@@ -117,7 +126,7 @@ export async function previaLembretes() {
       continue;
     }
     const conversa = await obterConversa(tel).catch(() => null);
-    if ((conversa?.humanoAte && conversa.humanoAte > Date.now()) || conversa?.mensagens.some((m) => Date.now() - m.em < 6 * 3_600_000)) {
+    if ((conversa?.humanoAte && conversa.humanoAte > Date.now()) || conversaRecente(conversa)) {
       t.conversando++;
       continue;
     }
@@ -160,7 +169,7 @@ export async function rotinaLembretesWhats(prazo: number): Promise<ResultadoLemb
       continue;
     }
     const conversa = await obterConversa(tel).catch(() => null);
-    const recente = conversa?.mensagens.some((m) => Date.now() - m.em < 6 * 3_600_000);
+    const recente = conversaRecente(conversa);
     if ((conversa?.humanoAte && conversa.humanoAte > Date.now()) || recente) {
       pular('já está conversando com a loja');
       continue;
