@@ -13,6 +13,7 @@ import { WHATSAPP_NUMBER } from '../../../lib/whatsapp';
 import { ehRetro } from '../../../lib/shipping';
 import { ehNova } from '../../../lib/combo';
 import BumpCombo from '../../../components/checkout/BumpCombo';
+import { medidaDoProduto, escadaDaEscola } from '../../../lib/medidasCamisas';
 
 // ViewContent uma vez por produto por carregamento (a página pode remontar ao ler o ?modelo=)
 const jaRastreados = new Set<number>();
@@ -142,6 +143,11 @@ export default function ProductClient({ product, modeloUrl = null, black }: { pr
     return Array.from(new Set(lista)).slice(0, 4);
   }, [sizeGuideIndex, gallery, product?.description]);
   const [guiaAberto, setGuiaAberto] = useState(false);
+
+  // Medidas conferidas com fita na peça desta escola. Vêm do código, não da descrição do
+  // produto: a tabela antiga da descrição dava 69 cm no GG da Grande Rio, e a peça tem 53.
+  const medida = useMemo(() => medidaDoProduto(product?.name || ''), [product?.name]);
+  const escada = useMemo(() => (medida ? escadaDaEscola(medida) : []), [medida]);
 
   const irParaFrete = () => {
     const alvo = document.getElementById('calcular-frete');
@@ -415,7 +421,36 @@ export default function ProductClient({ product, modeloUrl = null, black }: { pr
                 ×
               </button>
             </div>
-            <p className="mb-3 text-xs text-gray-600">Meça uma camisa sua que veste bem, deitada, de axila a axila, e compare com a tabela.</p>
+            <p className="mb-3 text-xs text-gray-600">Meça uma camisa sua que veste bem, deitada na mesa, e compare com a tabela.</p>
+            {escada.length > 0 && (
+              <div className="mb-4 overflow-hidden rounded-xl border border-gray-200">
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
+                    <tr>
+                      <th className="px-3 py-2 text-left">Tam</th>
+                      <th className="px-3 py-2 text-right">Barra</th>
+                      <th className="px-3 py-2 text-right">Manga a manga</th>
+                      <th className="px-3 py-2 text-right">Altura</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {escada.map((l) => (
+                      <tr key={l.tamanho} className={l.medido ? 'bg-amber-50 font-bold' : 'border-t border-gray-100'}>
+                        <td className="px-3 py-2 text-left">{l.tamanho}</td>
+                        <td className="px-3 py-2 text-right">{l.barra} cm</td>
+                        <td className="px-3 py-2 text-right">{l.manga} cm</td>
+                        <td className="px-3 py-2 text-right">{l.altura} cm</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="bg-gray-50 px-3 py-2 text-[11px] leading-snug text-gray-600">
+                  <strong>Barra:</strong> largura reta na barra. <strong>Manga a manga:</strong> de uma ponta à outra.
+                  <strong> Altura:</strong> do ombro à barra. O {medida?.tamanho} foi medido com fita na peça; os demais são aproximados.
+                  A modelagem muda de uma escola para outra, então não use a tabela de outra camisa.
+                </p>
+              </div>
+            )}
             <div className="space-y-3">
               {imagensGuia.map((src) => (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -620,12 +655,12 @@ export default function ProductClient({ product, modeloUrl = null, black }: { pr
                   </label>
                   <button
                     type="button"
-                    onClick={() => (imagensGuia.length ? setGuiaAberto(true) : window.open(whatsappTamanhoUrl, '_blank', 'noopener'))}
+                    onClick={() => (imagensGuia.length || escada.length ? setGuiaAberto(true) : window.open(whatsappTamanhoUrl, '_blank', 'noopener'))}
                     className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
                       bk ? 'border-[#C9A227]/60 text-[#E8C547] hover:bg-[#C9A227]/10' : 'border-[#0B1B34]/30 text-[#0B1B34] hover:bg-[#0B1B34]/5'
                     }`}
                   >
-                    <span aria-hidden>📏</span> {imagensGuia.length ? 'Tabela de medidas' : 'Qual meu tamanho?'}
+                    <span aria-hidden>📏</span> {imagensGuia.length || escada.length ? 'Tabela de medidas' : 'Qual meu tamanho?'}
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2.5">

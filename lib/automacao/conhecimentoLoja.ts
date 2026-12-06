@@ -87,43 +87,8 @@ export const GRADE: { modelo: string; descricao: string; linhas: LinhaGrade[] }[
  * manga = de ponta a ponta da manga, camisa deitada. barra = largura reta na barra.
  * altura = do ombro à barra. Medido em 05/12/2026.
  */
-export type PecaMedida = { escola: string; tamanho: string; manga: number; barra: number; altura: number; tamanhos: string[] };
-
-export const PECAS_MEDIDAS: PecaMedida[] = [
-  { escola: 'Grande Rio 2027', tamanho: 'GG', manga: 85, barra: 53, altura: 80, tamanhos: ['P', 'M', 'G', 'GG', 'XG', 'XGG'] },
-  { escola: 'Beija-Flor 2027', tamanho: 'GG', manga: 92, barra: 63, altura: 78, tamanhos: ['P', 'M', 'G', 'GG', 'XGG', 'EXG'] },
-];
-
-/**
- * Degraus da grade do fornecedor, por POSIÇÃO na escada (seis degraus), medidos a partir
- * do quarto — o GG, que é o tamanho que conferimos com fita em cada escola.
- * Cada escola nomeia os dois últimos à sua maneira (umas XGG/EXG, outras XG/XGG),
- * por isso quem manda é a posição, não o nome.
- */
-const DEGRAUS: { larg: number; alt: number }[] = [
-  { larg: -12, alt: -9 },
-  { larg: -9, alt: -9 },
-  { larg: -3, alt: -3 },
-  { larg: 0, alt: 0 },
-  { larg: 3, alt: 8 },
-  { larg: 9, alt: 16 },
-];
-
-/** A escada de uma escola, a partir do GG medido. Só o GG é medido; o resto é conta. */
-export function escadaDaEscola(m: PecaMedida) {
-  const base = Math.max(0, m.tamanhos.indexOf(m.tamanho));
-  const zero = DEGRAUS[base] ?? { larg: 0, alt: 0 };
-  return m.tamanhos.map((tamanho, i) => {
-    const d = DEGRAUS[i] ?? DEGRAUS[DEGRAUS.length - 1];
-    return {
-      tamanho,
-      barra: m.barra + d.larg - zero.larg,
-      manga: m.manga + d.larg - zero.larg,
-      altura: m.altura + d.alt - zero.alt,
-      medido: tamanho === m.tamanho,
-    };
-  });
-}
+export { PECAS_MEDIDAS, escadaDaEscola } from '../medidasCamisas';
+import { PECAS_MEDIDAS, escadaDaEscola } from '../medidasCamisas';
 
 const textoPecas = PECAS_MEDIDAS.map((m) => {
   const linhas = escadaDaEscola(m)
