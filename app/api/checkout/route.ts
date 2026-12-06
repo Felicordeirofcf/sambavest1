@@ -54,7 +54,18 @@ export async function POST(request: Request) {
   try {
     // Até 10 pedidos a cada 15 minutos por IP: cliente real não chega perto; robô criando
     // pedidos falsos (e disparando lembretes de Pix para terceiros) para aqui.
-    if (!(await dentroDoLimite(`checkout:${ipDe(request)}`, 10, 900))) {
+    // Chamada interna do atendente de WhatsApp: o limite nao pode ser por IP, porque todas as
+    // vendas sairiam do mesmo IP da Vercel e a partir da decima o checkout recusaria cliente real.
+    // Com o token do webhook conferido, o limite passa a ser por numero de telefone do cliente.
+    const tokenInterno = (process.env.EVOLUTION_WEBHOOK_TOKEN || '').trim();
+    const interno =
+      request.headers.get('x-sv-origem') === 'whatsapp' &&
+      Boolean(tokenInterno) &&
+      request.headers.get('x-sv-token') === tokenInterno;
+    const chaveLimite = interno
+      ? `checkout:wa:${(request.headers.get('x-sv-chave-limite') || 'wa').replace(/\D/g, '').slice(0, 15) || 'wa'}`
+      : `checkout:${ipDe(request)}`;
+    if (!(await dentroDoLimite(chaveLimite, 10, 900))) {
       return NextResponse.json(
         { success: false, error: 'Muitas tentativas de pedido. Aguarde alguns minutos ou fale com a gente no WhatsApp.' },
         { status: 429 }

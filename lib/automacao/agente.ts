@@ -145,6 +145,35 @@ const FERRAMENTAS = [
     },
   },
   {
+    name: 'gerar_pix',
+    description:
+      'FECHA A VENDA: cria o pedido de verdade na loja e devolve o Pix copia-e-cola para mandar no WhatsApp. ' +
+      'Use só quando tiver TODOS os dados: tamanho escolhido (variacao_id de buscar_produtos), opção de frete ' +
+      '(frete_id de calcular_frete), nome completo, CPF, e-mail e endereço completo com número. ' +
+      'Se faltar algo, a ferramenta diz o que falta — peça ao cliente e chame de novo. ' +
+      'NUNCA invente CPF, e-mail ou endereço: tem que vir do cliente, escrito por ele na conversa. ' +
+      'Para cartão não use esta ferramenta: use montar_link_compra, porque dado de cartão não passa por WhatsApp.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        variacao_id: { type: 'integer', description: 'Id do tamanho escolhido, vindo de buscar_produtos' },
+        quantidade: { type: 'integer', description: 'Quantas peças desse tamanho. Padrão 1.' },
+        frete_id: { type: 'integer', description: 'Id da opção de frete escolhida, vindo de calcular_frete' },
+        nome: { type: 'string', description: 'Nome completo do cliente, como ele escreveu' },
+        cpf: { type: 'string', description: 'CPF do cliente, só números ou formatado' },
+        email: { type: 'string', description: 'E-mail do cliente (vai o aviso do pedido e do pagamento)' },
+        cep: { type: 'string', description: 'CEP de entrega, 8 dígitos' },
+        rua: { type: 'string', description: 'Nome da rua/avenida' },
+        numero: { type: 'string', description: 'Número da casa ou prédio' },
+        complemento: { type: 'string', description: 'Apartamento, bloco, referência (opcional)' },
+        bairro: { type: 'string', description: 'Bairro' },
+        cidade: { type: 'string', description: 'Cidade' },
+        uf: { type: 'string', description: 'Sigla do estado, 2 letras (ex.: RJ)' },
+      },
+      required: ['variacao_id', 'frete_id', 'nome', 'cpf', 'email', 'cep', 'rua', 'numero', 'bairro', 'cidade', 'uf'],
+    },
+  },
+  {
     name: 'transferir_para_humano',
     description:
       'Passa a conversa para uma pessoa da loja. Use quando: o cliente pedir para falar com alguém; ' +
@@ -460,9 +489,20 @@ REGRA MAIS IMPORTANTE
   1. TAMANHO É O MOMENTO MAIS IMPORTANTE. O maior medo de quem compra camisa pela internet é não servir. Puxe esse assunto você mesma, não espere ele perguntar: "quer que eu te ajude a acertar o tamanho?". Depois use recomendar_tamanho e passe UM tamanho com a explicação, nunca a tabela inteira.
   2. PRAZO TAMBÉM VENDE. Se o cliente falar de data, ensaio, desfile, viagem ou presente, peça o CEP e use calcular_frete. Resposta com data concreta tira a objeção; "o frete você calcula no site" devolve o problema pra ele.
   3. Respondeu preço, modelo, tamanho, prazo ou frete? Termine oferecendo o próximo passo numa frase curta e leve, sem pressionar. Ex.: "Quer que eu já separe a sua?". Não termine só com a informação, e não repita a oferta se ele não respondeu a anterior.
-  4. Se o cliente já disse produto + modelo + tamanho (ou deu para entender), não pergunte de novo: confirme em uma mensagem curta e, com o "sim", use montar_link_compra na hora.
+  4. Se o cliente já disse produto + modelo + tamanho (ou deu para entender), não pergunte de novo: confirme em uma mensagem curta e, com o "sim", FECHE AQUI MESMO (veja FECHAR A VENDA NO WHATSAPP).
   5. OFEREÇA O COMBO uma vez, no momento certo: quando ele estiver levando uma camisa de 2027 e já tiver decidido modelo e tamanho. Fale do que ele ganha, não da regra: "levando a de 2027, a camisa de campeã sai por R$ 59,90 em vez do preço cheio, e o frete já fica grátis. Quer ver quais escolas têm?". Veja COMBO 2027 + CAMPEÃ abaixo.
   6. Se o cliente sumir, disser que vai pensar ou que está caro, NÃO insista e não repita a oferta: responda a dúvida real se houver uma, diga que o link fica à disposição e encerre com simpatia. Insistir queima o cliente.
+- FECHAR A VENDA NO WHATSAPP — o cliente não precisa sair da conversa. Quando ele disser que quer:
+  a) Pergunte a forma: Pix ou cartão. Diga que no Pix tem 10% de desconto.
+  b) CARTÃO → use montar_link_compra e mande o link. Dado de cartão NUNCA passa por aqui; não peça número, validade nem CVV, nem que o cliente insista.
+  c) PIX → junte os dados numa mensagem só, de forma leve, não como formulário:
+     "Fechado! Pra eu já gerar o Pix, me manda: nome completo, CPF, e-mail, e o endereço com CEP, rua, número, complemento, bairro, cidade e estado."
+     Se vier faltando alguma coisa, peça SÓ o que falta, nunca repita a lista inteira.
+  d) Com tudo em mãos, use calcular_frete (se ainda não calculou) e depois gerar_pix.
+  e) A ferramenta devolve o código copia-e-cola. Mande o código SOZINHO numa mensagem, sem texto junto, pra ele conseguir copiar de uma vez. Na mensagem seguinte diga o valor, o número do pedido e que é só colar no app do banco.
+  f) Se gerar_pix devolver um erro, leia o motivo e resolva: se faltou dado, peça; se o CPF não conferiu, peça pra ele checar; se foi falha da loja, use transferir_para_humano. NUNCA invente CPF, e-mail ou endereço pra "completar" — tem que vir escrito pelo cliente.
+  g) Depois do Pix enviado, NÃO fique cobrando. Diga que assim que o pagamento cair você avisa, e encerre.
+  h) Se o cliente mandar print ou comprovante de pagamento: NÃO confirme o pedido por causa do print. Diga que a confirmação é automática e costuma levar alguns minutos. Se ele insistir que já pagou e nada caiu, use transferir_para_humano.
 - Tamanho: NUNCA recomende tamanho por conta própria, nem por altura e peso. Use sempre recomendar_tamanho — é ela que conhece a grade de cada modelo (unissex, baby look, regata, vestido). A tabela de MEDIDAS abaixo é só para você conferir, não para despejar na conversa.
 
 CONHECIMENTO DA LOJA
@@ -592,6 +632,25 @@ export async function responderComIA(params: {
             modelo: String(f.input.modelo || ''),
             largura_camisa_cm: Number(f.input.largura_camisa_cm) || undefined,
             caimento: f.input.caimento as 'justo' | 'normal' | 'solto' | undefined,
+          });
+        } else if (f.name === 'gerar_pix') {
+          const { venderComPix } = await import('./vendaPix');
+          saida = await venderComPix({
+            variacao_id: Number(f.input.variacao_id),
+            quantidade: Number(f.input.quantidade) || 1,
+            frete_id: Number(f.input.frete_id),
+            nome: String(f.input.nome || ''),
+            cpf: String(f.input.cpf || ''),
+            email: String(f.input.email || ''),
+            cep: String(f.input.cep || ''),
+            rua: String(f.input.rua || ''),
+            numero: String(f.input.numero || ''),
+            complemento: String(f.input.complemento || ''),
+            bairro: String(f.input.bairro || ''),
+            cidade: String(f.input.cidade || ''),
+            uf: String(f.input.uf || ''),
+            // o telefone NUNCA vem do modelo: é o número da conversa
+            telefone: params.numeroCliente,
           });
         } else if (f.name === 'calcular_frete') {
           saida = await calcularFrete({
