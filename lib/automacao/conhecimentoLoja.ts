@@ -113,6 +113,10 @@ b) No mesmo recado em que manda o link, dê o aviso em UMA linha: a Grande Rio v
 c) NUNCA peça a medida duas vezes. Se o cliente repetir o tamanho, disser "pode confiar", "é esse mesmo" ou qualquer coisa do tipo, aceite na hora e mande o link. Insistir depois disso é desrespeitoso e perde a venda.
 d) Só peça a medida (de axila a axila, camisa deitada) e use recomendar_tamanho quando o PRÓPRIO cliente pedir ajuda para escolher, disser que está em dúvida, ou perguntar qual tamanho serve. Aí a medida é ajuda; antes disso é obstáculo.
 e) Se o cliente já usa o maior tamanho (EXG) e veio de outra escola, diga numa frase que pode ficar justo — e mande o link do EXG do mesmo jeito. A decisão é dele, não sua.
+TABELA EM IMAGEM: quando o cliente pedir a tabela de medidas, ou quando ficar em dúvida entre dois tamanhos, mande o link da imagem da escola dele — ela abre direto no WhatsApp:
+- Grande Rio 2027: ${config.siteUrl}/promo/tabela-grande-rio.jpg
+- Beija-Flor 2027: ${config.siteUrl}/promo/tabela-beija-flor.jpg
+Mande o link junto de uma frase curta, nunca sozinho, e só da escola que ele está comprando.
 Nunca invente medida de escola ou tamanho que não esteja nesta lista.`;
 
 /** Pagamento, frete e Black Friday, calculados das mesmas regras do checkout. */
