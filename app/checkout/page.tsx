@@ -218,7 +218,10 @@ export default function CheckoutPage() {
         email,
         nome: formData.nome,
         telefone: formData.telefone,
-        origem: origemAtual()?.source,
+        // O servidor (metaOrigem) le source, medium, campaign e content de um OBJETO.
+        // Mandando so a string, ele descartava tudo e caia no cookie _fbc: a campanha e o
+        // anuncio nunca chegavam ao pedido.
+        origem: origemAtual(),
         itens: itens.map((i: { id: number; name: string; quantity: number; price: number; image?: string; size?: string }) => ({
           id: i.id,
           nome: i.name,
