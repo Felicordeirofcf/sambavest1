@@ -117,6 +117,15 @@ export async function processarPedido(id: number, opcoes: { rastreioMelhorEnvio?
       }
 
       // 3) Bling: pedido de venda
+      // Pedido de venda apagado no Bling (ex.: para refazer uma nota com o cadastro fiscal
+      // corrigido) deixa o ID orfao aqui. Limpa para a automacao criar outro na mesma rodada.
+      if (integracoes.bling() && meta(pedido, M.blingPedido) && !meta(pedido, M.nfeChave)) {
+        const idGravado = Number(meta(pedido, M.blingPedido));
+        if (idGravado && !(await bling.pedidoVendaExiste(idGravado).catch(() => true))) {
+          await salvarNoPedido(pedido, { [M.blingPedido]: '', [M.blingNfe]: '', [M.nfeEnviada]: '' });
+          await adicionarNota(pedido, `Pedido de venda ${idGravado} nao existe mais no Bling; vou criar outro.`);
+        }
+      }
       if (integracoes.bling() && config.bling.enviarPedidos && !meta(pedido, M.blingPedido)) {
         await passo('bling pedido', async () => {
           const r = await bling.criarPedidoVenda(pedido);
