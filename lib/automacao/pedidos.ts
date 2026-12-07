@@ -133,15 +133,30 @@ export async function processarPedido(id: number, opcoes: { rastreioMelhorEnvio?
       // 4) Bling: NF-e. Gerar e enviar são passos separados e o ID da nota é gravado antes
       //    do envio, para que uma falha no envio nunca gere uma segunda nota.
       const idPedidoBling = Number(meta(pedido, M.blingPedido));
-      if (integracoes.bling() && config.bling.emitirNfe && idPedidoBling && !meta(pedido, M.blingNfe)) {
+      // Nota apagada no Bling (ex.: foi gerada com o cadastro fiscal errado e refeita) deixa o ID
+      // orfao no pedido. Sem limpar, a automacao ficaria tentando enviar uma nota que nao existe.
+      let idNotaAtual = String(meta(pedido, M.blingNfe) || '');
+      if (integracoes.bling() && idNotaAtual && !meta(pedido, M.nfeChave)) {
+        const sumiu = await bling
+          .consultarNfe(Number(idNotaAtual))
+          .then(() => false)
+          .catch((e: unknown) => /\b404\b|nao encontrad|não encontrad|not found/i.test(String((e as Error)?.message || '')));
+        if (sumiu) {
+          await salvarNoPedido(pedido, { [M.blingNfe]: '', [M.nfeEnviada]: '' });
+          await adicionarNota(pedido, `NF-e ${idNotaAtual} nao existe mais no Bling; vou gerar outra.`);
+          idNotaAtual = '';
+        }
+      }
+      if (integracoes.bling() && config.bling.emitirNfe && idPedidoBling && !idNotaAtual) {
         await passo('nfe gerar', async () => {
           const idNota = await bling.gerarNfe(idPedidoBling);
           await salvarNoPedido(pedido, { [M.blingNfe]: idNota });
           await adicionarNota(pedido, `NF-e gerada no Bling a partir do pedido de venda (ID ${idNota}).`);
+          idNotaAtual = String(idNota);
           return String(idNota);
         });
       }
-      const idNota = Number(meta(pedido, M.blingNfe));
+      const idNota = Number(idNotaAtual);
       if (integracoes.bling() && idNota && !meta(pedido, M.nfeChave)) {
         await passo('nfe', async () => {
           let nota = await bling.consultarNfe(idNota);
