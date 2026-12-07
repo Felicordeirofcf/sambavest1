@@ -18,7 +18,10 @@ import { products } from '../products';
 import { MEDIDAS, regrasComerciais } from './conhecimentoLoja';
 
 const API = 'https://api.anthropic.com/v1/messages';
-const MAX_PASSOS = 5; // chamadas ao modelo por mensagem do cliente
+const MAX_PASSOS = 9; // chamadas ao modelo por mensagem do cliente
+// 5 era pouco para fechar no Pix: buscar_produtos, calcular_frete e gerar_pix já são três
+// idas ao modelo, mais a resposta final, e qualquer erro de ferramenta que o modelo tente
+// corrigir estoura o teto. O cliente mandava todos os dados e recebia 'já já alguém responde'.
 const TIMEOUT_MS = 25_000;
 
 // ---------- Tipos da API de mensagens ----------
@@ -721,5 +724,5 @@ export async function responderComIA(params: {
     }
     messages.push({ role: 'user', content: resultados });
   }
-  return { ...res, humano: true, motivoHumano: 'IA passou do limite de passos' };
+  return { ...res, humano: true, motivoHumano: `IA passou do limite de passos (ferramentas: ${res.ferramentas.map((f) => f.nome).join(', ') || 'nenhuma'})` };
 }
