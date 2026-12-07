@@ -416,6 +416,17 @@ export async function criarPedidoVenda(pedido: WcPedido): Promise<ResultadoPedid
 
 // ---------------- NF-e ----------------
 
+/** O pedido de venda ainda existe no Bling? (apagado à mão, por exemplo, para refazer a nota) */
+export async function pedidoVendaExiste(idPedidoVenda: number): Promise<boolean> {
+  try {
+    await bling(`/pedidos/vendas/${idPedidoVenda}`);
+    return true;
+  } catch (e) {
+    if (/\b404\b|nao encontrad|não encontrad|not found/i.test(String((e as Error)?.message || ''))) return false;
+    throw e; // erro de rede ou token: não é "sumiu", não mexe em nada
+  }
+}
+
 /**
  * Gera a NF-e (ainda não enviada) a partir do pedido de venda. Se o pedido já tem nota
  * (gerada antes ou à mão no Bling), devolve a existente em vez de criar outra.
