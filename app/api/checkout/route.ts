@@ -24,6 +24,7 @@ const METODOS: Record<string, { gateway: string; titulo: string; desconto: numbe
 
 import { descontoPixAtual, descontoPixItem, DESCONTO_PIX_PADRAO } from '../../../lib/pix';
 import { calcularCombo } from '../../../lib/combo';
+import { contaParaMinimoFrete } from '../../../lib/shipping';
 import { documentoValido } from '../../../lib/documento';
 import { registrarFalha } from '../../../lib/automacao/monitor';
 import { marcarConvertido } from '../../../lib/automacao/abandono';
@@ -185,6 +186,7 @@ export async function POST(request: Request) {
     );
 
     let subtotalProdutos = 0;
+    let subtotalMinimoFrete = 0;
     // Pix: 10% fora da Black Friday, 0% durante (o preço já é o da Black).
     // O desconto é por item: produtos de preço já promocional ficam de fora (lib/pix.ts).
     const metodoTemDesconto = metodo.desconto > 0;
@@ -217,6 +219,8 @@ export async function POST(request: Request) {
       const fora = centavos(preco * (quantity - combo.unidades) * (1 - descontoDoItem));
       const comDesconto = centavos(noCombo + fora);
       subtotalProdutos += comDesconto;
+      // O perfume não soma para o mínimo do frete grátis (contaParaMinimoFrete, lib/shipping.ts).
+      if (contaParaMinimoFrete(p.name)) subtotalMinimoFrete += comDesconto;
       const parentId = Number(p.parent_id || 0);
       return {
         product_id: parentId > 0 ? parentId : p.id,
@@ -248,7 +252,8 @@ export async function POST(request: Request) {
       );
     }
     const pecas = [...quantidades.values()].reduce((s, q) => s + q, 0);
-    const gratis = freteGratis(cotacao, subtotalProdutos, pecas, produtos.map((p) => p.name));
+    subtotalMinimoFrete = centavos(subtotalMinimoFrete);
+    const gratis = freteGratis(cotacao, subtotalMinimoFrete, pecas, produtos.map((p) => p.name));
     const valorFrete = gratis ? 0 : centavos(cotacao.price);
 
     // O numero da casa tambem vai no endereco padrao do WooCommerce, e nao so no

@@ -5,7 +5,7 @@ import { useCartStore } from '../../store/cartStore';
 import Link from 'next/link';
 import Image from 'next/image';
 import { podeOtimizar } from '../../lib/imagem';
-import { faltaParaFreteGratis, ganhaFreteGratis } from '../../lib/shipping';
+import { faltaParaFreteGratis, ganhaFreteGratis, subtotalFreteGratis } from '../../lib/shipping';
 
 export default function Minicart() {
   const { items, isOpen, closeCart, removeItem, alterarQuantidade } = useCartStore();
@@ -103,13 +103,13 @@ export default function Minicart() {
                 <span>Subtotal</span>
                 <span>R$ {subtotal.toFixed(2).replace('.', ',')}</span>
               </div>
-              {ganhaFreteGratis(subtotal, pecas, items.map((i) => i.name)) ? (
+              {ganhaFreteGratis(subtotalFreteGratis(items), pecas, items.map((i) => i.name)) ? (
                 <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200">
                   ✅ Você ganhou FRETE GRÁTIS (a opção mais barata, no checkout)
                 </p>
               ) : (
                 <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 ring-1 ring-amber-200">
-                  🎁 Faltam R$ {faltaParaFreteGratis(subtotal, items.map((i) => i.name)).toFixed(2).replace('.', ',')} para ganhar FRETE GRÁTIS
+                  🎁 Faltam R$ {faltaParaFreteGratis(subtotalFreteGratis(items), items.map((i) => i.name)).toFixed(2).replace('.', ',')} para ganhar FRETE GRÁTIS
                 </p>
               )}
 

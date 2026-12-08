@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useCartStore } from '../../store/cartStore';
 import { documentoValido } from '../../lib/documento';
 import ShippingCalculator from '../../components/product/ShippingCalculator';
-import { ganhaFreteGratis, type ShippingQuote } from '../../lib/shipping';
+import { ganhaFreteGratis, contaParaMinimoFrete, type ShippingQuote } from '../../lib/shipping';
 import Link from 'next/link';
 import Image from 'next/image';
 import { podeOtimizar } from '../../lib/imagem';
@@ -300,13 +300,22 @@ export default function CheckoutPage() {
     activeItems.every((i: any) => descontoPixItem({ name: i.name }) === descontoPixItem({ name: activeItems[0].name }));
   const subtotalComDesconto = subtotal - descontoCombo - descontoPix;
 
+  // Mesma conta do subtotal com desconto, mas só com os itens que valem para o mínimo do
+  // frete grátis: o perfume fica de fora (contaParaMinimoFrete, em lib/shipping.ts).
+  const subtotalMinimoFrete = activeItems.reduce((acc: number, item: any, i: number) => {
+    if (!contaParaMinimoFrete(item.name)) return acc;
+    const noCombo = combos[i].unidades;
+    const pix = isPixSelected ? descontoPixItem({ name: item.name }) : 0;
+    return acc + noCombo * combos[i].preco + (item.quantity - noCombo) * item.price * (1 - pix);
+  }, 0);
+
   // O frete grátis depende do subtotal atual (ex.: trocar Pix por cartão muda o subtotal),
   // então recalcula aqui com a mesma regra do servidor.
   const freteGratisAgora = Boolean(
     shippingQuote &&
       shippingQuote.maisBarato &&
       ganhaFreteGratis(
-        subtotalComDesconto,
+        subtotalMinimoFrete,
         activeItems.reduce((acc: number, item: any) => acc + item.quantity, 0),
         activeItems.map((item: any) => item.name)
       )

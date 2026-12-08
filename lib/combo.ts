@@ -11,10 +11,13 @@
 export const PRECO_COMBO_ANTIGA = 59.9;
 
 /**
- * Perfume oficial da Grande Rio levado junto com uma camisa de 2027. Preco cheio R$ 99
- * (o mesmo da loja oficial da escola), R$ 79,90 dentro do combo.
+ * Perfume oficial da Grande Rio levado junto com uma camisa de 2027: R$ 49,90.
+ *
+ * Era R$ 79,90 de quando o avulso custava R$ 99. Com o avulso a R$ 69,90 o "combo" ficou
+ * MAIS CARO que comprar sozinho, e a trava `item.price > precoCombo` abaixo desligava o
+ * combo na surdina --- ninguem chegou a ser cobrado os R$ 79,90, mas a pagina anunciava.
  */
-export const PRECO_COMBO_PERFUME = 79.9;
+export const PRECO_COMBO_PERFUME = 49.9;
 
 /** O nome do produto carrega o ano do enredo; e o unico dado que a sacola guarda alem de id e preco. */
 const RE_NOVA = /\b2027\b/;
@@ -51,14 +54,21 @@ export type LinhaCombo = {
  * Devolve um array na mesma ordem dos itens recebidos.
  */
 export function calcularCombo(itens: ItemCombo[]): LinhaCombo[] {
-  let vagas = itens.reduce((s, i) => s + (ehNova(i) ? i.quantity : 0), 0);
+  const novas = itens.reduce((s, i) => s + (ehNova(i) ? i.quantity : 0), 0);
   const linhas: LinhaCombo[] = itens.map((item) => ({ unidades: 0, preco: item.price }));
 
-  /** Preenche as vagas com um tipo de item; nada acontece se nao houver vaga. */
+  /**
+   * Preenche as vagas de um tipo de item; nada acontece se nao houver vaga.
+   *
+   * Cada tipo tem a SUA cota de vagas (uma antiga e um perfume por camisa de 2027 levada).
+   * Antes as duas disputavam a mesma vaga, entao quem levasse 1x 2027 + 1 antiga + 1 perfume
+   * pagava o perfume cheio: a antiga ficava com a unica vaga.
+   */
   const preencher = (
     elegivel: (item: ItemCombo) => boolean,
     precoCombo: number
   ) => {
+    let vagas = novas;
     itens.forEach((item, i) => {
       if (vagas <= 0 || ehNova(item)) return;
       if (!elegivel(item) || !(item.price > precoCombo)) return;
@@ -68,8 +78,6 @@ export function calcularCombo(itens: ItemCombo[]): LinhaCombo[] {
     });
   };
 
-  // As antigas primeiro: economizam mais por vaga (R$ 40 contra R$ 19,10 do perfume), entao,
-  // com os dois na sacola, quem fica com a vaga e quem da o maior desconto ao cliente.
   preencher(ehAntiga, PRECO_COMBO_ANTIGA);
   preencher(ehPerfume, PRECO_COMBO_PERFUME);
 
