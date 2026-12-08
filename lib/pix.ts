@@ -15,13 +15,20 @@ export function descontoPixAtual(agora = Date.now()): number {
  */
 export const SEM_DESCONTO_PIX: { sku: string; nome: RegExp }[] = [
   { sku: 'GR27', nome: /grande\s*rio/i },
+  // Perfume: e item de bump promocional (R$ 49,90 junto com uma camisa 2027). Dar 10% em
+  // cima disso deixava R$ 4,01 liquidos. Ate 08/12 ele ficava de fora so nas telas (casava
+  // pelo nome "GRANDE RIO") e o servidor cobrava 10% a menos pelo SKU GR-PERFUME-100 --- o
+  // cliente nao via desconto nenhum e a loja pagava por ele assim mesmo.
+  { sku: 'GR-PERFUME-100', nome: /perfume|col[oô]nia/i },
 ];
 
 export function ficaDeForaDoPix(item: { sku?: string | null; name?: string | null }): boolean {
   const sku = (item.sku || '').toUpperCase();
   const nome = item.name || '';
+  // O nome vale mesmo quando ha SKU: antes era `!sku && ...`, e um produto cujo SKU nao
+  // estivesse na lista (o perfume) passava no servidor e nao passava na tela.
   return SEM_DESCONTO_PIX.some(
-    (r) => (sku && (sku === r.sku || sku.startsWith(r.sku + '-'))) || (!sku && r.nome.test(nome))
+    (r) => (sku && (sku === r.sku || sku.startsWith(r.sku + '-'))) || r.nome.test(nome)
   );
 }
 

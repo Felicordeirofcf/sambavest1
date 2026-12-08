@@ -7,6 +7,27 @@ export const FREE_SHIPPING_THRESHOLD = 200;
 export const ehRetro = (nome?: string) => /retr[oô]/i.test(nome || '');
 
 /**
+ * Itens que NÃO somam para o mínimo do frete grátis.
+ *
+ * O perfume é bump promocional: a margem dele (R$ 29,90 cheio, R$ 9,90 a R$ 49,90) não paga
+ * um frete de R$ 19 a R$ 21. Quando ele contava para os R$ 200, era justamente ele que
+ * empurrava o pedido para dentro da faixa gratuita e o bump passava a dar prejuízo — duas
+ * camisas Grande Rio (R$ 198) + perfume rendiam R$ 12 a MENOS que as duas camisas sozinhas.
+ * Fora da base, o cliente segue vendo o mesmo preço e o mesmo "frete grátis acima de R$ 200".
+ */
+export const contaParaMinimoFrete = (nome?: string | null) => !/perfume|col[oô]nia/i.test(nome || '');
+
+/** Subtotal que vale para o mínimo do frete grátis (ignora os itens acima). */
+export function subtotalFreteGratis(
+  itens: { name?: string | null; price: number; quantity: number }[]
+): number {
+  return itens.reduce(
+    (s, i) => s + (contaParaMinimoFrete(i.name) ? i.price * i.quantity : 0),
+    0
+  );
+}
+
+/**
  * Regra única do frete grátis (site, checkout e servidor): R$ 200+ em produtos, ou pelo menos
  * uma camisa Retrô na sacola (nomes dos itens).
  *
