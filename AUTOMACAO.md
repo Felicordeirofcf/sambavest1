@@ -137,6 +137,15 @@ O que acontece se um SKU não existir no Bling:
   Para não vender o que já saiu, configure o Bling para **baixar o estoque pela NF-e** (na natureza
   de operação) **ou** pelo pedido de venda. Escolha só um dos dois, senão a baixa sai em dobro.
 
+  **Cuidado com SKU repetido.** A sincronização casa pelo SKU, e o Bling tem um saldo por código.
+  Se duas ou mais variações do WooCommerce dividem o mesmo SKU, todas recebem aquele mesmo número e
+  o estoque disponível no site passa a ser um múltiplo do real. Em 08/12/2026, quando a
+  sincronização foi ligada, havia 8 variações nessa situação: `BF25` em três variações do Salgueiro
+  2025, `SV-16705006189` em quatro do Viradouro 2025 e `SV-16705006216` em duas do Salgueiro 2025.
+  Provavelmente é daí que vem a Beija-Flor UNISEX/XGG com saldo **negativo (-4)**: SKU mal amarrado,
+  baixa de estoque caindo na variação errada. Confira em Painel → Estoque → "SKU faltando/duplicado"
+  e dê um código único a cada variação antes de confiar no saldo delas.
+
 ### Diagnóstico (só leitura)
 
 Para conferir a configuração sem entrar no WooCommerce nem no Bling: GitHub → Actions → **Automação da
