@@ -483,8 +483,22 @@ Se a IA falhar, a mensagem cai no robô de regras. Código: `lib/automacao/agent
 | `WHATSAPP_IA_MODELO` | `claude-haiku-5-5` | Modelo (padrão: Haiku, barato e rápido) |
 | `WHATSAPP_IA_CONHECIMENTO` | `Medidas: P 50x70cm...\nPix ou cartão em até 3x` | O que a IA pode afirmar além das ferramentas. Use `\n` para quebrar linha |
 | `WHATSAPP_IA_HISTORICO` | `12` | Quantas mensagens anteriores ela lê |
-| `WHATSAPP_LEMBRETES` | `true` | Lembretes automáticos pelo WhatsApp (Evolution): Pix não pago (30 min), cartão recusado (10 min) e carrinho abandonado com telefone (1 h). Um por pedido/carrinho, um por telefone a cada 24 h, pula número sem WhatsApp e quem respondeu SAIR |
+| `WHATSAPP_LEMBRETES` | **`false`** | Lembretes automáticos pelo WhatsApp (Evolution): Pix não pago (30 min), cartão recusado (10 min) e carrinho abandonado com telefone (1 h). Um por pedido/carrinho, um por telefone a cada 24 h, pula número sem WhatsApp e quem respondeu SAIR. **Desligada em 08/12/2026 — leia o aviso abaixo antes de ligar de novo** |
 | `WHATSAPP_LEMBRETES_DIA` | `20` | Máximo de lembretes por dia (2 por rodada do cron, a cada 30 min) |
+
+> **Por que `WHATSAPP_LEMBRETES` está desligada.** Esta é a única função em que a **loja inicia
+> conversa** pela Evolution, que não é a API oficial. Em 07/12/2026 o número foi restringido pelo
+> WhatsApp depois de um disparo em massa pelo droplet, e reconectou em 08/12. Número já restringido
+> uma vez tem tolerância menor, e a segunda ocorrência costuma ser definitiva.
+>
+> Antes de ligar de novo:
+> 1. deixe o número algumas semanas só **respondendo** quem escreve primeiro, para reaquecer;
+> 2. quando ligar, comece com `WHATSAPP_LEMBRETES_DIA=3`, não com os 20 do padrão;
+> 3. melhor ainda: configure `WHATSAPP_TOKEN` e `WHATSAPP_PHONE_NUMBER_ID`. Com a API oficial no ar,
+>    `semJanela24h()` vira falso, estes lembretes **se desligam sozinhos** e a recuperação passa a
+>    sair por template aprovado, sem risco de banimento.
+>
+> O estado atual aparece em Painel → Integrações, na linha da Evolution.
 
 Teste antes em `/atendimento/simulador` (modo "IA"): dá para conversar várias mensagens seguidas e ver
 quais ferramentas ela usou, o que voltou de cada uma e quantos tokens gastou. Nada é enviado.
