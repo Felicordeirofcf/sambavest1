@@ -15,6 +15,7 @@ const ICONES: Record<string, ReactNode> = {
   geral: ic(<path d="M4 19V10m6 9V5m6 14v-7m4 7H3" />),
   pedidos: ic(<><path d="M6 7h12l-1 13H7L6 7Z" /><path d="M9 7a3 3 0 0 1 6 0" /></>),
   financeiro: ic(<><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18M7 15h3" /></>),
+  margem: ic(<><path d="M4 20 20 4" /><circle cx="7.5" cy="7.5" r="2.5" /><circle cx="16.5" cy="16.5" r="2.5" /></>),
   crm: ic(<><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12Z" /><path d="M9 11h.01M12 11h.01M15 11h.01" /></>),
   clientes: ic(<><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.6M18.5 19a5 5 0 0 0-2.4-4.3" /></>),
   atendimento: ic(<><path d="M4 13v-1a8 8 0 0 1 16 0v1" /><rect x="3" y="13" width="4" height="6" rx="1.5" /><rect x="17" y="13" width="4" height="6" rx="1.5" /></>),
@@ -35,6 +36,7 @@ const ITENS: { href: string; rotulo: string; icone: string }[] = [
   { href: '/painel/anuncios', rotulo: 'Anúncios', icone: 'anuncios' },
   { href: '/painel/produtos', rotulo: 'Estoque', icone: 'produtos' },
   { href: '/painel/financeiro', rotulo: 'Financeiro', icone: 'financeiro' },
+  { href: '/painel/margem', rotulo: 'Margem', icone: 'margem' },
 ];
 
 /** Telas que ficam dentro de Configurações (o ícone de engrenagem acende nelas). */
