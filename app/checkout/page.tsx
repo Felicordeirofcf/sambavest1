@@ -9,7 +9,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { podeOtimizar } from '../../lib/imagem';
 import { descontoPixItem } from '../../lib/pix';
-import { calcularCombo } from '../../lib/combo';
+import { calcularCombo, ehPerfume } from '../../lib/combo';
 import BumpCombo from '../../components/checkout/BumpCombo';
 import { marcarEtapa, origemAtual } from '../../components/analytics/Etapa';
 import { rastrear, dadosItens } from '../../lib/pixel';
@@ -280,6 +280,16 @@ export default function CheckoutPage() {
     0
   );
   
+  // O combo cobre a camisa antiga E o perfume. Com rótulo fixo "Combo 2027 + antiga" o
+  // resumo mentia para quem levava só o perfume (foi o que apareceu no checkout em 08/12).
+  const rotuloCombo = (() => {
+    const temAntiga = activeItems.some((it: any, i: number) => combos[i].unidades > 0 && !ehPerfume(it));
+    const temPerfume = activeItems.some((it: any, i: number) => combos[i].unidades > 0 && ehPerfume(it));
+    if (temAntiga && temPerfume) return 'Combo 2027 + antiga e perfume';
+    if (temPerfume) return 'Combo 2027 + perfume';
+    return 'Combo 2027 + antiga';
+  })();
+
   // 💰 Desconto do Pix, item a item: produtos de preço já promocional ficam de fora (lib/pix.ts).
   // A sacola não guarda SKU, então aqui casa pelo nome; quem cobra de verdade é o servidor,
   // que usa o SKU e é a fonte da verdade.
@@ -652,7 +662,7 @@ export default function CheckoutPage() {
 
                 {descontoCombo > 0 && (
                   <div className="flex justify-between text-sm font-bold text-[#C8102E]">
-                    <span>Combo 2027 + antiga</span>
+                    <span>{rotuloCombo}</span>
                     <span>- R$ {descontoCombo.toFixed(2).replace('.', ',')}</span>
                   </div>
                 )}

@@ -8,6 +8,7 @@
 // custo da nota e frete medio. Esses quatro numeros ficam aqui, num lugar so.
 
 import { calcularCombo, ehPerfume } from '../combo';
+import { STATUS_PAGO, type PedidoResumo } from './dados';
 import { descontoPixItem } from '../pix';
 import { ganhaFreteGratis, contaParaMinimoFrete } from '../shipping';
 
@@ -178,4 +179,97 @@ export function montarTabela(): LinhaCenario[] {
       ganhoCartao: ref ? c.cartao.liquido - ref.cartao.liquido : null,
     };
   });
+}
+
+
+// ---------------------------------------------------------------------------
+// Lucro real de pedidos que ja aconteceram.
+//
+// Aqui nao ha cenario: os valores vem do WooCommerce. O que entra de premissa e o
+// mesmo PREMISSAS acima, para a aba de cenarios e a de pedidos nunca discordarem.
+// ---------------------------------------------------------------------------
+
+export type LucroPedido = {
+  pedido: PedidoResumo;
+  /** Receita de produto (total do pedido menos o que o cliente pagou de frete). */
+  produtos: number;
+  custoProdutos: number;
+  gateway: number;
+  nota: number;
+  /** Frete que a loja bancou: so quando o cliente pagou zero. */
+  freteAbsorvido: number;
+  pecas: number;
+  temPerfume: boolean;
+  lucro: number;
+  margem: number;
+};
+
+/** Quanto sobrou de um pedido que ja foi pago. */
+export function lucroDoPedido(p: PedidoResumo): LucroPedido {
+  const produtos = (Number(p.total) || 0) - (Number(p.frete) || 0);
+
+  let custoProdutos = 0;
+  let pecas = 0;
+  let temPerfume = false;
+  for (const i of p.itens) {
+    const qtd = Number(i.qtd) || 0;
+    const perfume = ehPerfume({ name: i.nome }) || /PERFUME/i.test(i.sku || '');
+    if (perfume) temPerfume = true;
+    custoProdutos += qtd * (perfume ? PREMISSAS.custoPerfume : PREMISSAS.custoCamisa);
+    pecas += qtd;
+  }
+
+  // A AppMax cobra sobre o valor cobrado do cliente, frete incluido.
+  const gateway = (Number(p.total) || 0) * PREMISSAS.taxaGateway;
+  const nota = PREMISSAS.custoNota;
+  // Cliente pagou R$ 0 de frete => saiu com frete gratis => a etiqueta foi por conta da loja.
+  const freteAbsorvido = Number(p.frete) ? 0 : PREMISSAS.freteMedio;
+
+  const lucro = produtos - custoProdutos - gateway - nota - freteAbsorvido;
+  return {
+    pedido: p,
+    produtos,
+    custoProdutos,
+    gateway,
+    nota,
+    freteAbsorvido,
+    pecas,
+    temPerfume,
+    lucro,
+    margem: produtos > 0 ? lucro / produtos : 0,
+  };
+}
+
+export type ResumoPedidos = {
+  linhas: LucroPedido[];
+  pedidos: number;
+  faturamento: number;
+  lucro: number;
+  lucroMedio: number | null;
+  ticket: number | null;
+  margem: number;
+  comFreteGratis: number;
+  comPerfume: number;
+};
+
+/** Pedidos pagos, do mais novo para o mais antigo, com o lucro de cada um. */
+export function resumirPedidos(pedidos: PedidoResumo[]): ResumoPedidos {
+  const linhas = pedidos
+    .filter((p) => STATUS_PAGO.includes(p.status))
+    .sort((a, b) => (b.pago || b.criado) - (a.pago || a.criado))
+    .map(lucroDoPedido);
+
+  const faturamento = linhas.reduce((s, l) => s + l.produtos, 0);
+  const lucro = linhas.reduce((s, l) => s + l.lucro, 0);
+  return {
+    linhas,
+    pedidos: linhas.length,
+    faturamento,
+    lucro,
+    lucroMedio: linhas.length ? lucro / linhas.length : null,
+    ticket: linhas.length ? faturamento / linhas.length : null,
+    margem: faturamento > 0 ? lucro / faturamento : 0,
+    comFreteGratis: linhas.filter((l) => l.freteAbsorvido > 0).length,
+    comPerfume: linhas.filter((l) => l.temPerfume).length,
+  };
 }
