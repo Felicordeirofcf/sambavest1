@@ -12,20 +12,42 @@ import { STATUS_PAGO, type PedidoResumo } from './dados';
 import { descontoPixItem } from '../pix';
 import { ganhaFreteGratis, contaParaMinimoFrete } from '../shipping';
 
-/** Premissas. Mudou o custo do fornecedor ou a taxa? E aqui. */
+/**
+ * Premissas da loja, em um lugar so. Mudou o custo do fornecedor ou a taxa? E aqui.
+ *
+ * Esta e a UNICA fonte: lib/painel/lucro.ts (tela de Anuncios) le daqui tambem. Ate 08/12
+ * as duas telas tinham premissas proprias e mostravam lucros diferentes para o mesmo periodo.
+ *
+ * Cada uma pode ser sobrescrita por variavel de ambiente, para nao precisar de deploy.
+ */
+const num = (chave: string, padrao: number) => {
+  const v = Number(process.env[chave]);
+  return Number.isFinite(v) && v >= 0 ? v : padrao;
+};
+
 export const PREMISSAS = {
-  /** Custo de compra de uma camisa (qualquer enredo). */
-  custoCamisa: 45,
-  /** Custo de compra do perfume. */
-  custoPerfume: 40,
-  /** Taxa do gateway (AppMax) sobre o valor recebido. */
-  taxaGateway: 0.02,
-  /** Custo fixo por nota emitida. */
-  custoNota: 4,
-  /** Frete medio que a loja banca quando o pedido ganha frete gratis.
-   *  Cotacao real Loggi Express para o Rio: R$ 15,44. Destinos distantes passam de R$ 20. */
-  freteMedio: 18,
-} as const;
+  /** Custo de compra de uma camisa, qualquer enredo. CUSTO_MEDIO_PECA */
+  get custoCamisa() { return num('CUSTO_MEDIO_PECA', 45); },
+  /** Custo de compra do perfume. CUSTO_PERFUME */
+  get custoPerfume() { return num('CUSTO_PERFUME', 40); },
+  /** Taxa do gateway (AppMax) sobre o valor cobrado do cliente. TAXA_GATEWAY */
+  get taxaGateway() { return num('TAXA_GATEWAY', 0.02); },
+  /**
+   * Aliquota efetiva do Simples sobre a receita. SIMPLES_ALIQUOTA
+   *
+   * Padrao 4% (Anexo I, 1a faixa), que e o que a tela de Anuncios ja usava. O Simples e
+   * percentual da receita, nao valor fixo por nota: num pedido de R$ 149,90 os 4% dao
+   * R$ 6,00, e nao os ~R$ 4 que a gente tinha estimado de cabeca.
+   */
+  get aliquotaSimples() { return num('SIMPLES_ALIQUOTA', 0.04); },
+  /** Custo fixo por nota, se o contador cobrar por emissao. CUSTO_NOTA. Padrao 0. */
+  get custoNota() { return num('CUSTO_NOTA', 0); },
+  /**
+   * Frete medio que a loja banca quando o pedido sai com frete gratis. CUSTO_FRETE_MEDIO
+   * Cotacao real Loggi Express para o Rio: R$ 15,44. Destinos distantes passam de R$ 20.
+   */
+  get freteMedio() { return num('CUSTO_FRETE_MEDIO', 18); },
+};
 
 export type Peca = { name: string; price: number; quantity: number };
 
@@ -73,7 +95,7 @@ export function calcular(itens: Peca[], metodo: 'pix' | 'cartao'): Resultado {
 
   const freteGratis = ganhaFreteGratis(baseFrete, 0, itens.map((i) => i.name));
   const gateway = receita * PREMISSAS.taxaGateway;
-  const nota = PREMISSAS.custoNota;
+  const nota = receita * PREMISSAS.aliquotaSimples + PREMISSAS.custoNota;
   const frete = freteGratis ? PREMISSAS.freteMedio : 0;
   const liquido = receita - custoProdutos - gateway - nota - frete;
 
@@ -189,6 +211,23 @@ export function montarTabela(): LinhaCenario[] {
 // mesmo PREMISSAS acima, para a aba de cenarios e a de pedidos nunca discordarem.
 // ---------------------------------------------------------------------------
 
+/**
+ * Pedidos que NAO sao venda: remanejamento interno de estoque, acerto, reposicao.
+ *
+ * Entram no WooCommerce como pedido normal e, se contarem, estragam ticket, margem e ROAS.
+ * O #1183 (33 camisas Beija-Flor a R$ 50, 23/11) e remanejamento interno, nao venda.
+ * Para somar outros sem deploy: PEDIDOS_INTERNOS=1183,1190 na Vercel.
+ */
+export const PEDIDOS_INTERNOS: number[] = (() => {
+  const doAmbiente = (process.env.PEDIDOS_INTERNOS || '')
+    .split(',')
+    .map((x) => Number(x.trim()))
+    .filter((x) => Number.isInteger(x) && x > 0);
+  return [...new Set([1183, ...doAmbiente])];
+})();
+
+export const ehPedidoInterno = (p: { id: number }) => PEDIDOS_INTERNOS.includes(Number(p.id));
+
 export type LucroPedido = {
   pedido: PedidoResumo;
   /** Receita de produto (total do pedido menos o que o cliente pagou de frete). */
@@ -221,7 +260,8 @@ export function lucroDoPedido(p: PedidoResumo): LucroPedido {
 
   // A AppMax cobra sobre o valor cobrado do cliente, frete incluido.
   const gateway = (Number(p.total) || 0) * PREMISSAS.taxaGateway;
-  const nota = PREMISSAS.custoNota;
+  // Simples sobre a receita de produto, mais o custo fixo por nota se houver.
+  const nota = produtos * PREMISSAS.aliquotaSimples + PREMISSAS.custoNota;
   // Cliente pagou R$ 0 de frete => saiu com frete gratis => a etiqueta foi por conta da loja.
   const freteAbsorvido = Number(p.frete) ? 0 : PREMISSAS.freteMedio;
 
@@ -250,14 +290,18 @@ export type ResumoPedidos = {
   margem: number;
   comFreteGratis: number;
   comPerfume: number;
+  /** Pedidos pagos que ficaram de fora por serem remanejamento interno. */
+  internos: LucroPedido[];
 };
 
 /** Pedidos pagos, do mais novo para o mais antigo, com o lucro de cada um. */
 export function resumirPedidos(pedidos: PedidoResumo[]): ResumoPedidos {
-  const linhas = pedidos
+  const pagos = pedidos
     .filter((p) => STATUS_PAGO.includes(p.status))
-    .sort((a, b) => (b.pago || b.criado) - (a.pago || a.criado))
-    .map(lucroDoPedido);
+    .sort((a, b) => (b.pago || b.criado) - (a.pago || a.criado));
+
+  const linhas = pagos.filter((p) => !ehPedidoInterno(p)).map(lucroDoPedido);
+  const internos = pagos.filter(ehPedidoInterno).map(lucroDoPedido);
 
   const faturamento = linhas.reduce((s, l) => s + l.produtos, 0);
   const lucro = linhas.reduce((s, l) => s + l.lucro, 0);
@@ -271,5 +315,6 @@ export function resumirPedidos(pedidos: PedidoResumo[]): ResumoPedidos {
     margem: faturamento > 0 ? lucro / faturamento : 0,
     comFreteGratis: linhas.filter((l) => l.freteAbsorvido > 0).length,
     comPerfume: linhas.filter((l) => l.temPerfume).length,
+    internos,
   };
 }

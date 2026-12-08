@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { Cartao, Kpi, StatusPedido, brl, dataCurta, pct } from '../../../components/painel/ui';
 import { exigirLogin } from '../../../lib/painel/auth';
 import { pedidosRecentes } from '../../../lib/painel/dados';
+import { diaLocal } from '../../../lib/painel/metricas';
+import { totais } from '../../../lib/automacao/metaAds';
 import { PREMISSAS, calcular, montarTabela, resumirPedidos, CATALOGO, type LucroPedido } from '../../../lib/painel/margem';
 import { PRECO_COMBO_PERFUME, PRECO_COMBO_ANTIGA } from '../../../lib/combo';
 import { FREE_SHIPPING_THRESHOLD } from '../../../lib/shipping';
@@ -11,6 +13,9 @@ export const metadata = { title: 'Margem · Samba Vest' };
 export const maxDuration = 60;
 
 type Busca = { ver?: string; dias?: string };
+
+// Fora do componente: o lint trata Date.now() dentro dele como efeito (react-hooks/purity).
+const agoraMs = () => Date.now();
 
 /** Verde para ganho, vermelho para perda, traço quando não há referência. */
 function Ganho({ v }: { v: number | null }) {
@@ -114,18 +119,46 @@ function LinhaPedido({ l }: { l: LucroPedido }) {
 }
 
 async function Pedidos({ dias }: { dias: number }) {
-  const r = resumirPedidos(await pedidosRecentes(dias));
+  const DIA = 86_400_000;
+  const agora = agoraMs();
+  const ate = diaLocal(agora);
+  const desde = diaLocal(agora - (dias - 1) * DIA);
+
+  // O gasto com anúncios precisa do META_ADS_TOKEN. Sem ele, a tela segue sem essa coluna.
+  const [pedidos, meta] = await Promise.all([
+    pedidosRecentes(dias),
+    totais({ desde, ate }).catch(() => null),
+  ]);
+  const r = resumirPedidos(pedidos);
 
   if (!r.pedidos) {
     return <Cartao titulo="Pedidos reais"><p className="text-sm text-slate-500">Nenhum pedido pago nos últimos {dias} dias.</p></Cartao>;
   }
 
+  const gasto = meta?.gasto ?? null;
+  const lucroFinal = gasto === null ? null : r.lucro - gasto;
   const piores = [...r.linhas].sort((a, b) => a.lucro - b.lucro).slice(0, 1);
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi rotulo={`Lucro em ${dias} dias`} valor={brl(r.lucro)} ajuda={`${r.pedidos} pedido(s) pago(s)`} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <Kpi rotulo={`Lucro em ${dias} dias`} valor={brl(r.lucro)} ajuda={`${r.pedidos} pedido(s) pago(s), antes do anúncio`} />
+        <Kpi
+          rotulo="Gasto com anúncios"
+          valor={gasto === null ? '—' : `− ${brl(gasto)}`}
+          ajuda={gasto === null ? 'precisa do META_ADS_TOKEN na Vercel' : `Meta, de ${desde.split('-').reverse().slice(0, 2).join('/')} a ${ate.split('-').reverse().slice(0, 2).join('/')}`}
+        />
+        <Kpi
+          rotulo="Lucro depois do anúncio"
+          valor={lucroFinal === null ? '—' : brl(lucroFinal)}
+          ajuda={
+            lucroFinal === null
+              ? 'aparece com o token da Meta'
+              : gasto && gasto > 0
+                ? `cada R$ 1 de anúncio devolveu ${brl(r.lucro / gasto)} de lucro bruto`
+                : 'nenhum gasto no período'
+          }
+        />
         <Kpi rotulo="Lucro médio por pedido" valor={brl(r.lucroMedio || 0)} ajuda={`ticket de ${brl(r.ticket || 0)}`} />
         <Kpi rotulo="Margem do período" valor={pct(r.margem)} ajuda={`sobre ${brl(r.faturamento)} em produto`} />
         <Kpi
@@ -134,6 +167,37 @@ async function Pedidos({ dias }: { dias: number }) {
           ajuda={`${r.comFreteGratis} de ${r.pedidos} pedido(s) saíram com frete grátis`}
         />
       </div>
+
+      {lucroFinal !== null && (
+        <Cartao titulo="A conta do período, de cima a baixo">
+          <dl className="divide-y divide-slate-100 text-sm">
+            {[
+              ['Receita de produto', brl(r.faturamento), 'total dos pedidos menos o frete que o cliente pagou'],
+              ['− Custo das peças', brl(r.linhas.reduce((s, l) => s + l.custoProdutos, 0)), `${r.linhas.reduce((s, l) => s + l.pecas, 0)} peça(s)`],
+              ['− Gateway e Simples', brl(r.linhas.reduce((s, l) => s + l.gateway + l.nota, 0)), `${pct(PREMISSAS.taxaGateway)} + ${pct(PREMISSAS.aliquotaSimples)}`],
+              ['− Frete bancado', brl(r.comFreteGratis * PREMISSAS.freteMedio), `${r.comFreteGratis} pedido(s) com frete grátis`],
+              ['− Anúncios', brl(gasto || 0), 'Meta Ads no mesmo período'],
+            ].map(([k, v, obs]) => (
+              <div key={k} className="flex items-baseline justify-between gap-4 py-2.5">
+                <dt className="text-slate-600">
+                  {k}
+                  <span className="block text-xs text-slate-400">{obs}</span>
+                </dt>
+                <dd className="shrink-0 tabular-nums text-slate-900">{v}</dd>
+              </div>
+            ))}
+            <div className="flex items-baseline justify-between gap-4 pt-3">
+              <dt className="font-bold text-slate-900">= Lucro do período</dt>
+              <dd className={`shrink-0 text-lg font-bold tabular-nums ${lucroFinal >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>{brl(lucroFinal)}</dd>
+            </div>
+          </dl>
+          <p className="mt-3 text-xs text-slate-500">
+            O gasto com anúncio é do período inteiro, não só dos pedidos que vieram de anúncio — é o custo real de
+            marketing contra o lucro real de tudo que foi vendido. Para ver o retorno por campanha, a tela de
+            Anúncios separa só os pedidos com origem Meta.
+          </p>
+        </Cartao>
+      )}
 
       <Cartao titulo={`Pedido a pedido · últimos ${dias} dias`}>
         <div className="-mx-5 overflow-x-auto md:-mx-6">
@@ -170,6 +234,26 @@ async function Pedidos({ dias }: { dias: number }) {
           Só entram pedidos pagos; carrinho abandonado e Pix não pago ficam de fora.
         </p>
       </Cartao>
+
+      {r.internos.length > 0 && (
+        <Cartao titulo="Fora da conta">
+          <p className="text-sm text-slate-700">
+            {r.internos.length === 1 ? 'Um pedido ficou' : `${r.internos.length} pedidos ficaram`} de fora por ser
+            remanejamento interno, não venda:
+          </p>
+          <ul className="mt-2 space-y-1 text-sm text-slate-600">
+            {r.internos.map((l) => (
+              <li key={l.pedido.id} className="tabular-nums">
+                #{l.pedido.id} · {l.pedido.cliente.nome || 'sem nome'} · {brl(l.produtos)} · {l.pecas} peça(s)
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-slate-500">
+            Não entram no lucro, no ticket nem no ROAS de equilíbrio da tela de Anúncios. Para marcar outro,
+            é a variável <code className="rounded bg-slate-100 px-1 py-0.5">PEDIDOS_INTERNOS</code> na Vercel.
+          </p>
+        </Cartao>
+      )}
 
       {piores[0] && piores[0].lucro < (r.lucroMedio || 0) * 0.5 && (
         <Cartao titulo="O pedido que menos rendeu">
@@ -352,7 +436,8 @@ export default async function MargemPage({ searchParams }: { searchParams: Promi
             ['Custo da camisa', brl(PREMISSAS.custoCamisa), 'qualquer enredo'],
             ['Custo do perfume', brl(PREMISSAS.custoPerfume), '100 ml, 0,500 kg'],
             ['Taxa do gateway', pct(PREMISSAS.taxaGateway), 'AppMax, sobre o valor cobrado'],
-            ['Custo por nota', brl(PREMISSAS.custoNota), 'Simples Nacional'],
+            ['Simples Nacional', pct(PREMISSAS.aliquotaSimples), 'Anexo I, 1ª faixa, sobre a receita'],
+            ...(PREMISSAS.custoNota > 0 ? [['Custo por nota', brl(PREMISSAS.custoNota), 'emissão']] : []),
             ['Frete médio bancado', brl(PREMISSAS.freteMedio), 'Loggi Express: R$ 15,44 no Rio, mais longe custa mais'],
           ].map(([k, v, obs]) => (
             <div key={k} className="flex items-baseline justify-between gap-4 border-b border-slate-100 py-2.5">
@@ -365,8 +450,10 @@ export default async function MargemPage({ searchParams }: { searchParams: Promi
           ))}
         </dl>
         <p className="mt-3 text-xs text-slate-500">
-          Esses cinco números vivem em <code className="rounded bg-slate-100 px-1 py-0.5">lib/painel/margem.ts</code> e
-          valem para as duas abas. O resto sai das regras do checkout: combo da antiga a {brl(PRECO_COMBO_ANTIGA)},
+          Essas premissas vivem em <code className="rounded bg-slate-100 px-1 py-0.5">lib/painel/margem.ts</code> e
+          valem para as duas abas <b>e para a tela de Anúncios</b>, que lê daqui desde 08/12. Cada uma aceita
+          variável de ambiente, então dá para corrigir sem deploy. O resto sai das regras do checkout: combo da
+          antiga a {brl(PRECO_COMBO_ANTIGA)},
           perfume a {brl(PRECO_COMBO_PERFUME)}, Pix {pct(DESCONTO_PIX_PADRAO)}, frete grátis a partir de R${' '}
           {FREE_SHIPPING_THRESHOLD}.
         </p>

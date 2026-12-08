@@ -1,14 +1,20 @@
 // Lucro real dos anúncios: ROAS conta faturamento, não lucro. Este módulo tira do faturamento
-// o custo das peças, o imposto do Simples e o frete que a loja absorve, e diz a partir de qual
-// ROAS a campanha começa a dar dinheiro.
+// o custo das peças, as taxas e o frete que a loja absorve, e diz a partir de qual ROAS a
+// campanha começa a dar dinheiro.
+//
+// As premissas NÃO ficam aqui: vêm de PREMISSAS, em ./margem. Até 08/12 este arquivo tinha as
+// suas próprias (Simples de 4%, frete de R$ 25, nenhuma taxa de gateway) e a tela de Anúncios
+// mostrava um lucro diferente da aba Margem para o mesmo período. Agora as duas somam a mesma
+// conta, pedido a pedido, por lucroDoPedido.
 import type { PedidoResumo } from './dados';
+import { PREMISSAS, ehPedidoInterno, lucroDoPedido } from './margem';
 
-/** Custo médio de cada peça para a loja. */
-export const custoPeca = () => Number(process.env.CUSTO_MEDIO_PECA || 45) || 45;
-/** Alíquota efetiva do Simples (Anexo I, 1ª faixa = 4%). */
-export const aliquotaSimples = () => Number(process.env.SIMPLES_ALIQUOTA || 0.04) || 0.04;
+/** Custo médio de cada peça para a loja. Mantido para as telas que exibem o número. */
+export const custoPeca = () => PREMISSAS.custoCamisa;
+/** Alíquota efetiva do Simples. */
+export const aliquotaSimples = () => PREMISSAS.aliquotaSimples;
 /** Quanto a loja paga de frete quando o pedido sai com frete grátis. */
-export const custoFreteGratis = () => Number(process.env.CUSTO_FRETE_MEDIO || 25) || 25;
+export const custoFreteGratis = () => PREMISSAS.freteMedio;
 
 export type ContaLucro = {
   pedidos: number;
@@ -17,6 +23,8 @@ export type ContaLucro = {
   ticket: number | null;
   cmv: number;
   imposto: number;
+  /** Taxa do gateway (AppMax). Antes de 08/12 não era considerada. */
+  gateway: number;
   freteAbsorvido: number;
   gasto: number;
   lucro: number;
@@ -32,18 +40,25 @@ export type ContaLucro = {
 };
 
 export function calcularLucro(pagos: PedidoResumo[], gasto: number): ContaLucro {
-  const pedidos = pagos.length;
-  const pecas = pagos.reduce((s, p) => s + p.itens.reduce((t, i) => t + (Number(i.qtd) || 0), 0), 0);
-  const faturamento = pagos.reduce((s, p) => s + (Number(p.total) || 0), 0);
-  const cmv = pecas * custoPeca();
-  const imposto = faturamento * aliquotaSimples();
-  // Pedido que saiu com frete grátis: o cliente não pagou, a loja pagou.
-  const freteAbsorvido = pagos.filter((p) => !Number(p.frete)).length * custoFreteGratis();
-  const lucro = faturamento - cmv - imposto - freteAbsorvido - gasto;
+  // Uma conta só: cada pedido passa pelo mesmo lucroDoPedido que a aba Margem usa.
+  // Remanejamento interno fica de fora aqui também, senão estraga ticket e ROAS de equilíbrio.
+  const linhas = pagos.filter((p) => !ehPedidoInterno(p)).map(lucroDoPedido);
+
+  const pedidos = linhas.length;
+  const pecas = linhas.reduce((s, l) => s + l.pecas, 0);
+  const faturamento = linhas.reduce((s, l) => s + l.produtos, 0);
+  const cmv = linhas.reduce((s, l) => s + l.custoProdutos, 0);
+  const imposto = linhas.reduce((s, l) => s + l.nota, 0);
+  const gateway = linhas.reduce((s, l) => s + l.gateway, 0);
+  const freteAbsorvido = linhas.reduce((s, l) => s + l.freteAbsorvido, 0);
+  const margemTotal = linhas.reduce((s, l) => s + l.lucro, 0);
+
+  const lucro = margemTotal - gasto;
   const ticket = pedidos ? faturamento / pedidos : null;
-  const margemPorPedido = pedidos ? (faturamento - cmv - imposto - freteAbsorvido) / pedidos : null;
+  const margemPorPedido = pedidos ? margemTotal / pedidos : null;
   const roas = gasto > 0 ? faturamento / gasto : null;
   const roasEquilibrio = margemPorPedido && margemPorPedido > 0 && ticket ? ticket / margemPorPedido : null;
+
   return {
     pedidos,
     pecas,
@@ -51,6 +66,7 @@ export function calcularLucro(pagos: PedidoResumo[], gasto: number): ContaLucro 
     ticket,
     cmv,
     imposto,
+    gateway,
     freteAbsorvido,
     gasto,
     lucro,
