@@ -1,6 +1,7 @@
 import { Aviso, Cartao, Chip } from '../../../components/painel/ui';
 import { estadoTokens } from '../../../lib/automacao/bling';
 import { config, integracoes } from '../../../lib/automacao/config';
+import { lembretesLigados } from '../../../lib/automacao/lembretesWhats';
 import { exigirLogin } from '../../../lib/painel/auth';
 import { conectarBling } from '../actions';
 
@@ -62,6 +63,10 @@ export default async function Integracoes() {
       detalhe: integracoes.evolution()
         ? 'Configurada. Veja a conexão e o QR Code em Integrações → WhatsApp.'
         : 'Falta EVOLUTION_URL / EVOLUTION_API_KEY / EVOLUTION_WEBHOOK_TOKEN',
+      // Esta é a chave que mais arrisca o número: com ela ligada, a loja INICIA conversa
+      // (Pix não pago, cartão recusado, carrinho abandonado) por um canal que não é a API
+      // oficial. Foi o que fez o número ser restringido em 07/12. Ficava invisível no painel.
+      liga: [{ rotulo: 'Lembretes que a loja envia sozinha', ligado: lembretesLigados() }],
     },
     {
       nome: 'E-mail (Resend)',
