@@ -613,7 +613,17 @@ async function chamarModelo(system: string, messages: MensagemApi[]): Promise<Re
       'x-api-key': config.whatsapp.ia.chave || '',
       'anthropic-version': '2023-06-01',
     },
-    body: JSON.stringify({ model: config.whatsapp.ia.modelo, max_tokens: 600, system, tools: FERRAMENTAS, messages }),
+    // Cache de prompt: as ferramentas e o system (~5 mil tokens) sao identicos em toda
+    // chamada. Marcando o fim do system, a API guarda tools+system por 5 min e as
+    // mensagens seguintes da mesma conversa pagam ~10% do input. Sem isso o prefixo
+    // inteiro era reenviado e cobrado a cada mensagem (cache com 0% de acerto).
+    body: JSON.stringify({
+      model: config.whatsapp.ia.modelo,
+      max_tokens: 600,
+      system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+      tools: FERRAMENTAS,
+      messages,
+    }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Claude ${res.status}: ${(await res.text()).slice(0, 300)}`);
