@@ -45,6 +45,7 @@ export type ResultadoAgente = {
   texto?: string; // resposta para o cliente
   humano: boolean; // passar para uma pessoa
   motivoHumano?: string;
+  semResposta?: boolean; // não mandar nada ao cliente, nem o aviso de "já te respondem";
   pedidos?: number[];
   ferramentas: PassoFerramenta[]; // o que a IA consultou (aparece no simulador)
   tokens: { entrada: number; saida: number };
@@ -58,7 +59,11 @@ export type ResultadoAgente = {
  */
 const FOTOS: Record<string, string> = {
   'grande-rio': '/promo/grande-rio-2027.jpg',
-  'combo-grande-rio-viradouro': '/promo/combo-grande-rio-viradouro.jpg',
+  'beija-flor': '/promo/beija-flor-2027.jpg',
+  'viradouro': '/promo/viradouro-2027.jpg',
+  'combo-grande-rio-campea': '/promo/combo-grande-rio-campea.jpg',
+  'combo-2027-campea': '/promo/combo-2027-campea.jpg',
+  'combo-perfume': '/promo/combo-perfume.jpg',
   'tabela-grande-rio': '/promo/tabela-grande-rio.jpg',
   'tabela-beija-flor': '/promo/tabela-beija-flor.jpg',
 };
@@ -78,10 +83,27 @@ const FERRAMENTAS = [
         foto: {
           type: 'string',
           enum: Object.keys(FOTOS),
-          description: 'grande-rio: arte da camisa da Grande Rio 2027. tabela-*: tabela de medidas da escola.',
+          description:
+            'grande-rio, beija-flor, viradouro: arte da camisa de 2027 daquela escola. ' +
+            'combo-grande-rio-campea, combo-2027-campea, combo-perfume: artes de combo. ' +
+            'tabela-*: tabela de medidas. Mande a arte da escola que o cliente perguntou.',
         },
       },
       required: ['foto'],
+    },
+  },
+  {
+    name: 'nao_responder',
+    description:
+      'Encerra o atendimento automático SEM mandar nada para o cliente, deixando a conversa em aberto para o dono olhar depois. ' +
+      'Use quando responder seria pior do que ficar calado: do outro lado é um robô ou atendimento automático de outra empresa ' +
+      '(se apresenta como assistente, responde na hora com um texto pronto, oferece os próprios produtos ou serviços), ' +
+      'é uma mensagem automática de aniversário, propaganda, corrente, cobrança de outra empresa, ou alguém que claramente não é cliente. ' +
+      'Nesses casos NÃO use transferir_para_humano, que manda um aviso ao cliente: aqui o certo é não mandar nada.',
+    input_schema: {
+      type: 'object',
+      properties: { motivo: { type: 'string', description: 'Por que não vale responder. Só o dono lê isso.' } },
+      required: ['motivo'],
     },
   },
   {
@@ -722,6 +744,15 @@ export async function responderComIA(params: {
 
     const resultados: Bloco[] = [];
     for (const f of pedidosFerramentas) {
+      if (f.name === 'nao_responder') {
+        res.ferramentas.push({ nome: f.name, entrada: f.input, saida: '—' });
+        return {
+          ...res,
+          humano: true,
+          semResposta: true,
+          motivoHumano: `não respondeu de propósito: ${String(f.input.motivo || 'sem motivo')}`,
+        };
+      }
       if (f.name === 'transferir_para_humano') {
         res.ferramentas.push({ nome: f.name, entrada: f.input, saida: '—' });
         return {

@@ -330,9 +330,14 @@ async function atenderComIA(
         conversa = await alterarConversa(numero, (c) => {
           c.humanoAte = Date.now() + r.silencioHoras * 3_600_000;
         });
-        const aviso = r.humano || AVISO_HUMANO_PADRAO;
-        const id = await enviarAoCliente(numero, preencher(aviso, { site: config.siteUrl }));
-        conversa = await registrarSaida(numero, aviso, 'robo', id);
+        // semResposta: a IA decidiu que responder seria pior que ficar calado (robo de
+        // outra empresa, propaganda, quem nao e cliente). Nem o aviso padrao sai; a
+        // conversa so fica marcada para o dono olhar quando quiser.
+        if (!ia.semResposta) {
+          const aviso = r.humano || AVISO_HUMANO_PADRAO;
+          const id = await enviarAoCliente(numero, preencher(aviso, { site: config.siteUrl }));
+          conversa = await registrarSaida(numero, aviso, 'robo', id);
+        }
       }
       res.alertas = await alertarDono(conversa, trecho, `Precisa de atendimento: ${ia.motivoHumano || ''}`.trim(), true);
       return { conversa, terminou: true };
