@@ -7,6 +7,7 @@
 import { config, integracoes } from './config';
 import { registrarSaida } from './conversas';
 import { temWhatsapp } from './evolution';
+import { adquirirTrava } from './kv';
 import { enviarTemplate, telefoneWhatsapp } from './whatsapp';
 import { WcPedido } from './woocommerce';
 
@@ -143,6 +144,13 @@ function emailCliente(evento: Evento, pedido: WcPedido, dados: DadosAviso): { as
 
 /** Envia o aviso por todos os canais configurados. Retorna os canais usados. */
 export async function avisarCliente(evento: Evento, pedido: WcPedido, dados: DadosAviso = {}): Promise<string[]> {
+  // Trava atômica, uma por pedido e evento. A proteção que existia era por meta do
+  // pedido: lê a marca, envia, grava a marca. Com webhook repetido ou cron rodando em
+  // paralelo, as execuções leem a marca ainda vazia antes de qualquer uma gravar e o
+  // cliente recebe a mesma mensagem várias vezes — aconteceu no pedido #1189, três
+  // avisos de pagamento no mesmo minuto. SET NX EX resolve porque só um ganha.
+  if (!(await adquirirTrava(`aviso:${evento}:${pedido.id}`, 86_400))) return [];
+
   const canais: string[] = [];
   const erros: string[] = [];
 
