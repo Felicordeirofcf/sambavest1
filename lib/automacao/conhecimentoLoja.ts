@@ -14,7 +14,7 @@
 // mas a peça real varia por escola: ver PECAS_MEDIDAS abaixo, medido com fita.
 import { DESCONTO_PIX_PADRAO } from '../pix';
 import { FRETE_GRATIS_A_PARTIR_DE } from '../frete';
-import { PRECO_COMBO_ANTIGA } from '../combo';
+import { PRECO_COMBO_ANTIGA, PRECO_COMBO_PERFUME } from '../combo';
 import { faseBF, PERIODO_BF } from '../blackfridayPeriodo';
 import { config } from './config';
 
@@ -127,8 +127,9 @@ export function regrasComerciais(agora = Date.now()): string {
     : `Pix (aprovação na hora, com ${Math.round(DESCONTO_PIX_PADRAO * 100)}% de desconto no site) ou cartão de crédito. EXCEÇÃO: a camisa da Grande Rio 2027 (Sankofa Tabon) está com preço de lançamento e NÃO tem o desconto do Pix — o preço dela é o mesmo em Pix e cartão.`;
   return [
     `PAGAMENTO: ${pix} Cartão de crédito à vista ou em até 3x COM juros do cartão (o valor de cada parcela aparece na tela de pagamento, antes de confirmar). Nunca diga "sem juros". Não há boleto no site.`,
-    `COMBO 2027 + CAMPEÃ: levando qualquer camisa de enredo 2027, cada camisa antiga (enredos 2025/2026) da sacola sai por ${brl(PRECO_COMBO_ANTIGA)} no lugar do preço cheio — uma antiga por 2027 levada. O desconto entra sozinho na sacola, NÃO existe cupom. O preço do combo já é promocional e por isso a camisa antiga que entra no combo não acumula o desconto do Pix. Como são 2 camisas, o frete sai grátis. Use isso para fechar venda com quem está em dúvida.`,
-    `FRETE: calculado no carrinho/checkout pelo CEP, para todo o Brasil. Levando 2 camisas ou mais (ou acima de ${brl(FRETE_GRATIS_A_PARTIR_DE)} em produtos), a opção de frete mais barata sai GRÁTIS: use isso para sugerir a segunda camisa. A camisa Retrô (Viradouro Retrô 80 anos) tem frete grátis mesmo sozinha. Para dizer valor e prazo, use a ferramenta calcular_frete com o CEP do cliente — nunca informe frete ou prazo de cabeça.`,
+    `COMBO 2027 + CAMPEÃ: levando qualquer camisa de enredo 2027, cada camisa antiga (enredos 2025/2026) da sacola sai por ${brl(PRECO_COMBO_ANTIGA)} no lugar do preço cheio — uma antiga por 2027 levada. O desconto entra sozinho na sacola, NÃO existe cupom. O preço do combo já é promocional e por isso a camisa antiga que entra no combo não acumula o desconto do Pix. O frete NÃO fica grátis só porque são 2 camisas: vale a regra do FRETE abaixo. Uma 2027 de R$ 99 + a campeã de R$ 59,90 dá R$ 158,90 e AINDA PAGA FRETE. Nunca prometa frete grátis sem somar as camisas da sacola. Use o combo para fechar venda com quem está em dúvida.`,
+    `PERFUME OFICIAL DA GRANDE RIO: levando uma camisa de enredo 2027, o perfume sai por ${brl(PRECO_COMBO_PERFUME)} no lugar de R$ 69,90 — um perfume por camisa de 2027 levada, e o desconto entra sozinho na sacola. Ofereça UMA vez, como bônus de quem já está comprando, nunca como obrigação e nunca antes de a camisa estar decidida. O perfume NÃO conta para o mínimo do frete grátis e não tem desconto no Pix.`,
+    `FRETE: calculado no carrinho/checkout pelo CEP, para todo o Brasil. Acima de ${brl(FRETE_GRATIS_A_PARTIR_DE)} EM CAMISAS, a opção de frete mais barata sai GRÁTIS. Só camisa conta nessa soma: perfume e colônia ficam de fora. Duas camisas NÃO garantem frete grátis — duas de R$ 99 somam R$ 198 e ainda pagam frete. Antes de falar de frete grátis, some as camisas da sacola; se não chegar em ${brl(FRETE_GRATIS_A_PARTIR_DE)}, não mencione frete grátis. Se faltar pouco, aí sim ofereça a segunda camisa UMA vez. A camisa Retrô (Viradouro Retrô 80 anos) tem frete grátis mesmo sozinha. Para dizer valor e prazo, use a ferramenta calcular_frete com o CEP do cliente — nunca informe frete ou prazo de cabeça.`,
     black
       ? `BLACK FRIDAY (até ${data(PERIODO_BF.fim)}): camisas da Black com preço promocional, válido até ${data(PERIODO_BF.fim)} ou enquanto durar o estoque. Página: ${config.siteUrl}/black-friday . Use buscar_produtos para o preço de cada camisa.`
       : '',

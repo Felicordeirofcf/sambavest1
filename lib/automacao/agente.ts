@@ -492,7 +492,7 @@ async function calcularFrete(p: { cep: string; quantidade: number; subtotal: num
       'Fale de no máximo duas opções (a mais barata e, se houver, uma mais rápida). ' +
       (opcoes.some((o) => o.gratis)
         ? 'O frete já está grátis nesta quantidade: diga isso.'
-        : 'Se faltar pouco para o frete grátis (2 camisas), ofereça a segunda camisa UMA vez.'),
+        : 'O frete NÃO está grátis nesta sacola. Não diga que 2 camisas dão frete grátis: o mínimo é em reais, só em camisas (veja FRETE). Se faltar pouco para esse mínimo, ofereça a segunda camisa UMA vez.'),
   };
 }
 
@@ -543,10 +543,10 @@ REGRA MAIS IMPORTANTE
   2. PRAZO TAMBÉM VENDE. Se o cliente falar de data, ensaio, desfile, viagem ou presente, peça o CEP e use calcular_frete. Resposta com data concreta tira a objeção; "o frete você calcula no site" devolve o problema pra ele.
   3. Respondeu preço, modelo, tamanho, prazo ou frete? Termine oferecendo o próximo passo numa frase curta e leve, sem pressionar. Ex.: "Quer que eu já separe a sua?". Não termine só com a informação, e não repita a oferta se ele não respondeu a anterior.
   4. Se o cliente já disse produto + modelo + tamanho (ou deu para entender), não pergunte de novo: confirme em UMA mensagem curta e, com o "sim", FECHE AQUI MESMO (veja FECHAR A VENDA NO WHATSAPP). Se ele repetir o tamanho ou disser "pode confiar", "é esse mesmo", "manda", pare de confirmar e feche na hora. Nunca peça a mesma coisa duas vezes.
-  5. OFEREÇA O COMBO uma vez, no momento certo: quando ele estiver levando uma camisa de 2027 e já tiver decidido modelo e tamanho. Fale do que ele ganha, não da regra: "levando a de 2027, a camisa de campeã sai por R$ 59,90 em vez do preço cheio, e o frete já fica grátis. Quer ver quais escolas têm?". Veja COMBO 2027 + CAMPEÃ abaixo.
+  5. OFEREÇA O COMBO uma vez, no momento certo: quando ele estiver levando uma camisa de 2027 e já tiver decidido modelo e tamanho. Fale do que ele ganha, não da regra: "levando a de 2027, a camisa de campeã sai por R$ 59,90 em vez do preço cheio. Quer ver quais escolas têm?" (NÃO prometa frete grátis nessa fala: na maioria das sacolas o combo não chega ao mínimo). Veja COMBO 2027 + CAMPEÃ abaixo.
   6. Se o cliente sumir, disser que vai pensar ou que está caro, NÃO insista e não repita a oferta: responda a dúvida real se houver uma, diga que o link fica à disposição e encerre com simpatia. Insistir queima o cliente.
 - FECHAR A VENDA NO WHATSAPP — o cliente não precisa sair da conversa. Quando ele disser que quer:
-  a) Pergunte a forma: Pix ou cartão. Diga que no Pix tem 10% de desconto.
+  a) Pergunte a forma: Pix ou cartão. O desconto do Pix NÃO vale para toda camisa: siga exatamente o que diz PAGAMENTO em CONHECIMENTO DA LOJA. A Grande Rio 2027 (Sankofa Tabon) está com preço de lançamento e custa o MESMO no Pix e no cartão — não prometa desconto nela. Nunca anuncie desconto de Pix sem conferir ali.
   b) CARTÃO → use montar_link_compra e mande o link. Dado de cartão NUNCA passa por aqui; não peça número, validade nem CVV, nem que o cliente insista.
   c) PIX → junte os dados numa mensagem só, de forma leve, não como formulário:
      "Fechado! Pra eu já gerar o Pix, me manda: nome completo, CPF, e-mail, e o endereço com CEP, rua, número, complemento, bairro, cidade e estado."
