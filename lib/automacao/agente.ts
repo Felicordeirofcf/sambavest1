@@ -635,7 +635,10 @@ async function chamarModelo(system: string, messages: MensagemApi[]): Promise<Re
     // inteiro era reenviado e cobrado a cada mensagem (cache com 0% de acerto).
     body: JSON.stringify({
       model: config.whatsapp.ia.modelo,
-      max_tokens: 600,
+      // 600 cortava a resposta no meio e a conversa caia para humano com "IA nao gerou
+      // resposta": modelos menores gastam saida raciocinando antes de escrever. Cobra-se
+      // o que sai, nao o teto, entao um teto folgado nao encarece e evita a falha.
+      max_tokens: 2000,
       system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
       tools: FERRAMENTAS,
       messages,
