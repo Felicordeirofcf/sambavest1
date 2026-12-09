@@ -385,8 +385,14 @@ export async function acaoAtendimento(formData: FormData) {
   if (numero && (await obterConversa(numero))) {
     await alterarConversa(numero, (c) => {
       c.naoLidas = 0;
-      if (acao === 'assumir') c.humanoAte = Date.now() + 12 * 3_600_000;
-      if (acao === 'devolver') c.humanoAte = undefined;
+      if (acao === 'assumir') {
+        c.humanoAte = Date.now() + 12 * 3_600_000;
+        c.soHumano = true;
+      }
+      if (acao === 'devolver') {
+        c.humanoAte = undefined;
+        c.soHumano = undefined;
+      }
     });
   }
   // Devolver para a IA: se o cliente está esperando, ela responde agora (e mostra o erro, se houver)

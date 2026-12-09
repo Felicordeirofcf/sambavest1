@@ -406,7 +406,7 @@ export async function processarMensagem(
 
   const trecho = texto.slice(0, 300);
   const r = config.whatsapp.respostas;
-  const comHumano = Boolean(conversa.humanoAte && conversa.humanoAte > agora);
+  const comHumano = Boolean(conversa.soHumano) || Boolean(conversa.humanoAte && conversa.humanoAte > agora);
 
   const iaLigada = config.whatsapp.ia.ativa && iaDisponivel();
 
@@ -553,6 +553,7 @@ export async function registrarEco(m: EcoMeta): Promise<ResultadoMensagem> {
     c.mensagens.push({ id: m.id, de: 'loja', texto: `${texto} (pelo app)`, em: Number(m.timestamp) * 1000 || Date.now() });
     c.naoLidas = 0;
     c.humanoAte = Date.now() + config.whatsapp.respostas.silencioHoras * 3_600_000;
+    c.soHumano = true;
   });
   return { ...res, humano: true };
 }
@@ -575,6 +576,7 @@ export async function responderPeloPainel(numero: string, texto: string): Promis
     cv.naoLidas = 0;
     // Enquanto a pessoa estiver conversando, o robô não interfere.
     cv.humanoAte = Date.now() + config.whatsapp.respostas.silencioHoras * 3_600_000;
+    cv.soHumano = true;
   });
 }
 

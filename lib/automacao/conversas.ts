@@ -24,6 +24,13 @@ export type Conversa = {
   atualizadaEm: number;
   /** Aguardando resposta de uma pessoa da loja (o robô não responde enquanto isso). */
   humanoAte?: number;
+  /**
+   * Uma PESSOA assumiu esta conversa. Diferente de humanoAte, não expira: a IA só volta a
+   * responder se alguém clicar em "Devolver para a IA" no painel. Quem atendeu um cliente
+   * na mão conhece um contexto que a IA não tem, e vê-la reaparecer sozinha horas depois,
+   * no meio do assunto, estraga o atendimento.
+   */
+  soHumano?: boolean;
   naoLidas: number;
   pedidos?: number[]; // pedidos encontrados para este número
 };

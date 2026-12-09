@@ -92,7 +92,12 @@ export async function POST(request: Request) {
       c.mensagens.push({ id, de: 'loja', texto: ehDisparo ? `${limpo} (campanha)` : `${limpo} (pelo celular)`, em });
       c.naoLidas = 0;
       // Uma pessoa respondeu pelo celular: a IA fica quieta nesta conversa por um tempo
-      if (!ehDisparo) c.humanoAte = Date.now() + config.whatsapp.respostas.silencioHoras * 3_600_000;
+      // Uma pessoa respondeu pelo celular: a conversa passa a ser dela até alguém
+      // devolver para a IA no painel. O disparo de campanha não conta.
+      if (!ehDisparo) {
+        c.humanoAte = Date.now() + config.whatsapp.respostas.silencioHoras * 3_600_000;
+        c.soHumano = true;
+      }
     });
     gravadas++;
   }
