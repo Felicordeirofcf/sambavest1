@@ -205,8 +205,9 @@ const FERRAMENTAS = [
     name: 'gerar_pix',
     description:
       'FECHA A VENDA: cria o pedido de verdade na loja e devolve o Pix copia-e-cola para mandar no WhatsApp. ' +
-      'Use só quando tiver TODOS os dados: tamanho escolhido (variacao_id de buscar_produtos), opção de frete ' +
-      '(frete_id de calcular_frete), nome completo, CPF, e-mail e endereço completo com número. ' +
+      'Peça ao cliente apenas: nome completo, CPF, e-mail e o NÚMERO da casa. ' +
+      'Rua, bairro, cidade e estado saem sozinhos do CEP que ele já deu na cotação do frete — não pergunte isso. ' +
+      'Precisa também do variacao_id (de buscar_produtos), do frete_id (de calcular_frete) e do cep. ' +
       'Se faltar algo, a ferramenta diz o que falta — peça ao cliente e chame de novo. ' +
       'NUNCA invente CPF, e-mail ou endereço: tem que vir do cliente, escrito por ele na conversa. ' +
       'Para cartão não use esta ferramenta: use montar_link_compra, porque dado de cartão não passa por WhatsApp.',
@@ -220,14 +221,14 @@ const FERRAMENTAS = [
         cpf: { type: 'string', description: 'CPF do cliente, só números ou formatado' },
         email: { type: 'string', description: 'E-mail do cliente (vai o aviso do pedido e do pagamento)' },
         cep: { type: 'string', description: 'CEP de entrega, 8 dígitos' },
-        rua: { type: 'string', description: 'Nome da rua/avenida' },
+        rua: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
         numero: { type: 'string', description: 'Número da casa ou prédio' },
         complemento: { type: 'string', description: 'Apartamento, bloco, referência (opcional)' },
-        bairro: { type: 'string', description: 'Bairro' },
-        cidade: { type: 'string', description: 'Cidade' },
-        uf: { type: 'string', description: 'Sigla do estado, 2 letras (ex.: RJ)' },
+        bairro: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
+        cidade: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
+        uf: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
       },
-      required: ['variacao_id', 'frete_id', 'nome', 'cpf', 'email', 'cep', 'rua', 'numero', 'bairro', 'cidade', 'uf'],
+      required: ['variacao_id', 'frete_id', 'nome', 'cpf', 'email', 'cep', 'numero'],
     },
   },
   {
@@ -625,7 +626,7 @@ REGRA MAIS IMPORTANTE
   a2) O desconto do Pix NÃO vale para toda camisa: siga exatamente o que diz PAGAMENTO em CONHECIMENTO DA LOJA. A Grande Rio 2027 (Sankofa Tabon) está com preço de lançamento e custa o MESMO no Pix e no cartão — não prometa desconto nela. Nunca anuncie desconto de Pix sem conferir ali.
   b) CARTÃO → use montar_link_compra e mande o link. Dado de cartão NUNCA passa por aqui; não peça número, validade nem CVV, nem que o cliente insista.
   c) PIX → junte os dados numa mensagem só, de forma leve, não como formulário:
-     "Fechado! Pra eu já gerar o Pix, me manda: nome completo, CPF, e-mail, e o endereço com CEP, rua, número, complemento, bairro, cidade e estado."
+     "Fechado! Pra gerar o Pix eu preciso só do seu nome completo, CPF, e-mail e o número da casa — o resto do endereço eu já pego pelo seu CEP." Nunca peça rua, bairro, cidade nem estado: isso vem do CEP sozinho. Se ele mandar complemento, aproveite; se não, siga sem.
      Se vier faltando alguma coisa, peça SÓ o que falta, nunca repita a lista inteira.
   d) Com tudo em mãos, use calcular_frete (se ainda não calculou) e depois gerar_pix.
   e) A ferramenta devolve o código copia-e-cola. Mande o código SOZINHO numa mensagem, sem texto junto, pra ele conseguir copiar de uma vez. Na mensagem seguinte diga o valor, o número do pedido e que é só colar no app do banco.
@@ -803,6 +804,11 @@ export async function responderComIA(params: {
           });
         } else if (f.name === 'gerar_pix') {
           const { venderComPix } = await import('./vendaPix');
+          // Rua, bairro, cidade e UF vêm do CEP. Assim a atendente pede 4 coisas no
+          // WhatsApp em vez de 9, e o endereço sai padronizado (o Bling é exigente com
+          // o nome do município). O que o cliente escreveu, se escreveu, tem prioridade.
+          const { enderecoPorCep } = await import('./municipio');
+          const doCep = await enderecoPorCep(String(f.input.cep || ''));
           saida = await venderComPix({
             variacao_id: Number(f.input.variacao_id),
             quantidade: Number(f.input.quantidade) || 1,
@@ -811,12 +817,12 @@ export async function responderComIA(params: {
             cpf: String(f.input.cpf || ''),
             email: String(f.input.email || ''),
             cep: String(f.input.cep || ''),
-            rua: String(f.input.rua || ''),
+            rua: String(f.input.rua || doCep?.rua || ''),
             numero: String(f.input.numero || ''),
             complemento: String(f.input.complemento || ''),
-            bairro: String(f.input.bairro || ''),
-            cidade: String(f.input.cidade || ''),
-            uf: String(f.input.uf || ''),
+            bairro: String(f.input.bairro || doCep?.bairro || ''),
+            cidade: String(f.input.cidade || doCep?.cidade || ''),
+            uf: String(f.input.uf || doCep?.uf || ''),
             // o telefone NUNCA vem do modelo: é o número da conversa
             telefone: params.numeroCliente,
           });
