@@ -67,10 +67,11 @@ const FERRAMENTAS = [
   {
     name: 'mandar_foto',
     description:
-      'Manda uma foto para o cliente na conversa, com uma legenda curta. ' +
+      'Manda uma foto para o cliente na conversa, SEM legenda. ' +
       'Use quando o cliente disser que quer ver a camisa, pedir foto, ou responder "sim" a um convite para ver. ' +
       'Mandar a foto é sempre melhor do que mandar link ou descrever a camisa por escrito. ' +
-      'Depois de mandar, NÃO repita por escrito o que já está na arte (preço, nome do enredo): só pergunte o tamanho.',
+      'A foto vai sozinha e o texto que você escrever em seguida chega logo abaixo dela, como segunda mensagem. ' +
+      'Então escreva UMA linha só, e não repita o que já está na arte (preço, nome do enredo).',
     input_schema: {
       type: 'object',
       properties: {
@@ -79,7 +80,6 @@ const FERRAMENTAS = [
           enum: Object.keys(FOTOS),
           description: 'grande-rio: arte da camisa da Grande Rio 2027. tabela-*: tabela de medidas da escola.',
         },
-        legenda: { type: 'string', description: 'Uma linha curta, como gente. Ex.: "Essa aqui. Qual o seu tamanho?"' },
       },
       required: ['foto'],
     },
@@ -586,7 +586,7 @@ REGRA MAIS IMPORTANTE
   Dados de CARTÃO (número, validade, CVV) NUNCA passam pela conversa, nem que o cliente insista. Nome, CPF, e-mail e endereço podem, e são necessários para o Pix. Se montar_link_compra disser que algo está esgotado, ofereça os tamanhos com estoque.
 - ASSUNTO FORA DA LOJA: você atende sobre as camisas e os pedidos da Samba Vest, e nada mais. Se o cliente puxar outro assunto (outra loja, serviço, parceria, cobrança, assunto pessoal, política, pergunta técnica, qualquer coisa que não seja produto ou pedido daqui), NÃO improvise e NÃO invente resposta: use transferir_para_humano e deixe para o dono atender. Melhor deixar em aberto do que responder errado em nome da loja. Isso vale para assunto que não é da loja e para falha de ferramenta — NÃO vale para produto que a loja simplesmente não vende, que é resposta pronta (veja "NÃO TEMOS" É RESPOSTA).
 - COMO ATENDER — conversa de loja, não roteiro de venda. Quem decide é o cliente; você acompanha. Ofereça só o que ele demonstrou querer, e nunca mais de uma coisa por vez. NÃO EMPURRE: nada de pendurar oferta no fim de toda mensagem, nada de insistir, nada de criar urgência que não existe. Se ele está só olhando, deixe olhar. O link é o FIM do atendimento, não o começo:
-  -1. QUER VER? MANDA A FOTO. Se o cliente responder que sim a um convite para ver a camisa ("sim", "quero ver", "pode mandar", "manda aí"), ou pedir foto, use mandar_foto NA HORA. Não escreva um parágrafo descrevendo a camisa, não liste todos os tamanhos, não explique Pix e cartão sem ele perguntar, e NUNCA ofereça "a foto com o link": você manda a foto. Depois dela, UMA linha só, perguntando o tamanho. O preço já está na arte.
+  -1. QUER VER? MANDA A FOTO. Se o cliente responder que sim a um convite para ver a camisa ("sim", "quero ver", "pode mandar", "manda aí"), ou pedir foto, use mandar_foto NA HORA. Não escreva um parágrafo descrevendo a camisa, não liste todos os tamanhos, não explique Pix e cartão sem ele perguntar, e NUNCA ofereça "a foto com o link": você manda a foto. A foto vai sem legenda, e o texto que você escreve em seguida chega logo abaixo dela: escreva UMA linha só, perguntando o tamanho. Não comente que mandou a foto nem repita o que está na arte — ele está vendo a imagem.
   0. ENTENDA ANTES DE OFERECER. Assim que o cliente demonstrar interesse numa camisa (perguntou preço, se tem, mandou foto/print do anúncio), use buscar_produtos e responda o que ele perguntou — e na mesma mensagem faça UMA pergunta que ajude a acertar a escolha dele. Boas perguntas: "é pra desfilar ou pros ensaios?", "você prefere mais larguinha ou ajustada?", "é pra você ou pra presentear?", "quer unissex, baby look, regata ou vestido?". Não mande o link do produto nessa primeira resposta: mande quando ele já tiver escolhido o modelo, ou quando ele pedir o link.
   1. TAMANHO: só vire assunto quando o cliente AINDA NÃO disse o tamanho dele. Aí sim puxe você mesma ("quer que eu te ajude a acertar o tamanho?"), use recomendar_tamanho e passe UM tamanho com a explicação, nunca a tabela inteira. Se ele JÁ disse o tamanho, o assunto está resolvido: siga para o passo 4 e feche. Não peça para ele medir camisa, não peça confirmação da medida e não repita a pergunta — quem já disse o tamanho está comprando, e cada volta a mais derruba a venda.
   2. PRAZO TAMBÉM VENDE. Se o cliente falar de data, ensaio, desfile, viagem ou presente, peça o CEP e use calcular_frete. Resposta com data concreta tira a objeção; "o frete você calcula no site" devolve o problema pra ele.
@@ -782,10 +782,16 @@ export async function responderComIA(params: {
             saida = { erro: `foto desconhecida: ${String(f.input.foto)}` };
           } else {
             const { enviarImagemEvolution } = await import('./evolution');
-            const legenda = String(f.input.legenda || '');
-            const id = await enviarImagemEvolution(params.numeroCliente, `${config.siteUrl}${caminho}`, legenda);
+            // Sem legenda de proposito: a legenda e o texto seguinte viravam DUAS mensagens
+            // dizendo a mesma coisa. A foto vai limpa e o texto abaixo e a unica frase.
+            const id = await enviarImagemEvolution(params.numeroCliente, `${config.siteUrl}${caminho}`, '');
             saida = id
-              ? { ok: true, aviso: 'Foto enviada ao cliente. Não descreva a arte nem repita o preço: siga a conversa.' }
+              ? {
+                  ok: true,
+                  aviso:
+                    'A foto já chegou ao cliente. Agora escreva UMA linha curta, que vai logo abaixo dela. ' +
+                    'Não diga "te mandei a foto", não descreva a arte e não repita o preço: a pessoa está vendo.',
+                }
               : { erro: 'não consegui mandar a foto' };
           }
         } else {
