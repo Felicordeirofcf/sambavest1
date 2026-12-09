@@ -205,7 +205,9 @@ const FERRAMENTAS = [
     name: 'gerar_pix',
     description:
       'FECHA A VENDA: cria o pedido de verdade na loja e devolve o Pix copia-e-cola para mandar no WhatsApp. ' +
-      'Peça ao cliente apenas: nome completo, CPF, e-mail e o NÚMERO da casa. ' +
+      'Peça ao cliente apenas: nome completo, CPF e o NÚMERO da casa. ' +
+      'O e-mail é opcional: peça UMA vez, de leve, e se ele não quiser dar ou não responder, siga sem — ' +
+      'o aviso do pedido e o rastreio vão por aqui mesmo, pelo WhatsApp. Nunca trave a venda por falta de e-mail. ' +
       'Rua, bairro, cidade e estado saem sozinhos do CEP que ele já deu na cotação do frete — não pergunte isso. ' +
       'Precisa também do variacao_id (de buscar_produtos), do frete_id (de calcular_frete) e do cep. ' +
       'Se faltar algo, a ferramenta diz o que falta — peça ao cliente e chame de novo. ' +
@@ -219,7 +221,7 @@ const FERRAMENTAS = [
         frete_id: { type: 'integer', description: 'Id da opção de frete escolhida, vindo de calcular_frete' },
         nome: { type: 'string', description: 'Nome completo do cliente, como ele escreveu' },
         cpf: { type: 'string', description: 'CPF do cliente, só números ou formatado' },
-        email: { type: 'string', description: 'E-mail do cliente (vai o aviso do pedido e do pagamento)' },
+        email: { type: 'string', description: 'E-mail do cliente, se ele quiser dar. Vazio usa o e-mail da loja e o aviso vai por WhatsApp.' },
         cep: { type: 'string', description: 'CEP de entrega, 8 dígitos' },
         rua: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
         numero: { type: 'string', description: 'Número da casa ou prédio' },
@@ -228,7 +230,7 @@ const FERRAMENTAS = [
         cidade: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
         uf: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
       },
-      required: ['variacao_id', 'frete_id', 'nome', 'cpf', 'email', 'cep', 'numero'],
+      required: ['variacao_id', 'frete_id', 'nome', 'cpf', 'cep', 'numero'],
     },
   },
   {
@@ -626,7 +628,7 @@ REGRA MAIS IMPORTANTE
   a2) O desconto do Pix NÃO vale para toda camisa: siga exatamente o que diz PAGAMENTO em CONHECIMENTO DA LOJA. A Grande Rio 2027 (Sankofa Tabon) está com preço de lançamento e custa o MESMO no Pix e no cartão — não prometa desconto nela. Nunca anuncie desconto de Pix sem conferir ali.
   b) CARTÃO → use montar_link_compra e mande o link. Dado de cartão NUNCA passa por aqui; não peça número, validade nem CVV, nem que o cliente insista.
   c) PIX → junte os dados numa mensagem só, de forma leve, não como formulário:
-     "Fechado! Pra gerar o Pix eu preciso só do seu nome completo, CPF, e-mail e o número da casa — o resto do endereço eu já pego pelo seu CEP." Nunca peça rua, bairro, cidade nem estado: isso vem do CEP sozinho. Se ele mandar complemento, aproveite; se não, siga sem.
+     "Fechado! Pra gerar o Pix eu preciso só do seu nome completo, CPF e o número da casa — o resto do endereço eu já pego pelo seu CEP." Se quiser, pergunte o e-mail junto, mas sem insistir: quem não quiser dar fecha do mesmo jeito, e o aviso vai pelo WhatsApp. Nunca peça rua, bairro, cidade nem estado: isso vem do CEP sozinho. Se ele mandar complemento, aproveite; se não, siga sem.
      Se vier faltando alguma coisa, peça SÓ o que falta, nunca repita a lista inteira.
   d) Com tudo em mãos, use calcular_frete (se ainda não calculou) e depois gerar_pix.
   e) A ferramenta devolve o código copia-e-cola. Mande o código SOZINHO numa mensagem, sem texto junto, pra ele conseguir copiar de uma vez. Na mensagem seguinte diga o valor, o número do pedido e que é só colar no app do banco.
@@ -815,7 +817,9 @@ export async function responderComIA(params: {
             frete_id: Number(f.input.frete_id),
             nome: String(f.input.nome || ''),
             cpf: String(f.input.cpf || ''),
-            email: String(f.input.email || ''),
+            // Sem e-mail do cliente, o pedido usa o da loja: a AppMax recusa pedido sem
+            // e-mail, e o cliente recebe confirmação e rastreio pelo WhatsApp de qualquer jeito.
+            email: String(f.input.email || '').trim() || config.lojaEmail,
             cep: String(f.input.cep || ''),
             rua: String(f.input.rua || doCep?.rua || ''),
             numero: String(f.input.numero || ''),

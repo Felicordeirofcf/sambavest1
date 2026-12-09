@@ -32,6 +32,8 @@ function lista(name: string, padrao: string): number[] {
 export const config = {
   siteUrl: env('NEXT_PUBLIC_SITE_URL') || 'https://sambavest.com',
   lojaNome: env('LOJA_NOME') || 'Samba Vest',
+  /** Usado no pedido quando o cliente não quer dar o e-mail: o aviso vai por WhatsApp. */
+  lojaEmail: env('LOJA_EMAIL') || 'adm@sambavest.com',
 
   woo: {
     url: env('NEXT_PUBLIC_WC_URL') || 'https://api.sambavest.com',
