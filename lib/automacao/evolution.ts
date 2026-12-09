@@ -194,6 +194,29 @@ export async function enviarImagemEvolution(numero: string, url: string, legenda
   return r?.key?.id;
 }
 
+const IMAGENS_ACEITAS = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
+/**
+ * Baixa a imagem de uma mensagem recebida, em base64, para a IA poder olhar.
+ * O webhook chega sem o arquivo (base64: false), so com a referencia da mensagem.
+ */
+export async function baixarImagemEvolution(idMensagem: string): Promise<{ base64: string; mimetype: string } | null> {
+  try {
+    const r = await evo<{ base64?: string; mimetype?: string } | null>(`/chat/getBase64FromMediaMessage/${inst()}`, {
+      method: 'POST',
+      body: { message: { key: { id: idMensagem } }, convertToMp4: false },
+    });
+    const base64 = r?.base64;
+    const mimetype = (r?.mimetype || 'image/jpeg').split(';')[0].trim();
+    if (!base64 || !IMAGENS_ACEITAS.includes(mimetype)) return null;
+    // Limite de seguranca: ~4 MB de base64. Acima disso nao vale o custo nem o tempo.
+    if (base64.length > 5_600_000) return null;
+    return { base64, mimetype };
+  } catch {
+    return null;
+  }
+}
+
 // ---------- Mensagens recebidas pelo webhook ----------
 
 export type MensagemEvolution = {

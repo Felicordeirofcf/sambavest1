@@ -301,12 +301,13 @@ async function atenderComIA(
   texto: string,
   conversaInicial: Conversa,
   trecho: string,
-  res: ResultadoMensagem
+  res: ResultadoMensagem,
+  imagem?: { base64: string; mimetype: string }
 ): Promise<{ conversa: Conversa; terminou: boolean }> {
   const r = config.whatsapp.respostas;
   let conversa = conversaInicial;
   try {
-    const ia = await responderComIA({ numeroCliente: numero, texto, conversa });
+    const ia = await responderComIA({ numeroCliente: numero, texto, conversa, imagem });
     const nomes = ia.ferramentas.map((f) => f.nome);
     res.intencao = `ia (${nomes.join(', ') || 'sem ferramentas'}; ${ia.tokens.entrada}+${ia.tokens.saida} tokens)`;
     if (ia.texto) {
@@ -446,6 +447,17 @@ export async function processarMensagem(
   // Áudio, foto ou vídeo sem legenda: a IA só lê texto. Em vez de passar para uma pessoa,
   // pede para o cliente escrever (no máximo 1 vez a cada 30 min por conversa).
   const legenda = ehTexto ? '' : (texto.match(/^\[[^\]]+\]\s+([\s\S]+)$/)?.[1] || texto.match(/^[^:]{1,25}:\s+([\s\S]+)$/)?.[1] || '').trim();
+  // Foto: a IA consegue OLHAR (etiqueta de tamanho, print do pedido, comprovante). Só cai
+  // no pedido de texto abaixo se não for imagem ou se o download falhar.
+  if (iaLigada && !ehTexto && /image|foto/i.test(`${m.type} ${texto}`) && podeResponder(conversa)) {
+    const { baixarImagemEvolution } = await import('./evolution');
+    const imagem = await baixarImagemEvolution(m.id);
+    if (imagem) {
+      const r = await atenderComIA(numero, legenda || 'O cliente mandou esta foto.', conversa, trecho, res, imagem);
+      if (r.terminou) return res;
+    }
+  }
+
   if (iaLigada && !ehTexto && !legenda && podeResponder(conversa)) {
     if (await adquirirTrava(`wa:pede-texto:${chaveTelefone(numero)}`, 30 * 60)) {
       try {

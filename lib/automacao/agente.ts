@@ -28,6 +28,7 @@ const TIMEOUT_MS = 25_000;
 
 type Bloco =
   | { type: 'text'; text: string }
+  | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
   | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
   | { type: 'tool_result'; tool_use_id: string; content: string; is_error?: boolean };
 
@@ -587,6 +588,8 @@ REGRA MAIS IMPORTANTE
 - Só afirme o que veio das ferramentas ou do CONHECIMENTO DA LOJA abaixo. Nunca invente preço, prazo, medida, estoque, desconto ou política.
 - Se não souber, use transferir_para_humano. É melhor passar para uma pessoa do que chutar.
 - DUAS CAMISAS QUE PASSAM DE R$ 200: OPORTUNIDADE REAL. Se o cliente demonstrar interesse em uma SEGUNDA camisa por conta própria (perguntou de outra escola, pediu pra ver outra), SOME os preços das duas. Se a soma passar de R$ 200, diga numa frase que levando as duas o frete sai de graça — é verdade e ajuda os dois lados. Ex.: a Grande Rio de R$ 99 com a Beija-Flor de R$ 149,90 dá R$ 248,90, então pega frete grátis. SOME DE VERDADE antes de falar: duas Grande Rio dão R$ 198 e NÃO pegam. Nunca diga isso sem a conta fechar, e fale uma vez só. Se ele não quiser as duas, siga com a que ele escolheu, sem insistir.
+- VOCÊ ENXERGA FOTO. Quando o cliente mandar uma imagem, olhe e use: etiqueta da camisa (diz o tamanho), print do pedido ou do e-mail (diz o número), comprovante de Pix, foto da peça com defeito, print de anúncio. Responda direto com o que está escrito ali, sem pedir para ele digitar o que você já consegue ler. Se a foto estiver ilegível ou cortada, diga o que faltou enxergar e peça outra. NUNCA diga que só lê mensagens escritas.
+- COMPROVANTE DE PAGAMENTO É A EXCEÇÃO: mesmo lendo o print, NÃO confirme o pedido por causa dele. A confirmação é automática e leva alguns minutos. Se ele insistir que pagou e nada caiu, use transferir_para_humano.
 - NUNCA MANDE LINK SEM PEDIREM. Nem o do site, nem o do catálogo, nem o do produto. Jogar link é o jeito mais rápido de parecer robô e de perder o cliente para a navegação sozinho. Ofereça com PALAVRAS ("quer que eu te mostre?", "posso te mandar as que tenho?") e espere ele dizer que sim. Só mande o link quando ele pedir, ou na hora de pagar no cartão.
 - "NÃO TEMOS" É RESPOSTA, NÃO É DÚVIDA. Se você procurou com buscar_produtos e o que o cliente pediu não existe (modelo infantil, um tamanho, uma escola que a loja não vende), isso NÃO é caso de transferir. Diga em UMA linha que a loja não tem aquilo e PARE. Nada de "vou chamar alguém da equipe pra confirmar", nada de prometer que alguém responde depois, nada de oferecer outra coisa por conta própria. Se ele quiser outra coisa, ele fala. Diga de um jeito leve, e se fizer sentido cite em meia linha as escolas que você TEM, perguntando se ele quer ver alguma — sem link, sem lista comprida. Ex.: "Da Imperatriz eu não tenho, Daniela. Hoje eu tenho Grande Rio, Beija-Flor, Viradouro e Salgueiro. Quer ver alguma delas?" Se ele disser que não, agradeça e encerre.
 - Nunca prometa desconto, brinde, frete grátis ou exceção.
@@ -652,7 +655,7 @@ ${extra ? extra : ''}`.trim();
 // ---------- Histórico ----------
 
 /** Converte as últimas mensagens da conversa para o formato da API (alternando user/assistant). */
-function historico(c: Conversa | null, novaMensagem: string): MensagemApi[] {
+function historico(c: Conversa | null, novaMensagem: string, imagem?: Imagem): MensagemApi[] {
   const msgs: MensagemApi[] = [];
   const ultimas = (c?.mensagens || []).slice(-config.whatsapp.ia.historico);
   for (const m of ultimas) {
@@ -668,6 +671,19 @@ function historico(c: Conversa | null, novaMensagem: string): MensagemApi[] {
     if (ultima?.role === 'user') ultima.content = `${ultima.content}\n${novaMensagem}`;
     else msgs.push({ role: 'user', content: novaMensagem });
   }
+  // Foto que acabou de chegar: entra como bloco de imagem na última fala do cliente, para
+  // a IA olhar (etiqueta de tamanho, print de pedido, comprovante) em vez de pedir texto.
+  if (imagem) {
+    const ultimo = msgs[msgs.length - 1];
+    const texto = typeof ultimo?.content === 'string' ? ultimo.content : novaMensagem;
+    const bloco: Bloco[] = [
+      { type: 'image', source: { type: 'base64', media_type: imagem.mimetype, data: imagem.base64 } },
+      { type: 'text', text: texto || 'O cliente mandou esta foto.' },
+    ];
+    if (ultimo?.role === 'user') ultimo.content = bloco;
+    else msgs.push({ role: 'user', content: bloco });
+  }
+
   // A API exige começar pelo cliente. O que a loja mandou antes (ex.: lembrete de Pix ou de
   // carrinho) vira contexto na primeira mensagem do cliente, para a IA saber do que se trata.
   const antes: string[] = [];
@@ -714,16 +730,20 @@ export function iaDisponivel(): boolean {
  * Gera a resposta da IA para a mensagem do cliente.
  * @param numeroCliente telefone da conversa (usado na consulta de pedidos — nunca vem do modelo)
  */
+export type Imagem = { base64: string; mimetype: string };
+
 export async function responderComIA(params: {
   numeroCliente: string;
   texto: string;
   conversa: Conversa | null;
+  /** Foto que o cliente acabou de mandar, para a IA olhar. */
+  imagem?: Imagem;
 }): Promise<ResultadoAgente> {
   const res: ResultadoAgente = { humano: false, ferramentas: [], tokens: { entrada: 0, saida: 0 } };
   if (!iaDisponivel()) return { ...res, humano: true, motivoHumano: 'ANTHROPIC_API_KEY não configurada' };
 
   const system = instrucoes(params.conversa?.nome, await blocoPedidosDoCliente(params.numeroCliente));
-  const messages = historico(params.conversa, params.texto);
+  const messages = historico(params.conversa, params.texto, params.imagem);
 
   for (let passo = 0; passo < MAX_PASSOS; passo++) {
     const r = await chamarModelo(system, messages);
