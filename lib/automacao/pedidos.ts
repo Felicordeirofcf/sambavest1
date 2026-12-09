@@ -395,12 +395,14 @@ export async function rastreioPeloWhatsapp(prazo: number, dias = 10) {
 
 export async function rotinaPix(prazo: number): Promise<Relatorio[]> {
   const agora = Date.now();
-  const { lembreteAposHoras, lembreteAteHoras } = config.pix;
+  const { lembreteAposMinutos, lembreteAteHoras } = config.pix;
   const pedidos = await listarPedidos('pending', new Date(agora - lembreteAteHoras * 3_600_000), 200);
   const relatorios: Relatorio[] = [];
   for (const p of pedidos) {
-    const idadeHoras = (agora - new Date(p.date_created_gmt + 'Z').getTime()) / 3_600_000;
-    if (idadeHoras < lembreteAposHoras || meta(p, M.avisoPix)) continue;
+    const idadeMinutos = (agora - new Date(p.date_created_gmt + 'Z').getTime()) / 60_000;
+    // meta(avisoPix) garante UMA tentativa por pedido: com a mensagem original, o
+    // cliente recebe no maximo duas e o assunto morre ai.
+    if (idadeMinutos < lembreteAposMinutos || meta(p, M.avisoPix)) continue;
     if (!p.payment_method.includes('pix')) continue;
     if (Date.now() > prazo) break;
     relatorios.push(await lembrarPix(p));

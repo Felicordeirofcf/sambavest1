@@ -229,7 +229,10 @@ export const config = {
   },
 
   pix: {
-    lembreteAposHoras: num('PIX_LEMBRETE_APOS_HORAS', 1),
+    // 40 min: e quando o Pix da AppMax expira. Uma tentativa so, nunca mais que isso -
+    // somando a mensagem original, o cliente recebe no maximo DUAS. Quem nao pagou
+    // depois da segunda nao vai pagar por insistencia, so vai se irritar.
+    lembreteAposMinutos: num('PIX_LEMBRETE_APOS_MINUTOS', 40),
     lembreteAteHoras: num('PIX_LEMBRETE_ATE_HORAS', 24),
   },
 };
