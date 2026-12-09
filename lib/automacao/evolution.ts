@@ -174,6 +174,26 @@ export async function enviarTextoEvolution(numero: string, texto: string): Promi
   return r?.key?.id;
 }
 
+/**
+ * Manda uma imagem (por URL publica) com legenda. A Evolution v2 usa /message/sendMedia;
+ * a v1 esperava o corpo aninhado em mediaMessage, entao tratamos o 400 igual ao sendText.
+ */
+export async function enviarImagemEvolution(numero: string, url: string, legenda = ''): Promise<string | undefined> {
+  const n = numero.replace(/\D/g, '');
+  const corpo = { number: n, mediatype: 'image', media: url, caption: legenda };
+  let r: { key?: { id?: string } };
+  try {
+    r = await evo(`/message/sendMedia/${inst()}`, { method: 'POST', body: corpo });
+  } catch (e) {
+    if (!/ 400 /.test((e as Error).message)) throw e;
+    r = await evo(`/message/sendMedia/${inst()}`, {
+      method: 'POST',
+      body: { number: n, mediaMessage: { mediatype: 'image', media: url, caption: legenda } },
+    });
+  }
+  return r?.key?.id;
+}
+
 // ---------- Mensagens recebidas pelo webhook ----------
 
 export type MensagemEvolution = {

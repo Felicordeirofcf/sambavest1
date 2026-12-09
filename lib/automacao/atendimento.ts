@@ -190,6 +190,21 @@ export async function enviarAoCliente(numero: string, texto: string): Promise<st
   return enviarTexto(numero, texto);
 }
 
+/**
+ * Marca um texto como saída da loja ANTES de ele ser enviado por fora do sistema.
+ *
+ * O disparo de campanha roda no Playwright, digitando direto no WhatsApp Web, então não
+ * passa por enviarAoCliente e não deixa a marca que ehSaidaDoRobo procura. Sem ela o eco
+ * "fromMe" chega ao webhook como se uma PESSOA tivesse assumido a conversa, o humanoAte é
+ * gravado e a IA fica calada justamente no lead que a campanha acabou de criar.
+ *
+ * A janela é maior que a de enviarAoCliente porque o script digita letra por letra: entre
+ * marcar e a mensagem sair pode levar mais de um minuto.
+ */
+export async function marcarSaidaDoRobo(numero: string, texto: string, segundos = 900): Promise<void> {
+  await kvSet(chaveSaida(numero, texto), 1, segundos);
+}
+
 /** true se este texto "fromMe" foi o robô/IA que acabou de mandar (Evolution). */
 export async function ehSaidaDoRobo(numero: string, texto: string): Promise<boolean> {
   return Boolean(await kvGet<number>(chaveSaida(numero, texto)));
