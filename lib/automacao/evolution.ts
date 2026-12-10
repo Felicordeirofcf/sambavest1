@@ -169,7 +169,13 @@ export async function enviarTextoEvolution(numero: string, texto: string): Promi
   } catch (e) {
     // Evolution v1 usava { textMessage: { text } }
     if (!/ 400 /.test((e as Error).message)) throw e;
-    r = await evo(`/message/sendText/${inst()}`, { method: 'POST', body: { number: n, textMessage: { text: texto } } });
+    try {
+      r = await evo(`/message/sendText/${inst()}`, { method: 'POST', body: { number: n, textMessage: { text: texto } } });
+    } catch {
+      // A v2 recusa o formato da v1 com "requires property text", o que escondia o motivo real
+      // do primeiro 400 (ex.: número sem WhatsApp). Devolve o erro da primeira tentativa.
+      throw e;
+    }
   }
   return r?.key?.id;
 }
@@ -186,10 +192,14 @@ export async function enviarImagemEvolution(numero: string, url: string, legenda
     r = await evo(`/message/sendMedia/${inst()}`, { method: 'POST', body: corpo });
   } catch (e) {
     if (!/ 400 /.test((e as Error).message)) throw e;
-    r = await evo(`/message/sendMedia/${inst()}`, {
-      method: 'POST',
-      body: { number: n, mediaMessage: { mediatype: 'image', media: url, caption: legenda } },
-    });
+    try {
+      r = await evo(`/message/sendMedia/${inst()}`, {
+        method: 'POST',
+        body: { number: n, mediaMessage: { mediatype: 'image', media: url, caption: legenda } },
+      });
+    } catch {
+      throw e; // mesmo motivo do sendText: o erro útil é o da primeira tentativa
+    }
   }
   return r?.key?.id;
 }

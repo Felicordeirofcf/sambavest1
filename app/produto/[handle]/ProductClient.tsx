@@ -600,6 +600,9 @@ export default function ProductClient({
                   R$ {precoPix.toFixed(2).replace('.', ',')} <span className="font-extrabold text-emerald-800">no Pix</span> <span className="text-[10px] bg-emerald-200/70 text-emerald-900 px-1.5 py-0.2 rounded font-black">{Math.round(pctPix * 100)}% OFF</span>
                 </span>
               </div>}
+              {pctPix === 0 && !bk && (
+                <p className="mt-2 text-xs font-semibold text-gray-600">Mesmo valor no Pix e no cartão</p>
+              )}
 
               <p className={`mt-2 text-xs ${bk ? 'text-white/50' : 'text-gray-500'}`}>Camisa oficial/licenciada</p>
 

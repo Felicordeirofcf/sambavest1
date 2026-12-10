@@ -90,8 +90,8 @@ export default async function ComboSection() {
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-sm text-white/70 md:text-base">
             Levando uma camisa do Carnaval 2027, a camisa antiga sai por{' '}
-            <strong className="text-[#F4A024]">R$ {reais(PRECO_COMBO_ANTIGA)}</strong>. E com duas camisas o
-            frete é grátis. O desconto entra sozinho na sacola, sem cupom.
+            <strong className="text-[#F4A024]">R$ {reais(PRECO_COMBO_ANTIGA)}</strong>. O desconto entra
+            sozinho na sacola, sem cupom, e o frete é grátis acima de R$ 200.
           </p>
         </div>
 
