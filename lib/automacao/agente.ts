@@ -532,6 +532,10 @@ async function calcularFrete(p: { cep: string; quantidade: number; subtotal: num
   const opcoes = cotacoes.slice(0, 3).map((c) => {
     const gratis = freteGratis(c, p.subtotal, pecas, p.nomes);
     return {
+      // Sem este id o gerar_pix recusava com "Calcule o frete antes" e a IA transferia
+      // para uma pessoa: o prompt mandava passar o frete_id "de calcular_frete", mas a
+      // resposta não trazia id nenhum. Nenhum Pix fechava sozinho por causa disso.
+      frete_id: c.id,
       transportadora: c.name,
       valor: gratis ? 'GRÁTIS' : brl(c.price),
       prazo_dias_uteis: c.delivery_time,
@@ -545,6 +549,7 @@ async function calcularFrete(p: { cep: string; quantidade: number; subtotal: num
     opcoes,
     producao: config.whatsapp.respostas.prazo,
     instrucao:
+      'GUARDE o frete_id da opção que o cliente escolher: o gerar_pix precisa dele, e sem ele a venda não fecha. ' +
       'O prazo da transportadora conta a partir da POSTAGEM, não da compra: some o prazo de produção acima antes de prometer data. ' +
       'Fale de no máximo duas opções (a mais barata e, se houver, uma mais rápida). ' +
       (opcoes.some((o) => o.gratis)
