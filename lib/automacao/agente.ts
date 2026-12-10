@@ -889,6 +889,15 @@ export async function responderComIA(params: {
             // o telefone NUNCA vem do modelo: é o número da conversa
             telefone: params.numeroCliente,
           });
+          // O log so mostrava o NOME da ferramenta, entao uma venda que falhava aqui ficava
+          // invisivel: a conversa ia para uma pessoa sem ninguem saber por que. Agora o motivo
+          // aparece na Vercel na hora.
+          const r = saida as { ok?: boolean; erro?: string; pedido?: number };
+          console.log(
+            r?.ok
+              ? `[venda] pix gerado pedido ${r.pedido} (${params.numeroCliente})`
+              : `[venda] gerar_pix FALHOU (${params.numeroCliente}): ${r?.erro || 'sem motivo'}`
+          );
         } else if (f.name === 'calcular_frete') {
           saida = await calcularFrete({
             cep: String(f.input.cep || ''),
