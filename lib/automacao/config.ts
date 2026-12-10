@@ -162,7 +162,10 @@ export const config = {
       // Use \n para quebrar linha. Tudo que não estiver aqui nem nas ferramentas vai para uma pessoa.
       conhecimento: env('WHATSAPP_IA_CONHECIMENTO'),
       // Quantas mensagens anteriores da conversa a IA lê (contexto). Mais = mais caro.
-      historico: num('WHATSAPP_IA_HISTORICO', 12),
+      // 12 era pouco: numa venda real (foto, tamanho, CEP, escolha de escola, pagamento)
+      // o começo da conversa saía da janela e a IA repetia pergunta já respondida ou
+      // esquecia o que o cliente tinha escolhido. Com cache de prompt o custo disso é baixo.
+      historico: num('WHATSAPP_IA_HISTORICO', 40),
     },
     idioma: env('WHATSAPP_TEMPLATE_IDIOMA') || 'pt_BR',
     templates: {
