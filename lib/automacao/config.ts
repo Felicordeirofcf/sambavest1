@@ -149,7 +149,8 @@ export const config = {
       // sozinho vai para uma pessoa. Desligue com WHATSAPP_SO_QUEM_JA_FALAMOS=false.
       soQuemJaFalamos: flag('WHATSAPP_SO_QUEM_JA_FALAMOS', true),
       // Depois que a conversa vai para o humano, o robô fica quieto por estas horas
-      silencioHoras: num('WHATSAPP_HUMANO_SILENCIO_HORAS', 12),
+      // 12h era a conversa inteira: uma resposta de manha matava o atendimento ate a noite.
+      silencioHoras: num('WHATSAPP_HUMANO_SILENCIO_HORAS', 2),
     },
     // Atendente com IA (Claude). Sem WHATSAPP_IA=true ou sem a chave, segue o robô de regras.
     ia: {

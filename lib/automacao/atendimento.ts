@@ -552,8 +552,11 @@ export async function registrarEco(m: EcoMeta): Promise<ResultadoMensagem> {
     if (c.mensagens.some((x) => x.id === m.id)) return; // já registrada (enviada pelo site)
     c.mensagens.push({ id: m.id, de: 'loja', texto: `${texto} (pelo app)`, em: Number(m.timestamp) * 1000 || Date.now() });
     c.naoLidas = 0;
+    // Responder pelo celular segura a IA por algumas horas, nao para sempre. O trava
+    // definitivo e so o botao "Assumir" do painel. Carlos Moreira (10/12 09:43) mandou
+    // "Oiii / Bom dia" e ficou sem resposta porque uma mensagem nossa das 07:53 tinha
+    // desligado a IA naquela conversa para sempre.
     c.humanoAte = Date.now() + config.whatsapp.respostas.silencioHoras * 3_600_000;
-    c.soHumano = true;
   });
   return { ...res, humano: true };
 }
@@ -574,9 +577,10 @@ export async function responderPeloPainel(numero: string, texto: string): Promis
     if (eco) eco.texto = texto;
     else cv.mensagens.push({ id, de: 'loja', texto, em: Date.now() });
     cv.naoLidas = 0;
-    // Enquanto a pessoa estiver conversando, o robô não interfere.
+    // Enquanto a pessoa estiver conversando, o robô não interfere: a janela se renova a
+    // cada mensagem digitada aqui. Passado o silêncio, a IA volta a atender sozinha.
+    // Para travar de vez, use o botão "Assumir" (esse sim liga o soHumano).
     cv.humanoAte = Date.now() + config.whatsapp.respostas.silencioHoras * 3_600_000;
-    cv.soHumano = true;
   });
 }
 
