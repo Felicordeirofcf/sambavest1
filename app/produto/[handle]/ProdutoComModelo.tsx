@@ -12,7 +12,7 @@ const modeloDaUrl = () => new URLSearchParams(window.location.search).get('model
  * Lê o ?modelo= da URL só no navegador. Assim a página do produto pode sair pronta do cache
  * (com o produto no HTML) e, se o link pedir um modelo, ele é selecionado logo depois.
  */
-export default function ProdutoComModelo({ product, black }: { product: any; black?: TemaBlack }) {
+export default function ProdutoComModelo({ product, black, prazoEnvio }: { product: any; black?: TemaBlack; prazoEnvio?: string }) {
   const modelo = useSyncExternalStore(semInscricao, modeloDaUrl, () => null);
-  return <ProductClient key={modelo || ''} product={product} modeloUrl={modelo} black={black} />;
+  return <ProductClient key={modelo || ''} product={product} modeloUrl={modelo} black={black} prazoEnvio={prazoEnvio} />;
 }

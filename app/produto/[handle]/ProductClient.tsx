@@ -21,7 +21,14 @@ const jaRastreados = new Set<number>();
 /** Camisa da Black durante a campanha: página no tema escuro, igual à página da Black. */
 export type TemaBlack = { fim: string; escola: 'beija-flor' | 'viradouro'; enredo: string };
 
-export default function ProductClient({ product, modeloUrl = null, black }: { product: any; modeloUrl?: string | null; black?: TemaBlack }) {
+export default function ProductClient({
+  product,
+  modeloUrl = null,
+  black,
+  // Prazo de postagem mostrado junto do preco. Vem do servidor para nao divergir do que a
+  // atendente do WhatsApp responde (WHATSAPP_RESPOSTA_PRAZO).
+  prazoEnvio = 'O prazo de envio é de 3 a 7 dias úteis.',
+}: { product: any; modeloUrl?: string | null; black?: TemaBlack; prazoEnvio?: string }) {
   const bk = Boolean(black);
   const azul = black?.escola === 'beija-flor';
   // Classes de cada tema (claro: loja normal; escuro: camisas da Black)
@@ -610,13 +617,13 @@ export default function ProductClient({ product, modeloUrl = null, black }: { pr
                   <span className={`block text-xs ${bk ? 'text-white/70' : 'text-emerald-900/80'}`}>
                     <u className="underline-offset-2">Calcule o frete com seu CEP</u> · <b>frete grátis acima de R$ 200</b>
                   </span>
+                  {/* Prazo no topo: a dúvida "chega quando?" fazia o cliente sair antes de ver o tamanho. */}
+                  <span className={`mt-0.5 block text-xs ${bk ? 'text-white/55' : 'text-emerald-900/70'}`}>
+                    ⏱️ {prazoEnvio}
+                  </span>
                 </span>
               </button>
             </div>
-
-            {product?.short_description && (
-              <div className={`text-sm mb-6 font-light ${T.texto}`} dangerouslySetInnerHTML={{ __html: product.short_description }} />
-            )}
 
             {availableModels.length > 0 && (
               <div className="mb-5">
@@ -761,6 +768,13 @@ export default function ProductClient({ product, modeloUrl = null, black }: { pr
                 <span className="font-semibold">Envio para todo o Brasil</span>
               </div>
             </div>
+
+            {/* A descrição vinha entre o preço e a escolha de tamanho e empurrava o botão de comprar
+                para fora da tela no celular: 1.521 viram o produto e só 106 foram à sacola. Agora ela
+                fica depois da compra, para quem quiser ler. */}
+            {product?.short_description && (
+              <div className={`text-sm mb-6 font-light ${T.texto}`} dangerouslySetInnerHTML={{ __html: product.short_description }} />
+            )}
 
             <div id="calcular-frete" className={`mt-2 scroll-mt-28 ${T.frete}`}>
               <p className="mb-2 text-sm font-extrabold text-[#0B1B34]">🚚 Quanto fica o frete para você?</p>

@@ -4,6 +4,7 @@ import { cache } from 'react';
 import ProdutoComModelo from './ProdutoComModelo';
 import { BF, ofertaDoProduto } from '../../../lib/blackfriday';
 import { faseBF } from '../../../lib/blackfridayPeriodo';
+import { config } from '../../../lib/automacao/config';
 
 // Página guardada em cache (ISR): o cliente recebe a página pronta na hora e ela é refeita em
 // segundo plano no máximo a cada 2 min. Preço e estoque são conferidos de novo na sacola e no checkout.
@@ -207,6 +208,7 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <ProdutoComModelo
         product={productFormatado}
+        prazoEnvio={config.whatsapp.respostas.prazo}
         black={black ? { fim: BF.fim.toISOString(), escola: black.oferta.escola, enredo: black.oferta.enredo } : undefined}
       />
     </>
