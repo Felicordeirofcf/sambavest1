@@ -636,7 +636,7 @@ REGRA MAIS IMPORTANTE
   c) PIX → junte os dados numa mensagem só, de forma leve, não como formulário:
      "Fechado! Pra gerar o Pix eu preciso só do seu nome completo, CPF e o número da casa — o resto do endereço eu já pego pelo seu CEP." Se quiser, pergunte o e-mail junto, mas sem insistir: quem não quiser dar fecha do mesmo jeito, e o aviso vai pelo WhatsApp. Nunca peça rua, bairro, cidade nem estado: isso vem do CEP sozinho. Se ele mandar complemento, aproveite; se não, siga sem.
      Se vier faltando alguma coisa, peça SÓ o que falta, nunca repita a lista inteira.
-  d) Com tudo em mãos, use calcular_frete (se ainda não calculou) e depois gerar_pix.
+  d) Com tudo em mãos, use calcular_frete (se ainda não calculou) e depois gerar_pix. DEPOIS QUE O CLIENTE MANDA O CPF, A ÚNICA AÇÃO CERTA É gerar_pix. Não transfira, não peça mais nada, não espere e-mail: falta de e-mail NUNCA trava o Pix (sem ele o pedido usa o e-mail da loja). Se faltar o variacao_id ou o frete_id, busque de novo com buscar_produtos e calcular_frete e feche na sequência.
   e) A ferramenta devolve o código copia-e-cola. Mande o código SOZINHO numa mensagem, sem texto junto, pra ele conseguir copiar de uma vez. Na mensagem seguinte diga o valor, o número do pedido e que é só colar no app do banco.
   f) Se gerar_pix devolver um erro, leia o motivo e resolva: se faltou dado, peça; se o CPF não conferiu, peça pra ele checar; se foi falha da loja, use transferir_para_humano. NUNCA invente CPF, e-mail ou endereço pra "completar" — tem que vir escrito pelo cliente.
   g) Depois do Pix enviado, NÃO fique cobrando. Diga que assim que o pagamento cair você avisa, e encerre.
@@ -741,6 +741,37 @@ export function iaDisponivel(): boolean {
  */
 export type Imagem = { base64: string; mimetype: string };
 
+/**
+ * O cliente ja escreveu um CPF valido nesta conversa?
+ *
+ * Serve para uma coisa so: impedir que a atendente transfira para uma pessoa quando a venda
+ * ja esta fechavel. Aconteceu em producao (Fernando, 10/12): ele deu tamanho, CEP, escolheu
+ * Pix, mandou nome, CPF e numero da casa, e mesmo assim a IA chamou transferir_para_humano
+ * sem nunca tentar gerar_pix. O cliente ficou esperando "uma pessoa da equipe".
+ */
+function clienteJaDeuCpf(messages: MensagemApi[]): boolean {
+  const dv = (c: string, ate: number) => {
+    let soma = 0;
+    for (let i = 0; i < ate; i++) soma += Number(c[i]) * (ate + 1 - i);
+    const r = (soma * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  const valido = (c: string) =>
+    c.length === 11 && !/^(\d)\1{10}$/.test(c) && dv(c, 9) === Number(c[9]) && dv(c, 10) === Number(c[10]);
+
+  for (const m of messages) {
+    if (m.role !== 'user') continue;
+    const texto =
+      typeof m.content === 'string'
+        ? m.content
+        : m.content.map((b) => ('text' in b ? b.text : '')).join(' ');
+    for (const achado of texto.match(/\d[\d.\-\s]{9,16}\d/g) || []) {
+      if (valido(achado.replace(/\D/g, ''))) return true;
+    }
+  }
+  return false;
+}
+
 export async function responderComIA(params: {
   numeroCliente: string;
   texto: string;
@@ -753,6 +784,10 @@ export async function responderComIA(params: {
 
   const system = instrucoes(params.conversa?.nome, await blocoPedidosDoCliente(params.numeroCliente));
   const messages = historico(params.conversa, params.texto, params.imagem);
+  // Uma unica chance: se a IA tentar transferir com a venda fechavel, devolvemos a ela
+  // em vez de largar o cliente. Na segunda tentativa a transferencia vale.
+  const temCpf = clienteJaDeuCpf(messages);
+  let fugaBloqueada = false;
 
   for (let passo = 0; passo < MAX_PASSOS; passo++) {
     const r = await chamarModelo(system, messages);
@@ -783,6 +818,24 @@ export async function responderComIA(params: {
         };
       }
       if (f.name === 'transferir_para_humano') {
+        // O cliente ja deu o CPF: isso so acontece quando ele esta fechando no Pix. Transferir
+        // aqui e abandonar a venda pronta. Mandamos a IA voltar e fechar.
+        const tentouPix = res.ferramentas.some((x) => x.nome === 'gerar_pix');
+        if (temCpf && !tentouPix && !fugaBloqueada) {
+          fugaBloqueada = true;
+          res.ferramentas.push({ nome: f.name, entrada: f.input, saida: 'bloqueada: venda fechavel' });
+          resultados.push({
+            type: 'tool_result',
+            tool_use_id: f.id,
+            is_error: true,
+            content:
+              'NAO transfira agora. O cliente ja passou o CPF nesta conversa, ou seja, ele esta fechando no Pix. ' +
+              'Feche voce mesma: se faltar o variacao_id use buscar_produtos, se faltar o frete_id use calcular_frete, ' +
+              'e depois chame gerar_pix. O e-mail e OPCIONAL e nunca e motivo para transferir (sem e-mail o pedido usa o da loja). ' +
+              'So transfira se o proprio gerar_pix devolver um erro que voce nao consegue resolver com o cliente.',
+          });
+          continue;
+        }
         res.ferramentas.push({ nome: f.name, entrada: f.input, saida: '—' });
         return {
           ...res,
