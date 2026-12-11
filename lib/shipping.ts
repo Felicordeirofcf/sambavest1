@@ -10,9 +10,9 @@ const semAcento = (nome?: string | null) =>
   (nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /**
- * Camisas de enredo 2027 de R$ 149,90 (Beija-Flor e Viradouro): frete grátis mesmo sozinhas,
- * desde 11/12. Com custo de R$ 45 e frete médio de R$ 18, ainda sobram cerca de R$ 64 no Pix
- * antes do anúncio. A Grande Rio (R$ 99) fica de fora: o frete comeria quase toda a margem.
+ * Camisas de enredo 2027 da Beija-Flor e da Viradouro: frete grátis mesmo sozinhas, desde 11/12,
+ * a R$ 150 sem desconto no Pix (lib/pix.ts). Com custo de R$ 45 e frete médio de R$ 18, sobram
+ * cerca de R$ 78 antes do anúncio. A Grande Rio (R$ 99) fica de fora: o frete comeria quase toda a margem.
  * A Viradouro 2027 pode vir só como "Griô" no nome, sem o ano; as antigas têm 2025/2026.
  */
 export function ehEnredo2027FreteGratis(nome?: string | null): boolean {
