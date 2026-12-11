@@ -1,6 +1,7 @@
 // Desconto do Pix. Durante a Black Friday não há desconto no Pix (o preço já é o da Black);
 // fora dela, 10%. Usado pelo checkout no servidor (que é quem vale) e pelas telas.
 import { faseBF } from './blackfridayPeriodo';
+import { freteGratisNaPeca } from './shipping';
 
 export const DESCONTO_PIX_PADRAO = 0.1;
 
@@ -27,6 +28,9 @@ export function ficaDeForaDoPix(item: { sku?: string | null; name?: string | nul
   const nome = item.name || '';
   // O nome vale mesmo quando ha SKU: antes era `!sku && ...`, e um produto cujo SKU nao
   // estivesse na lista (o perfume) passava no servidor e nao passava na tela.
+  // Desde 11/12 a Beija-Flor 2027, a Viradouro 2027 e a Retrô saem por R$ 150 com frete
+  // grátis, e esse é o preço final: sem desconto no Pix.
+  if (freteGratisNaPeca(nome)) return true;
   return SEM_DESCONTO_PIX.some(
     (r) => (sku && (sku === r.sku || sku.startsWith(r.sku + '-'))) || r.nome.test(nome)
   );
