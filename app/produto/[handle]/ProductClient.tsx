@@ -10,7 +10,7 @@ import { marcarEtapa } from '../../../components/analytics/Etapa';
 import Image from 'next/image';
 import { podeOtimizar } from '../../../lib/imagem';
 import { WHATSAPP_NUMBER } from '../../../lib/whatsapp';
-import { freteGratisNaPeca } from '../../../lib/shipping';
+import { ehRetro } from '../../../lib/shipping';
 import { ehNova } from '../../../lib/combo';
 import BumpCombo from '../../../components/checkout/BumpCombo';
 import { medidaDoProduto, escadaDaEscola } from '../../../lib/medidasCamisas';
@@ -740,7 +740,7 @@ export default function ProductClient({
               <span>🛒</span> Adicionar e escolher outra camisa
             </button>
             <p className={`mb-4 text-center text-xs font-bold ${bk ? 'text-emerald-300' : 'text-emerald-700'}`}>
-              🚚 {freteGratisNaPeca(product?.name) ? 'Frete grátis nesta camisa' : 'Frete grátis acima de R$ 200'}
+              🚚 {ehRetro(product?.name) ? 'Frete grátis nesta camisa' : 'Frete grátis acima de R$ 200'}
             </p>
 
             {/* Oferta do combo aqui, e não só no checkout: quem desiste antes nunca via. */}
