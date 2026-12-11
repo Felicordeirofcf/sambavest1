@@ -7,7 +7,7 @@ import crypto from 'crypto';
 import { config } from '../automacao/config';
 import { adquirirTrava, liberarTrava } from '../automacao/kv';
 import { registrarFalha } from '../automacao/monitor';
-import { meta, obterPedido, WcPedido } from '../automacao/woocommerce';
+import { obterPedido, WcPedido } from '../automacao/woocommerce';
 
 const GATEWAY_PIX = () => process.env.APPMAX_GATEWAY_PIX?.trim() || 'pagamentos_para_woocommerce_com_appmax_pix';
 const base = () => (process.env.WP_BACKEND_URL || config.woo.url).replace(/\/$/, '');
@@ -41,8 +41,36 @@ const attr = (tag: string, nome: string) => entidades(tag.match(new RegExp(`\\b$
 /** Imagem do QR: o plugin grava uma URL (ou, em versões antigas, o PNG em base64). */
 const imagemDoQr = (v?: string) => (!v ? undefined : /^(https?:|data:)/i.test(v) ? v : `data:image/png;base64,${v}`);
 
+/** Valor (campo 54) de um código Pix copia e cola, lido pelos campos TLV do padrão EMV. */
+export function valorDoPix(codigo: string): number | undefined {
+  let i = 0;
+  while (i + 4 <= codigo.length) {
+    const id = codigo.slice(i, i + 2);
+    const tam = Number(codigo.slice(i + 2, i + 4));
+    if (!Number.isInteger(tam)) return undefined;
+    if (id === '54') return Number(codigo.slice(i + 4, i + 4 + tam));
+    i += 4 + tam;
+  }
+  return undefined;
+}
+
+/**
+ * O plugin da AppMax ACRESCENTA um código novo a cada geração e não apaga os antigos; o primeiro da
+ * lista costuma ser um Pix velho, com o valor de antes de o pedido ser editado. Aqui vale só o mais
+ * novo (maior id), e só se o valor dele bate com o total atual do pedido.
+ */
+function maisNovo(p: WcPedido, chave: string): string | undefined {
+  const lista = (p.meta_data || []).filter((m) => m.key === chave && m.value);
+  lista.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+  return lista[0] ? String(lista[0].value) : undefined;
+}
+
 function ler(p: WcPedido): Pick<DadosPix, 'codigo' | 'imagem'> {
-  return { codigo: meta(p, META_CODIGO), imagem: imagemDoQr(meta(p, META_IMAGEM)) };
+  const codigo = maisNovo(p, META_CODIGO);
+  const total = Number(p.total) || 0;
+  const valor = codigo ? valorDoPix(codigo) : undefined;
+  if (!codigo || valor === undefined || Math.abs(valor - total) > 0.02) return {};
+  return { codigo, imagem: imagemDoQr(maisNovo(p, META_IMAGEM)) };
 }
 
 const PAGOS = ['processing', 'completed'];
