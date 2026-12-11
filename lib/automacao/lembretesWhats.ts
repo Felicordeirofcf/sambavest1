@@ -25,7 +25,6 @@ const diaLocal = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Ameri
 const RODAPE = '\n\nSe não quiser receber lembretes, é só responder SAIR.';
 
 export const lembretesLigados = () =>
-  !config.whatsapp.pausaEmMassa &&
   ['1', 'true', 'sim', 'yes'].includes((process.env.WHATSAPP_LEMBRETES || '').trim().toLowerCase()) && semJanela24h();
 const limiteDia = () => Math.max(0, Number(process.env.WHATSAPP_LEMBRETES_DIA) || 20);
 
