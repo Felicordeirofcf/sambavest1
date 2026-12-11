@@ -100,6 +100,7 @@ export async function auditoria(): Promise<Record<string, unknown>> {
       const { kvGet } = await import('./kv');
       r.lembretesWhatsapp = {
         ligado: lembretesLigados(),
+        envioEmMassa: config.whatsapp.pausaEmMassa ? 'pausado' : 'liberado',
         enviadosHoje: (await kvGet<number>(`lembretes:dia:${new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })}`)) || 0,
         limiteDia: Math.max(0, Number(process.env.WHATSAPP_LEMBRETES_DIA) || 20),
       };
