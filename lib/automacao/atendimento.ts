@@ -379,7 +379,7 @@ export async function processarMensagem(
   m: MensagemMeta,
   nomeContato?: string,
   /** Texto já extraído (Evolution manda num formato diferente do da Meta). */
-  extraido?: { texto: string; ehTexto: boolean }
+  extraido?: { texto: string; ehTexto: boolean; anuncio?: boolean }
 ): Promise<ResultadoMensagem> {
   const numero = m.from;
   const res: ResultadoMensagem = { numero };
@@ -413,12 +413,32 @@ export async function processarMensagem(
   // A loja só atende automaticamente quem ela já procurou: campanha, aviso de pedido,
   // lembrete de carrinho ou uma mensagem de uma pessoa da loja. Quem chega sozinho
   // (número desconhecido, golpe, robô de outra empresa) vai para uma pessoa.
+  // Com a trava ligada, contato novo passa por uma triagem (anúncio, sinal de compra, sinal de golpe/robô).
   const lojaFalouAntes = conversa.mensagens.some((x) => x.de !== 'cliente' && x.em < agora);
   if (config.whatsapp.respostas.soQuemJaFalamos && !lojaFalouAntes) {
-    res.intencao = 'primeiro contato do cliente: a IA não responde';
-    res.humano = true;
-    res.alertas = await alertarDono(conversa, trecho, 'Contato novo (a IA não respondeu)', true);
-    return res;
+    const { triagemContatoNovo } = await import('./triagem');
+    const tri = triagemContatoNovo(texto, Boolean(extraido?.anuncio));
+    if (!tri.responder) {
+      res.intencao = `contato novo sem resposta da IA: ${tri.motivo}`;
+      res.humano = true;
+      res.alertas = await alertarDono(conversa, trecho, `Contato novo (a IA não respondeu: ${tri.motivo})`, true);
+      return res;
+    }
+    res.intencao = `contato novo liberado: ${tri.motivo}`;
+  }
+
+  // Loop com robô de outra empresa: passou do limite de respostas por hora, para e chama uma pessoa.
+  {
+    const { excedeuLimiteRobo } = await import('./triagem');
+    if (excedeuLimiteRobo(conversa.mensagens, agora)) {
+      res.intencao = 'muitas respostas da IA em 1 hora: parou (possível robô)';
+      res.humano = true;
+      conversa = await alterarConversa(numero, (c) => {
+        c.humanoAte = Date.now() + r.silencioHoras * 3_600_000;
+      });
+      res.alertas = await alertarDono(conversa, trecho, 'IA parou: muitas mensagens em 1 hora (possível robô)', true);
+      return res;
+    }
   }
 
   if ((!r.ativas && !iaLigada) || comHumano) {

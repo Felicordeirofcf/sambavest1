@@ -13,6 +13,7 @@ import { config } from '../../../../lib/automacao/config';
 import { alterarConversa } from '../../../../lib/automacao/conversas';
 import { MensagemEvolution, motivoSemTelefone, registrarDiag, telefoneDaMensagem, textoEvolution } from '../../../../lib/automacao/evolution';
 import { adquirirTrava } from '../../../../lib/automacao/kv';
+import { mensagemDeAnuncio } from '../../../../lib/automacao/triagem';
 
 /** Caractere invisível que o disparo de campanha acrescenta no fim da legenda. */
 const MARCA_DISPARO = '\u200c';
@@ -112,7 +113,7 @@ export async function POST(request: Request) {
           const r = await processarMensagem(
             { id, from: numero, timestamp: String(m.messageTimestamp || ''), type: ehTexto ? 'text' : m.messageType || 'midia' },
             m.pushName,
-            { texto, ehTexto }
+            { texto, ehTexto, anuncio: mensagemDeAnuncio(m.message) }
           );
           console.log('[evolution] mensagem', JSON.stringify(r));
         } catch (e) {
