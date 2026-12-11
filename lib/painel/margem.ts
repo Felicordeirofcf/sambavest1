@@ -53,7 +53,7 @@ export type Peca = { name: string; price: number; quantity: number };
 
 /** Catalogo usado nos cenarios. Preco igual ao da loja. */
 export const CATALOGO = {
-  camisa2027: (q = 1): Peca => ({ name: 'CAMISA BEIJA-FLOR ENREDO 2027 - ZENEIDA', price: 150, quantity: q }),
+  camisa2027: (q = 1): Peca => ({ name: 'CAMISA BEIJA-FLOR ENREDO 2027 - ZENEIDA', price: 149.9, quantity: q }),
   grandeRio: (q = 1): Peca => ({ name: 'CAMISA GRANDE RIO ENREDO 2027 - SANKOFA TABOM', price: 99, quantity: q }),
   antiga: (q = 1): Peca => ({ name: 'CAMISA SALGUEIRO ENREDO 2025 - LAILA DE TODOS OS SANTOS', price: 99.9, quantity: q }),
   perfume: (q = 1): Peca => ({ name: 'PERFUME OFICIAL GRANDE RIO - DESODORANTE COLONIA 100ML', price: 69.9, quantity: q }),

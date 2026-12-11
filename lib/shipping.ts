@@ -6,25 +6,6 @@ export const FREE_SHIPPING_THRESHOLD = 200;
 /** Camisa Retrô: a margem aguenta o frete, então sai com frete grátis mesmo sozinha. */
 export const ehRetro = (nome?: string) => /retr[oô]/i.test(nome || '');
 
-const semAcento = (nome?: string | null) =>
-  (nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
-/**
- * Camisas de enredo 2027 da Beija-Flor e da Viradouro: frete grátis mesmo sozinhas, desde 11/12,
- * a R$ 150 sem desconto no Pix (lib/pix.ts). Com custo de R$ 45 e frete médio de R$ 18, sobram
- * cerca de R$ 78 antes do anúncio. A Grande Rio (R$ 99) fica de fora: o frete comeria quase toda a margem.
- * A Viradouro 2027 pode vir só como "Griô" no nome, sem o ano; as antigas têm 2025/2026.
- */
-export function ehEnredo2027FreteGratis(nome?: string | null): boolean {
-  const n = semAcento(nome);
-  if (n.includes('beija') && n.includes('2027')) return true;
-  return n.includes('viradouro') && (n.includes('2027') || /\bgrio\b/.test(n)) && !/2025|2026/.test(n);
-}
-
-/** Peça que sai com frete grátis mesmo sozinha na sacola. */
-export const freteGratisNaPeca = (nome?: string | null) =>
-  ehRetro(nome || '') || ehEnredo2027FreteGratis(nome);
-
 /**
  * Itens que NÃO somam para o mínimo do frete grátis.
  *
@@ -48,7 +29,7 @@ export function subtotalFreteGratis(
 
 /**
  * Regra única do frete grátis (site, checkout e servidor): R$ 200+ em produtos, ou pelo menos
- * uma camisa Retrô, Beija-Flor 2027 ou Viradouro 2027 na sacola (nomes dos itens).
+ * uma camisa Retrô na sacola (nomes dos itens).
  *
  * Até 05/12 valia também "2 camisas ou mais", a qualquer valor. Saiu porque o frete grátis
  * comia a margem justamente nos pedidos de duas peças mais baratas — o combo de R$ 158,90, por
@@ -57,12 +38,12 @@ export function subtotalFreteGratis(
  * `pecas` continua no argumento porque as telas ainda passam, e para não quebrar chamada antiga.
  */
 export function ganhaFreteGratis(subtotal: number, _pecas: number, nomes: string[] = []): boolean {
-  return subtotal >= FREE_SHIPPING_THRESHOLD || nomes.some(freteGratisNaPeca);
+  return subtotal >= FREE_SHIPPING_THRESHOLD || nomes.some(ehRetro);
 }
 
 /** Quanto falta para o frete grátis; 0 quando já ganhou. */
 export function faltaParaFreteGratis(subtotal: number, nomes: string[] = []): number {
-  if (nomes.some(freteGratisNaPeca)) return 0;
+  if (nomes.some(ehRetro)) return 0;
   return Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
 }
 
