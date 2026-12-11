@@ -195,7 +195,7 @@ const FERRAMENTAS = [
         nomes: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Nomes das camisas da sacola (de buscar_produtos). A Retrô tem regra própria de frete grátis.',
+          description: 'Nomes das camisas da sacola (de buscar_produtos). A Retrô e as 2027 da Beija-Flor e da Viradouro têm frete grátis sozinhas.',
         },
       },
       required: ['cep'],
