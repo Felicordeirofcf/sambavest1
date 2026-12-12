@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { Aviso, Cartao, Chip, StatusPedido, brl, dataHora } from '../../../../components/painel/ui';
 import { obterConversa } from '../../../../lib/automacao/conversas';
@@ -11,6 +12,7 @@ import { exigirLogin } from '../../../../lib/painel/auth';
 import { resumir } from '../../../../lib/painel/dados';
 import { chaveCliente } from '../../../../lib/painel/metricas';
 import { Conversa } from '../../../../components/painel/conversa';
+import { CompararFrete } from '../../../../components/painel/compararFrete';
 import { anotar, informarRastreio, mudarStatus, reprocessar } from '../../actions';
 
 type Nota = { id: number; note: string; customer_note: boolean; date_created_gmt: string; author: string };
@@ -153,6 +155,10 @@ export default async function Pedido({
           )}
         </Cartao>
       </div>
+
+      <Suspense fallback={<Cartao titulo="Frete: comparação no Melhor Envio"><p className="text-sm text-slate-400">Cotando no Melhor Envio…</p></Cartao>}>
+        <CompararFrete pedido={bruto} />
+      </Suspense>
 
       <div className="grid lg:grid-cols-3 gap-4">
         <Cartao titulo="Automações" className="lg:col-span-2">
