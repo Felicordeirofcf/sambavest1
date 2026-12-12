@@ -166,8 +166,7 @@ export default async function GastosPage({ searchParams }: { searchParams: Promi
         </Cartao>
 
         <Cartao titulo="Despesas por categoria">
-          <Barras fatias={porCategoria} />
-          {porCategoria.length === 0 && <p className="mt-1 text-xs text-slate-400">Nenhuma despesa lançada no período.</p>}
+          {porCategoria.length > 0 ? <Barras fatias={porCategoria} /> : <p className="text-sm text-slate-400">Nenhuma despesa lançada no período.</p>}
         </Cartao>
       </div>
 
