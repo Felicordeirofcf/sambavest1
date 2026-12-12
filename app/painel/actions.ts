@@ -456,3 +456,39 @@ export async function decidirSugestaoAnuncio(formData: FormData) {
   revalidatePath('/painel/anuncios');
   redirect('/painel/anuncios#analise-ia');
 }
+
+// ---------------------------------------------------------------- Gastos da empresa
+
+function voltarGastos(params: string): never {
+  redirect(`/painel/gastos${params}`);
+}
+
+export async function lancarDespesa(formData: FormData) {
+  await exigirLogin();
+  const { adicionarDespesa, ehCategoria, lerValor } = await import('../../lib/painel/despesas');
+  const data = txt(formData, 'data');
+  const descricao = txt(formData, 'descricao').slice(0, 120);
+  const categoria = txt(formData, 'categoria');
+  const valor = lerValor(txt(formData, 'valor'));
+  const periodo = txt(formData, 'periodo');
+  const volta = periodo ? `?periodo=${encodeURIComponent(periodo)}&` : '?';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) voltarGastos(`${volta}erro=${encodeURIComponent('Informe a data.')}`);
+  if (!descricao) voltarGastos(`${volta}erro=${encodeURIComponent('Escreva o que foi pago.')}`);
+  if (!ehCategoria(categoria)) voltarGastos(`${volta}erro=${encodeURIComponent('Escolha a categoria.')}`);
+  if (!(valor > 0)) voltarGastos(`${volta}erro=${encodeURIComponent('Valor inválido.')}`);
+  await adicionarDespesa({ data, descricao, categoria, valor });
+  await auditar('lancar-despesa', `${data} ${categoria} ${valor}`);
+  revalidatePath('/painel/gastos');
+  voltarGastos(`${volta}ok=${encodeURIComponent('Despesa lançada.')}`);
+}
+
+export async function apagarDespesa(formData: FormData) {
+  await exigirLogin();
+  const { removerDespesa } = await import('../../lib/painel/despesas');
+  const periodo = txt(formData, 'periodo');
+  const volta = periodo ? `?periodo=${encodeURIComponent(periodo)}&` : '?';
+  const r = await removerDespesa(txt(formData, 'id'));
+  if (r) await auditar('apagar-despesa', `${r.data} ${r.categoria} ${r.valor}`);
+  revalidatePath('/painel/gastos');
+  voltarGastos(`${volta}ok=${encodeURIComponent(r ? 'Despesa apagada.' : 'Essa despesa já não existia.')}`);
+}

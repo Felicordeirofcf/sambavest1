@@ -24,6 +24,7 @@ const ICONES: Record<string, ReactNode> = {
   alertas: ic(<><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z" /><path d="M10 20a2 2 0 0 0 4 0" /></>),
   anuncios: ic(<><path d="M4 10v4h3l6 4V6l-6 4H4Z" /><path d="M17 9a4 4 0 0 1 0 6" /></>),
   fotos: ic(<><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.8" /><path d="m21 16-5-5-8 8" /></>),
+  gastos: ic(<><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" /><path d="M9 8h6M9 12h6M9 16h3" /></>),
   woo: ic(<><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>),
 };
 
@@ -37,6 +38,7 @@ const ITENS: { href: string; rotulo: string; icone: string }[] = [
   { href: '/painel/produtos', rotulo: 'Estoque', icone: 'produtos' },
   { href: '/painel/financeiro', rotulo: 'Financeiro', icone: 'financeiro' },
   { href: '/painel/margem', rotulo: 'Margem', icone: 'margem' },
+  { href: '/painel/gastos', rotulo: 'Gastos', icone: 'gastos' },
 ];
 
 /** Telas que ficam dentro de Configurações (o ícone de engrenagem acende nelas). */
