@@ -347,6 +347,12 @@ export default function CheckoutPage() {
     const faltando: string[] = [];
     if (formData.nome.trim().split(/\s+/).length < 2) faltando.push('Nome completo (nome e sobrenome)');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) faltando.push('E-mail válido');
+    if (cepLimpo.length !== 8) faltando.push('CEP com 8 números');
+    if (formData.uf.length !== 2) faltando.push('Estado (UF)');
+    if (!formData.endereco.trim()) faltando.push('Endereço');
+    if (!formData.numero.trim()) faltando.push('Número');
+    if (!formData.bairro.trim()) faltando.push('Bairro');
+    if (!formData.cidade.trim()) faltando.push('Cidade');
     const telEstrangeiro = formData.telefone.trim().startsWith('+');
     const telOk = telEstrangeiro
       ? telLimpo.length >= 8 && telLimpo.length <= 15
@@ -355,12 +361,6 @@ export default function CheckoutPage() {
     if (![11, 14].includes(docLimpo.length)) faltando.push('CPF (11 números) ou CNPJ (14 números)');
     else if (!documentoValido(docLimpo))
       faltando.push('CPF/CNPJ válido (confira os números: algum dígito está errado)');
-    if (cepLimpo.length !== 8) faltando.push('CEP com 8 números');
-    if (formData.uf.length !== 2) faltando.push('Estado (UF)');
-    if (!formData.endereco.trim()) faltando.push('Endereço');
-    if (!formData.numero.trim()) faltando.push('Número');
-    if (!formData.bairro.trim()) faltando.push('Bairro');
-    if (!formData.cidade.trim()) faltando.push('Cidade');
 
     if (faltando.length > 0) {
       alert(`Confira os campos abaixo:\n\n• ${faltando.join('\n• ')}`);
@@ -509,7 +509,7 @@ export default function CheckoutPage() {
             </div>
 
             <div className="bg-white p-6 shadow-sm rounded-sm">
-              <h3 className="text-sm font-bold uppercase tracking-widest mb-6 pb-2 border-b text-[#0B1B34]">1. Seus Dados e Endereço</h3>
+              <h3 className="text-sm font-bold uppercase tracking-widest mb-6 pb-2 border-b text-[#0B1B34]">1. Seus Dados e Endereço de Entrega</h3>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="md:col-span-2">
@@ -517,21 +517,10 @@ export default function CheckoutPage() {
                   <input id="checkout-nome" type="text" name="nome" autoComplete="name" value={formData.nome} onChange={handleInputChange} onBlur={salvarSacola} required className="w-full border p-2 text-sm rounded bg-gray-50 focus:outline-none focus:border-[#C9A227] focus:ring-1 focus:ring-[#C9A227]" />
                 </div>
                 
-                <div>
+                <div className="md:col-span-2">
                   <label htmlFor="checkout-email" className="block text-xs font-bold uppercase text-gray-600 mb-1">E-mail *</label>
                   <input id="checkout-email" type="email" name="email" autoComplete="email" inputMode="email" value={formData.email} onChange={handleInputChange} onBlur={salvarSacola} required className="w-full border p-2 text-sm rounded bg-gray-50 focus:outline-none focus:border-[#C9A227] focus:ring-1 focus:ring-[#C9A227]" />
                   <p className="mt-1 text-[11px] text-gray-500">Se você não finalizar, podemos te lembrar por e-mail do que ficou na sacola.</p>
-                </div>
-
-                <div>
-                  <label htmlFor="checkout-telefone" className="block text-xs font-bold uppercase text-gray-600 mb-1">Telefone / WhatsApp *</label>
-                  <input id="checkout-telefone" type="tel" name="telefone" autoComplete="tel" inputMode="tel" placeholder="(21) 99999-9999" value={formData.telefone} onChange={handleInputChange} onBlur={salvarSacola} required className="w-full border p-2 text-sm rounded bg-gray-50 focus:outline-none focus:border-[#C9A227] focus:ring-1 focus:ring-[#C9A227]" />
-                  <p className="mt-1 text-[11px] text-gray-500">Com DDD. Se o número for de outro país, comece com + (ex.: +598).</p>
-                </div>
-
-                <div className="md:col-span-2">
-                  <label htmlFor="checkout-numeroDocumento" className="block text-xs font-bold uppercase text-gray-600 mb-1">CPF ou CNPJ (Somente números) *</label>
-                  <input id="checkout-numeroDocumento" type="text" name="numeroDocumento" inputMode="numeric" autoComplete="off" value={formData.numeroDocumento} onChange={handleInputChange} required className="w-full border p-2 text-sm rounded bg-gray-50 focus:outline-none focus:border-[#C9A227] focus:ring-1 focus:ring-[#C9A227]" />
                 </div>
 
                 <div>
@@ -618,6 +607,24 @@ export default function CheckoutPage() {
                     <span className="text-xs text-gray-500">Parcele suas compras de forma segura.</span>
                   </div>
                 </label>
+              </div>
+              {/* CPF e WhatsApp só aqui, depois da forma de pagamento: o cliente já viu o frete, o total e como vai pagar.
+                  Continuam obrigatórios porque a AppMax usa os dois para gerar o Pix ou cobrar o cartão, e o CPF vai na nota fiscal (Bling). */}
+              <div className="mt-6 border-t pt-5">
+                <p className="mb-1 text-xs font-bold uppercase tracking-widest text-[#0B1B34]">Para gerar o pagamento</p>
+                <p className="mb-4 text-[11px] text-gray-500">O CPF é usado para gerar o Pix ou aprovar o cartão e sai na nota fiscal. Não criamos conta para você.</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="checkout-numeroDocumento" className="block text-xs font-bold uppercase text-gray-600 mb-1">CPF ou CNPJ *</label>
+                    <input id="checkout-numeroDocumento" type="text" name="numeroDocumento" inputMode="numeric" autoComplete="off" placeholder="Só números" value={formData.numeroDocumento} onChange={handleInputChange} required className="w-full border p-2 text-sm rounded bg-gray-50 focus:outline-none focus:border-[#C9A227] focus:ring-1 focus:ring-[#C9A227]" />
+                  </div>
+
+                  <div>
+                    <label htmlFor="checkout-telefone" className="block text-xs font-bold uppercase text-gray-600 mb-1">WhatsApp *</label>
+                    <input id="checkout-telefone" type="tel" name="telefone" autoComplete="tel" inputMode="tel" placeholder="(21) 99999-9999" value={formData.telefone} onChange={handleInputChange} onBlur={salvarSacola} required className="w-full border p-2 text-sm rounded bg-gray-50 focus:outline-none focus:border-[#C9A227] focus:ring-1 focus:ring-[#C9A227]" />
+                    <p className="mt-1 text-[11px] text-gray-500">Com DDD, para avisarmos do pagamento e da entrega. De outro país, comece com + (ex.: +598).</p>
+                  </div>
+                </div>
               </div>
             </div>
 
