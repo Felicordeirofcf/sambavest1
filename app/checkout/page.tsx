@@ -22,7 +22,7 @@ function novoEventId(): string {
 }
 
 export default function CheckoutPage() {
-  const { items, removeItem, clearCart } = useCartStore();
+  const { items, removeItem, clearCart, alterarQuantidade } = useCartStore();
   const [isMounted, setIsMounted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [shippingQuote, setShippingQuote] = useState<ShippingQuote | null>(null);
@@ -330,7 +330,8 @@ export default function CheckoutPage() {
         activeItems.map((item: any) => item.name)
       )
   );
-  const frete = shippingQuote ? (freteGratisAgora ? 0 : shippingQuote.originalPrice ?? shippingQuote.price) : 0;
+  // Sacola vazia não tem frete (antes o último frete cotado ficava no total)
+  const frete = shippingQuote && activeItems.length > 0 ? (freteGratisAgora ? 0 : shippingQuote.originalPrice ?? shippingQuote.price) : 0;
   const total = subtotalComDesconto + frete;
 
   const handleFinalizarPedido = async () => {
@@ -500,7 +501,7 @@ export default function CheckoutPage() {
                   handleBuscarCep(c);
                 }}
               />
-              {shippingQuote && (
+              {shippingQuote && activeItems.length > 0 && (
                 <p className="mt-4 flex justify-between border-t pt-3 text-base font-bold text-[#1E2233]">
                   <span>Total{isPixSelected && descontoPix > 0 ? ' no Pix' : ''} com frete</span>
                   <span>R$ {total.toFixed(2).replace('.', ',')}</span>
@@ -646,7 +647,33 @@ export default function CheckoutPage() {
                           <button onClick={() => removeItem(item.id, item.size)} className="text-xs text-gray-400 hover:text-red-500">Remover</button>
                         </div>
                         <p className="text-xs text-gray-500 mt-1">Tamanho: {item.size}</p>
-                        <p className="text-xs text-gray-500 italic">Qtd: {item.quantity}</p>
+                        {/* − e + aqui: antes só dava para tirar todas as unidades de uma vez em "Remover" */}
+                        <div className="mt-2 flex items-center gap-2">
+                          <span className="text-xs text-gray-500">Qtd:</span>
+                          <div className="flex items-center rounded border border-gray-300">
+                            <button
+                              type="button"
+                              onClick={() => alterarQuantidade(item.id, item.size, -1)}
+                              aria-label={`Tirar uma unidade de ${item.name}`}
+                              className="h-8 w-8 text-base font-bold text-[#0B1B34] hover:bg-gray-100"
+                            >
+                              −
+                            </button>
+                            <span className="min-w-[2rem] text-center text-sm font-bold text-[#0B1B34]" aria-live="polite">
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => alterarQuantidade(item.id, item.size, 1)}
+                              disabled={item.quantity >= 10}
+                              aria-label={`Pôr mais uma unidade de ${item.name}`}
+                              className="h-8 w-8 text-base font-bold text-[#0B1B34] hover:bg-gray-100 disabled:text-gray-300"
+                            >
+                              +
+                            </button>
+                          </div>
+                          {item.quantity > 1 && <span className="text-xs text-gray-500">cada</span>}
+                        </div>
                       </div>
                       {combos[i].unidades >= item.quantity ? (
                         <p className="text-sm font-bold text-[#1E2233]">
@@ -706,11 +733,13 @@ export default function CheckoutPage() {
                 <div className="flex justify-between text-gray-600">
                   <span>Frete</span>
                   <span>
-                    {shippingQuote
+                    {shippingQuote && activeItems.length > 0
                       ? frete === 0
                         ? 'GRÁTIS'
                         : `R$ ${frete.toFixed(2).replace('.', ',')}`
-                      : 'Informe o CEP no topo'}
+                      : activeItems.length === 0
+                        ? '—'
+                        : 'Informe o CEP no topo'}
                   </span>
                 </div>
                 <div className="flex justify-between text-lg font-bold text-[#1E2233] pt-4 border-t">
@@ -725,7 +754,7 @@ export default function CheckoutPage() {
 
               <button
                 onClick={handleFinalizarPedido}
-                disabled={isLoading}
+                disabled={isLoading || activeItems.length === 0}
                 className="w-full py-5 bg-[#C9A227] text-[#0B1B34] font-bold uppercase tracking-widest text-sm hover:bg-[#0B1B34] hover:text-white transition-colors shadow-lg flex justify-center items-center gap-2 disabled:bg-gray-300 disabled:cursor-not-allowed"
               >
                 {isLoading ? (
