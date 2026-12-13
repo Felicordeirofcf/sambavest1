@@ -486,7 +486,28 @@ export default function CheckoutPage() {
 
         <div className="flex flex-col lg:flex-row gap-10">
           <div className="flex-1 space-y-6">
-            
+
+            {/* Frete primeiro: o cliente vê o frete e o total antes de preencher os dados */}
+            <div className="bg-white p-6 shadow-sm rounded-sm">
+              <h3 className="text-sm font-bold uppercase tracking-widest mb-4 pb-2 border-b text-[#0B1B34]">Calcule o frete</h3>
+              <p className="mb-3 text-xs text-gray-600">Digite o CEP de entrega para ver o frete e o total antes de preencher seus dados.</p>
+              <ShippingCalculator
+                subtotal={subtotalComDesconto}
+                onQuote={setShippingQuote}
+                cepExterno={formData.cep}
+                onCep={(c) => {
+                  setFormData((prev) => ({ ...prev, cep: mascaras.cep(c) }));
+                  handleBuscarCep(c);
+                }}
+              />
+              {shippingQuote && (
+                <p className="mt-4 flex justify-between border-t pt-3 text-base font-bold text-[#1E2233]">
+                  <span>Total{isPixSelected && descontoPix > 0 ? ' no Pix' : ''} com frete</span>
+                  <span>R$ {total.toFixed(2).replace('.', ',')}</span>
+                </p>
+              )}
+            </div>
+
             <div className="bg-white p-6 shadow-sm rounded-sm">
               <h3 className="text-sm font-bold uppercase tracking-widest mb-6 pb-2 border-b text-[#0B1B34]">1. Seus Dados e Endereço</h3>
               
@@ -682,17 +703,13 @@ export default function CheckoutPage() {
                       ? frete === 0
                         ? 'GRÁTIS'
                         : `R$ ${frete.toFixed(2).replace('.', ',')}`
-                      : 'Obrigatório calcular'}
+                      : 'Informe o CEP no topo'}
                   </span>
                 </div>
                 <div className="flex justify-between text-lg font-bold text-[#1E2233] pt-4 border-t">
                   <span>Total</span>
                   <span>R$ {total.toFixed(2).replace('.', ',')}</span>
                 </div>
-              </div>
-
-              <div className="mb-6">
-                <ShippingCalculator subtotal={subtotalComDesconto} onQuote={setShippingQuote} cepExterno={formData.cep} />
               </div>
 
               <div className="bg-[#0B1B34]/5 p-4 mb-6 text-[11px] text-[#0B1B34] leading-relaxed uppercase tracking-wider">

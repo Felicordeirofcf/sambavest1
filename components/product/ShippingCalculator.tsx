@@ -18,6 +18,8 @@ interface ShippingCalculatorProps {
   };
   /** CEP digitado em outro lugar (ex.: endereço do checkout). Quando completo, o frete é calculado sozinho. */
   cepExterno?: string;
+  /** Avisa o CEP cotado no campo do próprio calculador (o checkout usa para preencher o endereço). */
+  onCep?: (cep: string) => void;
 }
 
 const formatarCep = (valor: string) => {
@@ -25,7 +27,7 @@ const formatarCep = (valor: string) => {
   return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
 };
 
-export default function ShippingCalculator({ subtotal, onQuote, productContext, cepExterno }: ShippingCalculatorProps) {
+export default function ShippingCalculator({ subtotal, onQuote, productContext, cepExterno, onCep }: ShippingCalculatorProps) {
   const { items } = useCartStore();
   const [cep, setCep] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -33,6 +35,8 @@ export default function ShippingCalculator({ subtotal, onQuote, productContext, 
   const [selectedQuoteId, setSelectedQuoteId] = useState<string | number | null>(null);
 
   const cepCotado = useRef('');
+  // Último CEP vindo de fora (ou já cotado aqui), para não cotar o mesmo CEP duas vezes
+  const ultimoCepExterno = useRef('');
   // Camisas consideradas: as da sacola; com a sacola vazia (página do produto), 1 camisa
   const pecas = items.length > 0 ? items.reduce((s, i) => s + i.quantity, 0) : 1;
   const gratis = ganhaFreteGratis(
@@ -59,6 +63,8 @@ export default function ShippingCalculator({ subtotal, onQuote, productContext, 
     }
 
     cepCotado.current = cepLimpo;
+    ultimoCepExterno.current = cepLimpo;
+    if (cepLimpo !== (cepExterno || '').replace(/\D/g, '')) onCep?.(cepLimpo);
     setIsLoading(true);
     setQuotes([]);
     onQuote(null);
@@ -88,7 +94,6 @@ export default function ShippingCalculator({ subtotal, onQuote, productContext, 
   };
 
   // Checkout: quando o cliente termina de digitar o CEP do endereço, calcula o frete para esse mesmo CEP.
-  const ultimoCepExterno = useRef('');
   useEffect(() => {
     const limpo = (cepExterno || '').replace(/\D/g, '');
     if (limpo.length !== 8 || limpo === ultimoCepExterno.current) return;
