@@ -154,7 +154,8 @@ export function pendencias(
     {
       tipo: 'erro',
       titulo: 'Pedidos com erro na automação',
-      pedidos: recentes.filter((p) => p.marcas.erro && p.status !== 'cancelled'),
+      // Pedido concluído já foi entregue: um erro antigo dele (ex.: aviso que falhou) não pede mais ação.
+      pedidos: recentes.filter((p) => p.marcas.erro && p.status !== 'cancelled' && p.status !== 'completed'),
       dica: 'Abra o pedido para ver o erro e clique em "Rodar automações de novo".',
     },
     {
