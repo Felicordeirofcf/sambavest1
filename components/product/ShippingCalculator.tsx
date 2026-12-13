@@ -37,6 +37,8 @@ export default function ShippingCalculator({ subtotal, onQuote, productContext, 
   const cepCotado = useRef('');
   // Último CEP vindo de fora (ou já cotado aqui), para não cotar o mesmo CEP duas vezes
   const ultimoCepExterno = useRef('');
+  // Número da última cotação pedida: uma resposta atrasada de antes não sobrescreve a mais nova
+  const ultimaCotacao = useRef(0);
   // Camisas consideradas: as da sacola; com a sacola vazia (página do produto), 1 camisa
   const pecas = items.length > 0 ? items.reduce((s, i) => s + i.quantity, 0) : 1;
   const gratis = ganhaFreteGratis(
@@ -62,6 +64,8 @@ export default function ShippingCalculator({ subtotal, onQuote, productContext, 
       return;
     }
 
+    const escolhaAnterior = selectedQuoteId;
+    const minhaCotacao = ++ultimaCotacao.current;
     cepCotado.current = cepLimpo;
     ultimoCepExterno.current = cepLimpo;
     if (cepLimpo !== (cepExterno || '').replace(/\D/g, '')) onCep?.(cepLimpo);
@@ -78,10 +82,13 @@ export default function ShippingCalculator({ subtotal, onQuote, productContext, 
       });
 
       const data = await response.json();
+      if (minhaCotacao !== ultimaCotacao.current) return;
 
       if (data.success && data.quotes && data.quotes.length > 0) {
         setQuotes(data.quotes);
-        handleSelectQuote(data.quotes[0]);
+        // Recotação (a sacola mudou): mantém a entrega que o cliente tinha escolhido, se ela ainda existir
+        const mesma = data.quotes.find((q: ShippingQuote) => q.id === escolhaAnterior);
+        handleSelectQuote(mesma || data.quotes[0]);
       } else {
         alert(data.error || 'Não foi possível calcular o frete para este CEP no momento.');
       }
@@ -89,9 +96,36 @@ export default function ShippingCalculator({ subtotal, onQuote, productContext, 
       console.error(error);
       alert('Erro ao comunicar com o servidor de fretes.');
     } finally {
-      setIsLoading(false);
+      if (minhaCotacao === ultimaCotacao.current) setIsLoading(false);
     }
   };
+
+  // A sacola mudou (−/+, remover, combo) depois de cotar: o frete depende da quantidade de peças,
+  // então cota de novo para o mesmo CEP. Antes, o valor antigo ficava na tela e o total não batia
+  // com o que o servidor cobrava. Com a sacola vazia no checkout, tira o frete da tela.
+  const assinaturaSacola = items.map((i) => `${i.id}:${i.size}:${i.quantity}`).join('|');
+  const assinaturaAnterior = useRef(assinaturaSacola);
+  useEffect(() => {
+    if (assinaturaSacola === assinaturaAnterior.current) return;
+    assinaturaAnterior.current = assinaturaSacola;
+    if (items.length === 0 && !productContext) {
+      ultimaCotacao.current++;
+      setQuotes([]);
+      setSelectedQuoteId(null);
+      setIsLoading(false);
+      onQuote(null);
+      return;
+    }
+    if (cepCotado.current.length !== 8) return;
+    // O valor antigo sai da tela já, para ninguém ver (nem pagar) um total errado
+    ultimaCotacao.current++;
+    onQuote(null);
+    setIsLoading(true);
+    // Espera o cliente parar de tocar no − e + antes de cotar
+    const t = setTimeout(() => handleCalculate(cepCotado.current), 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assinaturaSacola]);
 
   // Checkout: quando o cliente termina de digitar o CEP do endereço, calcula o frete para esse mesmo CEP.
   useEffect(() => {

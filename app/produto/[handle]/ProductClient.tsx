@@ -238,6 +238,19 @@ export default function ProductClient({
     return () => obs.disconnect();
   }, []);
   const [avisoTamanho, setAvisoTamanho] = useState(false);
+  // Trava dos botões de compra: um toque só, até sair da página. Sem ela, dois toques rápidos
+  // em "Comprar agora" punham 2 camisas na sacola (pedido #1252).
+  const adicionandoRef = useRef(false);
+  const [adicionando, setAdicionando] = useState(false);
+  useEffect(() => {
+    // Voltar para esta página pelo botão do navegador pode reabrir a página guardada, ainda travada
+    const destravar = () => {
+      adicionandoRef.current = false;
+      setAdicionando(false);
+    };
+    window.addEventListener('pageshow', destravar);
+    return () => window.removeEventListener('pageshow', destravar);
+  }, []);
 
   const imagemDaVariante = (v: any): string =>
     typeof v?.image === 'object' ? v?.image?.src || '' : v?.image || '';
@@ -330,6 +343,7 @@ export default function ProductClient({
   const precoCheio = Number(matchedVariant?.regular_price || varianteDoModelo?.regular_price || product?.regular_price || 0);
 
   const handleAddToCart = (irParaPagamento = false) => {
+    if (adicionandoRef.current) return;
     if (matchedVariant && !(currentPrice > 0)) {
       alert('Este item está sem preço no momento. Fale com a gente pelo WhatsApp.');
       return;
@@ -360,16 +374,28 @@ export default function ProductClient({
       gallery[0] ||
       '';
 
+    adicionandoRef.current = true;
+    setAdicionando(true);
+
+    const tamanhoNaSacola = selectedModel ? `${selectedModel} / ${selectedSize}` : selectedSize;
+    // "Comprar agora" com a mesma camisa já na sacola (de uma visita anterior) não soma mais uma:
+    // o cliente queria comprar esta, não duas. "Adicionar e escolher outra" continua somando.
+    const jaNaSacola = useCartStore
+      .getState()
+      .items.some((i) => i.id === matchedVariant.id && i.size === tamanhoNaSacola);
+
     // CORREÇÃO: Envia SEMPRE o preço base (cheio) para a sacola.
     // O desconto do Pix será calculado apenas na tela de checkout se a forma de pagamento for Pix.
-    addItem({
-      id: matchedVariant.id,
-      name: `${product.name} ${selectedModel ? `(${selectedModel} - ${selectedSize})` : `(${selectedSize})`}`,
-      price: currentPrice, 
-      image: finalCartImage,
-      size: selectedModel ? `${selectedModel} / ${selectedSize}` : selectedSize,
-      quantity: 1,
-    });
+    if (!(irParaPagamento && jaNaSacola)) {
+      addItem({
+        id: matchedVariant.id,
+        name: `${product.name} ${selectedModel ? `(${selectedModel} - ${selectedSize})` : `(${selectedSize})`}`,
+        price: currentPrice,
+        image: finalCartImage,
+        size: tamanhoNaSacola,
+        quantity: 1,
+      });
+    }
 
     marcarEtapa('sacola');
     rastrear('AddToCart', {
@@ -398,6 +424,7 @@ export default function ProductClient({
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 px-3 py-2.5 shadow-[0_-4px_16px_rgba(0,0,0,0.12)] backdrop-blur md:hidden">
           <button
             type="button"
+            disabled={adicionando}
             onClick={() => {
               if (matchedVariant) handleAddToCart(true);
               else document.getElementById('escolha-tamanho')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -715,6 +742,7 @@ export default function ProductClient({
 
             <button
               ref={botaoRef}
+              disabled={adicionando}
               onClick={() => handleAddToCart(true)}
               className={`w-full py-4 uppercase tracking-widest text-sm font-extrabold rounded-xl transition-colors shadow-md ${
                 matchedVariant
@@ -726,14 +754,15 @@ export default function ProductClient({
                   : bk
                     ? 'bg-white/10 text-white/50'
                     : 'bg-gray-200 text-gray-400'
-              } flex items-center justify-center gap-2 mb-3 cursor-pointer`}
+              } flex items-center justify-center gap-2 mb-3 cursor-pointer disabled:cursor-wait disabled:opacity-70`}
             >
               <span>⚡</span> {matchedVariant ? 'Comprar agora' : 'Escolha o tamanho'}
             </button>
 
             <button
+              disabled={adicionando}
               onClick={() => handleAddToCart(false)}
-              className={`w-full py-3 uppercase tracking-widest text-xs font-bold rounded-xl border transition-colors flex items-center justify-center gap-2 mb-2 cursor-pointer ${
+              className={`w-full py-3 uppercase tracking-widest text-xs font-bold rounded-xl border transition-colors flex items-center justify-center gap-2 mb-2 cursor-pointer disabled:cursor-wait disabled:opacity-70 ${
                 bk ? 'border-white/25 text-white/85 hover:bg-white/5' : 'border-[#0B1B34]/25 text-[#0B1B34] hover:bg-gray-50'
               }`}
             >
