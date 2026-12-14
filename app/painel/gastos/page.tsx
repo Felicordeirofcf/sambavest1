@@ -6,6 +6,7 @@ import { Aviso, Barras, Cartao, Kpi, brl } from '../../../components/painel/ui';
 import { exigirLogin } from '../../../lib/painel/auth';
 import { pedidosRecentes } from '../../../lib/painel/dados';
 import { diaLocal } from '../../../lib/painel/metricas';
+import { PERIODOS_DIAS as PERIODOS, intervaloDias as intervalo } from '../../../lib/painel/periodo';
 import { totais } from '../../../lib/automacao/metaAds';
 import { PREMISSAS, resumirPedidos } from '../../../lib/painel/margem';
 import { CATEGORIAS, listarDespesas } from '../../../lib/painel/despesas';
@@ -16,32 +17,8 @@ export const maxDuration = 60;
 
 type Busca = { periodo?: string; ok?: string; erro?: string };
 
-const DIA = 86_400_000;
 const agoraMs = () => Date.now();
 const dataBr = (d: string) => d.split('-').reverse().join('/');
-
-const PERIODOS = [
-  { id: 'mes', rotulo: 'Este mês' },
-  { id: 'mes-passado', rotulo: 'Mês passado' },
-  { id: '30', rotulo: '30 dias' },
-  { id: '90', rotulo: '90 dias' },
-] as const;
-
-/** Primeiro e último dia (AAAA-MM-DD, horário de Brasília) do período escolhido. */
-function intervalo(periodo: string, agora: number): { desde: string; ate: string } {
-  const hoje = diaLocal(agora);
-  const [a, m] = hoje.split('-').map(Number);
-  const dois = (n: number) => String(n).padStart(2, '0');
-  if (periodo === 'mes') return { desde: `${a}-${dois(m)}-01`, ate: hoje };
-  if (periodo === 'mes-passado') {
-    const ano = m === 1 ? a - 1 : a;
-    const mes = m === 1 ? 12 : m - 1;
-    const ultimo = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
-    return { desde: `${ano}-${dois(mes)}-01`, ate: `${ano}-${dois(mes)}-${dois(ultimo)}` };
-  }
-  const dias = periodo === '30' ? 30 : 90;
-  return { desde: diaLocal(agora - (dias - 1) * DIA), ate: hoje };
-}
 
 export default async function GastosPage({ searchParams }: { searchParams: Promise<Busca> }) {
   await exigirLogin();
