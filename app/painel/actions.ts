@@ -6,7 +6,7 @@ import { responderPeloPainel } from '../../lib/automacao/atendimento';
 import { linkDeAutorizacao } from '../../lib/automacao/bling';
 import { configurarWebhook, criarInstancia, desconectar } from '../../lib/automacao/evolution';
 import { processarPedido } from '../../lib/automacao/pedidos';
-import { adicionarNota, obterPedido, salvarNoPedido, wc } from '../../lib/automacao/woocommerce';
+import { adicionarNota, meta, obterPedido, salvarNoPedido, wc } from '../../lib/automacao/woocommerce';
 import { exigirLogin, sairDoPainel, tentarEntrar } from '../../lib/painel/auth';
 import { auditar } from '../../lib/painel/registroAcoes';
 import { limparCache } from '../../lib/painel/dados';
@@ -70,9 +70,29 @@ export async function informarRastreio(formData: FormData) {
   try {
     const pedido = await obterPedido(id);
     await salvarNoPedido(pedido, { _sv_rastreio: codigo });
+
+    // O WooCommerce pode responder 200 e nao gravar o metadado. Sem conferir, o painel
+    // dizia "Rastreio salvo." e o cliente ficava sem aviso nenhum: foi o que aconteceu
+    // nos pedidos #1239 e #1248 em 14/12/26.
+    const conferido = await obterPedido(id);
+    if (meta(conferido, '_sv_rastreio') !== codigo) {
+      voltarPedido(id, 'O WooCommerce aceitou a gravacao mas o rastreio nao ficou salvo. Lance o codigo direto no WooCommerce.', 'erro');
+    }
+
     const rel = await processarPedido(id);
     await limparCache();
-    voltarPedido(id, `Rastreio salvo. ${rel.feito.length ? `Feito: ${rel.feito.join(', ')}.` : ''}${rel.erros.length ? ` Erros: ${rel.erros.join(' | ')}` : ''}`);
+    revalidatePath(`/painel/pedidos/${id}`);
+
+    // processarPedido tem duas saidas silenciosas: trava de 120s e pedido com mais de 15
+    // dias. O painel so lia feito/erros, entao comemorava um aviso que nunca saiu.
+    if (rel.ignorado) {
+      voltarPedido(id, `Rastreio salvo, mas o aviso ao cliente nao rodou: ${rel.ignorado}. Use "Rodar automacoes de novo".`, 'erro');
+    }
+    if (rel.erros.length) voltarPedido(id, `Rastreio salvo. Erros: ${rel.erros.join(' | ')}`, 'erro');
+    voltarPedido(
+      id,
+      `Rastreio salvo.${rel.feito.length ? ` Feito: ${rel.feito.join(', ')}.` : ' Atencao: o aviso ao cliente nao foi disparado nesta passagem.'}`
+    );
   } catch (e) {
     if ((e as { digest?: string }).digest?.startsWith('NEXT_REDIRECT')) throw e;
     voltarPedido(id, (e as Error).message, 'erro');
