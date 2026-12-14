@@ -86,3 +86,28 @@ export function kpisDoIntervalo(pedidos: PedidoResumo[], inicio: number, fim: nu
 /** Pedidos pagos dentro do intervalo (para rankings, mapa e funil). */
 export const pagosNoIntervalo = (pedidos: PedidoResumo[], inicio: number, fim: number) =>
   pedidos.filter((p) => pago(p) && quando(p) >= inicio && quando(p) < fim);
+
+// ---- Períodos por dia (abas Gastos e Ranking) ----
+
+export const PERIODOS_DIAS = [
+  { id: 'mes', rotulo: 'Este mês' },
+  { id: 'mes-passado', rotulo: 'Mês passado' },
+  { id: '30', rotulo: '30 dias' },
+  { id: '90', rotulo: '90 dias' },
+] as const;
+
+/** Primeiro e último dia (AAAA-MM-DD, horário de Brasília) do período escolhido. */
+export function intervaloDias(periodo: string, agora: number): { desde: string; ate: string } {
+  const hoje = diaLocal(agora);
+  const [a, m] = hoje.split('-').map(Number);
+  const dois = (n: number) => String(n).padStart(2, '0');
+  if (periodo === 'mes') return { desde: `${a}-${dois(m)}-01`, ate: hoje };
+  if (periodo === 'mes-passado') {
+    const ano = m === 1 ? a - 1 : a;
+    const mes = m === 1 ? 12 : m - 1;
+    const ultimo = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+    return { desde: `${ano}-${dois(mes)}-01`, ate: `${ano}-${dois(mes)}-${dois(ultimo)}` };
+  }
+  const dias = periodo === '30' ? 30 : 90;
+  return { desde: diaLocal(agora - (dias - 1) * DIA), ate: hoje };
+}
