@@ -361,6 +361,7 @@ export async function rotinaPedidos(prazo: number): Promise<Relatorio[]> {
  */
 export async function rastreioPeloWhatsapp(prazo: number, dias = 10) {
   const r = { candidatos: 0, enviados: 0, semWhatsapp: 0, jaTentados: 0, erros: 0, restantes: 0 };
+  if (config.whatsapp.pausaEmMassa) return { ...r, pulado: 'envio em massa pausado (WHATSAPP_PAUSA_EM_MASSA)' };
   if (!integracoes.evolution()) return { ...r, pulado: 'Evolution não configurada' };
   const desde = new Date(Date.now() - dias * 86_400_000);
   const pedidos = [...(await listarPedidos('completed', desde, 200)), ...(await listarPedidos('processing', desde, 200))];

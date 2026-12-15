@@ -112,6 +112,12 @@ export const config = {
   },
 
   whatsapp: {
+    // PAUSA DE ENVIO EM MASSA (11/12/2026: o número 9903 tomou restrição). Ligada por padrão:
+    // bloqueia o "rastreio-whatsapp" em lote e a marcação do disparo de campanha. NÃO afeta
+    // responder quem escreve (atendimento e IA), o aviso individual de pagamento aprovado/pedido
+    // enviado, nem os lembretes de Pix/cartão/carrinho (esses seguem WHATSAPP_LEMBRETES, a pedido
+    // do dono). Para voltar: WHATSAPP_PAUSA_EM_MASSA=false.
+    pausaEmMassa: flag('WHATSAPP_PAUSA_EM_MASSA', true),
     token: env('WHATSAPP_TOKEN'),
     phoneNumberId: env('WHATSAPP_PHONE_NUMBER_ID'),
     // Versão da Graph API. Versões antigas saem do ar ~2 anos após o lançamento.
