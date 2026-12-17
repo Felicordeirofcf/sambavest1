@@ -107,14 +107,15 @@ export async function POST(request: Request) {
         console.error('[atendimento] erro ao registrar eco', e.id, (err as Error).message);
       }
     }
-    for (const { m, nome } of mensagens) {
+    // Em paralelo, para mensagens seguidas do mesmo cliente serem respondidas juntas (uma resposta só).
+    await Promise.all(mensagens.map(async ({ m, nome }) => {
       try {
         const r = await processarMensagem(m, nome);
         console.log('[atendimento] mensagem', JSON.stringify(r));
       } catch (e) {
         console.error('[atendimento] erro ao processar mensagem', m.id, (e as Error).message);
       }
-    }
+    }));
     for (const s of status) {
       try {
         await atualizarStatus(s.recipient_id, s.id, STATUS_PT[s.status] || s.status);

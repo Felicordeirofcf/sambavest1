@@ -302,7 +302,9 @@ async function atenderComIA(
   conversaInicial: Conversa,
   trecho: string,
   res: ResultadoMensagem,
-  imagem?: { base64: string; mimetype: string }
+  imagem?: { base64: string; mimetype: string },
+  /** Mensagem que disparou esta resposta: se outra do cliente chegar enquanto a IA pensa, esta resposta sai velha. */
+  idMensagem?: string
 ): Promise<{ conversa: Conversa; terminou: boolean }> {
   const r = config.whatsapp.respostas;
   let conversa = conversaInicial;
@@ -310,6 +312,15 @@ async function atenderComIA(
     const ia = await responderComIA({ numeroCliente: numero, texto, conversa, imagem });
     const nomes = ia.ferramentas.map((f) => f.nome);
     res.intencao = `ia (${nomes.join(', ') || 'sem ferramentas'}; ${ia.tokens.entrada}+${ia.tokens.saida} tokens)`;
+    // O cliente escreveu de novo enquanto a IA pensava: a mensagem nova vai responder tudo junto.
+    // Só descarta se nada foi feito no mundo (pedido, Pix, foto já enviada, lista de espera).
+    if (idMensagem && !nomes.some((n) => FERRAMENTAS_COM_EFEITO.has(n)) && !(ia.antes || []).length) {
+      const agoraConv = await obterConversa(numero);
+      if (agoraConv && ultimaDoCliente(agoraConv) !== idMensagem) {
+        res.ignorada = 'cliente mandou outra mensagem enquanto a IA pensava: a próxima responde tudo junto';
+        return { conversa: agoraConv, terminou: true };
+      }
+    }
     // Código do Pix sozinho numa mensagem, antes do texto, para o cliente copiar de uma vez
     for (const extra of ia.antes || []) {
       const idExtra = await enviarAoCliente(numero, extra);
@@ -370,6 +381,39 @@ async function atenderComIA(
 
 /** Quando a IA está ligada, o cliente nunca fica sem resposta: se cair para uma pessoa, avisa. */
 const AVISO_HUMANO_PADRAO = 'Recebi sua mensagem! Já já alguém da nossa equipe te responde por aqui 🙂';
+
+/**
+ * Cliente que escreve em várias mensagens seguidas ("Bom dia" e logo depois "Beija flor tem"):
+ * cada uma chega num webhook separado e a IA respondia DUAS vezes, se apresentando duas vezes
+ * (Everton, 17/12). Agora cada mensagem espera alguns segundos e só a ÚLTIMA responde, lendo
+ * todas juntas (o histórico já junta falas seguidas do cliente numa só).
+ */
+const ESPERA_JUNTAR_MS = 8_000;
+
+/** Ferramentas que já fizeram algo no mundo: depois delas a resposta não pode ser descartada. */
+const FERRAMENTAS_COM_EFEITO = new Set(['gerar_pix', 'gerar_link_cartao', 'anotar_aviso', 'mandar_foto', 'transferir_para_humano', 'nao_responder']);
+
+function ultimaDoCliente(c: Conversa | null): string | undefined {
+  const lista = c?.mensagens || [];
+  for (let i = lista.length - 1; i >= 0; i--) if (lista[i].de === 'cliente') return lista[i].id;
+  return undefined;
+}
+
+/** Falas do cliente ainda sem resposta (desde a última mensagem da loja/robô), para o alerta. */
+function falasSemResposta(c: Conversa): string {
+  const falas: string[] = [];
+  for (let i = c.mensagens.length - 1; i >= 0; i--) {
+    const m = c.mensagens[i];
+    if (m.de === 'aviso') continue;
+    if (m.de !== 'cliente') break;
+    falas.unshift(m.texto || '');
+  }
+  return falas.join(' / ');
+}
+
+function esperar(ms: number): Promise<void> {
+  return new Promise((ok) => setTimeout(ok, ms));
+}
 
 /**
  * "Devolver para a IA" no painel: se a última mensagem da conversa é do cliente e ficou sem
@@ -514,8 +558,21 @@ export async function processarMensagem(
 
   // Atendente com IA. Se a IA falhar (API fora, erro), cai no robô de regras logo abaixo.
   if (iaLigada && (ehTexto || legenda) && podeResponder(conversa)) {
+    // Junta mensagens seguidas: espera um pouco; se o cliente mandou outra, quem responde é ela.
+    await esperar(ESPERA_JUNTAR_MS);
+    const atual = await obterConversa(numero);
+    if (atual) {
+      if (ultimaDoCliente(atual) !== m.id) return { ...res, ignorada: 'juntou com a mensagem seguinte do cliente' };
+      conversa = atual;
+      // Uma pessoa assumiu durante a espera: a IA fica quieta.
+      if (atual.soHumano || (atual.humanoAte && atual.humanoAte > Date.now())) {
+        res.alertas = await alertarDono(atual, trecho, 'Cliente respondeu', false);
+        return res;
+      }
+    }
+    const trechoJunto = falasSemResposta(conversa).slice(0, 300) || trecho;
     const textoIA = ehTexto ? texto : `(o cliente mandou uma foto/vídeo com a legenda) ${legenda}`;
-    const r2 = await atenderComIA(numero, textoIA, conversa, trecho, res);
+    const r2 = await atenderComIA(numero, textoIA, conversa, trechoJunto, res, undefined, m.id);
     conversa = r2.conversa;
     if (r2.terminou) return res;
   }
