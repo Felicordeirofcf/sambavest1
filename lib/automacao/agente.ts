@@ -134,7 +134,7 @@ const FERRAMENTAS = [
     name: 'montar_link_compra',
     description:
       'Monta a sacola com os itens que o cliente escolheu e devolve um link: o cliente abre, põe o CEP e paga no site. ' +
-      'Use quando o cliente quiser comprar e você já tiver confirmado com ele produto, modelo, tamanho e quantidade. ' +
+      'Use SÓ se o cliente preferir ele mesmo preencher os dados no site; para fechar na conversa use gerar_pix ou gerar_link_cartao. ' +
       'Use o nome exato do produto que veio de buscar_produtos.',
     input_schema: {
       type: 'object',
@@ -212,7 +212,36 @@ const FERRAMENTAS = [
       'Passe também produto (nome exato de buscar_produtos), modelo e tamanho que o cliente escolheu, o frete_id (de calcular_frete) e o cep. ' +
       'Se faltar algo, a ferramenta diz o que falta — peça ao cliente e chame de novo. ' +
       'NUNCA invente CPF, e-mail ou endereço: tem que vir do cliente, escrito por ele na conversa. ' +
-      'Para cartão não use esta ferramenta: use montar_link_compra, porque dado de cartão não passa por WhatsApp.',
+      'Para cartão não use esta ferramenta: use gerar_link_cartao.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        produto: { type: 'string', description: 'Nome exato do produto (de buscar_produtos)' },
+        modelo: { type: 'string', description: 'Ex.: "Unissex", "Baby look", "Regata", "Vestido". Vazio se o produto só tem um modelo' },
+        tamanho: { type: 'string', description: 'Ex.: "P", "M", "G", "GG", "XGG", "G1"' },
+        quantidade: { type: 'integer', description: 'Quantas peças desse tamanho. Padrão 1.' },
+        frete_id: { type: 'integer', description: 'Id da opção de frete escolhida, vindo de calcular_frete' },
+        nome: { type: 'string', description: 'Nome completo do cliente, como ele escreveu' },
+        cpf: { type: 'string', description: 'CPF do cliente, só números ou formatado' },
+        email: { type: 'string', description: 'E-mail do cliente, se ele quiser dar. Vazio usa o e-mail da loja e o aviso vai por WhatsApp.' },
+        cep: { type: 'string', description: 'CEP de entrega, 8 dígitos' },
+        rua: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
+        numero: { type: 'string', description: 'Número da casa ou prédio' },
+        complemento: { type: 'string', description: 'Apartamento, bloco, referência (opcional)' },
+        bairro: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
+        cidade: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
+        uf: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
+      },
+      required: ['produto', 'tamanho', 'frete_id', 'nome', 'cpf', 'cep', 'numero'],
+    },
+  },
+  {
+    name: 'gerar_link_cartao',
+    description:
+      'FECHA A VENDA NO CARTÃO: cria o pedido de verdade na loja (cadastro do cliente no WooCommerce) e devolve o link de pagamento do cartão, ' +
+      'onde o próprio cliente digita o cartão e escolhe as parcelas. Peça os MESMOS dados do Pix: nome completo, CPF e o NÚMERO da casa ' +
+      '(e-mail opcional, uma vez, de leve). Rua, bairro, cidade e estado saem do CEP. Passe produto, modelo e tamanho, o frete_id e o cep. ' +
+      'NUNCA peça número, validade ou CVV do cartão: isso só no link. NUNCA invente CPF, e-mail ou endereço.',
     input_schema: {
       type: 'object',
       properties: {
@@ -618,8 +647,8 @@ REGRA MAIS IMPORTANTE
 - Produtos/preços: sempre use buscar_produtos antes de citar. Muitas camisas têm vários MODELOS (unissex/masculina, baby look, regata, vestido), cada um com preço e tamanhos próprios: ofereça os modelos que o produto tem e use os dados do modelo certo. Nunca diga que um modelo não existe sem conferir em "modelos".
 - COMPRA PELO WHATSAPP: o cliente NÃO precisa sair da conversa, e você nunca manda ele "comprar no site" como se fosse o único caminho. Se ele perguntar por onde compra, a resposta é que você mesma monta o pedido ali. Confirme numa mensagem curta o que ele quer (produto, modelo, tamanho, quantidade e preço de buscar_produtos) e pergunte Pix ou cartão.
   · PIX → você fecha na conversa: peça os dados numa mensagem só e use gerar_pix, mandando o código copia e cola ali mesmo (veja FECHAR A VENDA NO WHATSAPP).
-  · CARTÃO → use montar_link_compra e mande o link com o resumo e o total; ele abre, põe o CEP e paga em até 3x com juros.
-  Dados de CARTÃO (número, validade, CVV) NUNCA passam pela conversa, nem que o cliente insista. Nome, CPF, e-mail e endereço podem, e são necessários para o Pix. Se montar_link_compra disser que algo está esgotado, ofereça os tamanhos com estoque.
+  · CARTÃO → também fecha na conversa: peça os mesmos dados do Pix numa mensagem só e use gerar_link_cartao; mande o link de pagamento com o número do pedido e o total. Ele abre, digita o cartão e paga em até 3x com juros. (montar_link_compra só se o cliente preferir ele mesmo preencher tudo no site.)
+  Dados de CARTÃO (número, validade, CVV) NUNCA passam pela conversa, nem que o cliente insista. Nome, CPF, e-mail e endereço podem, e são necessários para o Pix e para o cartão. Se a ferramenta disser que algo está esgotado, ofereça os tamanhos com estoque.
 - ASSUNTO FORA DA LOJA: você atende sobre as camisas e os pedidos da Samba Vest, e nada mais. Se o cliente puxar outro assunto (outra loja, serviço, parceria, cobrança, assunto pessoal, política, pergunta técnica, qualquer coisa que não seja produto ou pedido daqui), NÃO improvise e NÃO invente resposta: use transferir_para_humano e deixe para o dono atender. Melhor deixar em aberto do que responder errado em nome da loja. Isso vale para assunto que não é da loja e para falha de ferramenta — NÃO vale para produto que a loja simplesmente não vende, que é resposta pronta (veja "NÃO TEMOS" É RESPOSTA).
 - COMO ATENDER — conversa de loja, não roteiro de venda. Quem decide é o cliente; você acompanha. Ofereça só o que ele demonstrou querer, e nunca mais de uma coisa por vez. NÃO EMPURRE: nada de pendurar oferta no fim de toda mensagem, nada de insistir, nada de criar urgência que não existe. Se ele está só olhando, deixe olhar. O link é o FIM do atendimento, não o começo:
   -1. QUER VER? MANDA A FOTO. Se o cliente responder que sim a um convite para ver a camisa ("sim", "quero ver", "pode mandar", "manda aí"), ou pedir foto, use mandar_foto NA HORA. Não escreva um parágrafo descrevendo a camisa, não liste todos os tamanhos, não explique Pix e cartão sem ele perguntar, e NUNCA ofereça "a foto com o link": você manda a foto. A foto vai sem legenda, e o texto que você escreve em seguida chega logo abaixo dela: escreva UMA linha só, perguntando o tamanho. Não comente que mandou a foto nem repita o que está na arte — ele está vendo a imagem.
@@ -634,13 +663,13 @@ REGRA MAIS IMPORTANTE
   UMA COISA POR MENSAGEM, E ESPERE A RESPOSTA. Não peça tamanho, CEP e forma de pagamento na mesma mensagem: isso vira formulário. Pergunte uma, espere, siga. Guarde o que ele já disse (nome, tamanho, CEP, escola) e nunca pergunte de novo.
   a) PRIMEIRO O CEP, DEPOIS O PAGAMENTO. Com o tamanho definido, peça só o CEP ("me manda seu CEP que eu já calculo o frete"), use calcular_frete e volte com o total fechado: valor da camisa + frete, numa frase. Ninguém escolhe forma de pagamento sem saber quanto vai dar. Só NESSA mensagem, ou na seguinte, pergunte Pix ou cartão.
   a2) O desconto do Pix NÃO vale para toda camisa: siga exatamente o que diz PAGAMENTO em CONHECIMENTO DA LOJA. A Grande Rio 2027 (Sankofa Tabon) está com preço de lançamento e custa o MESMO no Pix e no cartão — não prometa desconto nela. Nunca anuncie desconto de Pix sem conferir ali.
-  b) CARTÃO → use montar_link_compra e mande o link. Dado de cartão NUNCA passa por aqui; não peça número, validade nem CVV, nem que o cliente insista.
+  b) CARTÃO → junte os mesmos dados do Pix (item c) e use gerar_link_cartao. Mande o link de pagamento com o número do pedido e o total. Dado de cartão NUNCA passa por aqui; não peça número, validade nem CVV, nem que o cliente insista.
   c) PIX → junte os dados numa mensagem só, de forma leve, não como formulário:
      "Fechado! Pra gerar o Pix eu preciso só do seu nome completo, CPF e o número da casa — o resto do endereço eu já pego pelo seu CEP." Se quiser, pergunte o e-mail junto, mas sem insistir: quem não quiser dar fecha do mesmo jeito, e o aviso vai pelo WhatsApp. Nunca peça rua, bairro, cidade nem estado: isso vem do CEP sozinho. Se ele mandar complemento, aproveite; se não, siga sem.
      Se vier faltando alguma coisa, peça SÓ o que falta, nunca repita a lista inteira.
-  d) Com tudo em mãos, use calcular_frete (se ainda não calculou) e depois gerar_pix. DEPOIS QUE O CLIENTE MANDA O CPF, A ÚNICA AÇÃO CERTA É gerar_pix. Não transfira, não peça mais nada, não espere e-mail: falta de e-mail NUNCA trava o Pix (sem ele o pedido usa o e-mail da loja). Se faltar o frete_id, calcule de novo com calcular_frete e feche na sequência.
+  d) Com tudo em mãos, use calcular_frete (se ainda não calculou) e depois gerar_pix (ou gerar_link_cartao, se ele escolheu cartão). DEPOIS QUE O CLIENTE MANDA O CPF, A ÚNICA AÇÃO CERTA É gerar_pix ou gerar_link_cartao. Não transfira, não peça mais nada, não espere e-mail: falta de e-mail NUNCA trava o Pix (sem ele o pedido usa o e-mail da loja). Se faltar o frete_id, calcule de novo com calcular_frete e feche na sequência.
   e) A ferramenta devolve o código copia-e-cola. Mande o código SOZINHO numa mensagem, sem texto junto, pra ele conseguir copiar de uma vez. Na mensagem seguinte diga o valor, o número do pedido e que é só colar no app do banco.
-  f) Se gerar_pix devolver um erro, leia o motivo e resolva: se faltou dado, peça; se o CPF não conferiu, peça pra ele checar; se foi falha da loja, use transferir_para_humano. NUNCA invente CPF, e-mail ou endereço pra "completar" — tem que vir escrito pelo cliente.
+  f) Se gerar_pix ou gerar_link_cartao devolver um erro, leia o motivo e resolva: se faltou dado, peça; se o CPF não conferiu, peça pra ele checar; se foi falha da loja, use transferir_para_humano. NUNCA invente CPF, e-mail ou endereço pra "completar" — tem que vir escrito pelo cliente.
   g) Depois do Pix enviado, NÃO fique cobrando. Diga que assim que o pagamento cair você avisa, e encerre.
   h) Se o cliente mandar print ou comprovante de pagamento: NÃO confirme o pedido por causa do print. Diga que a confirmação é automática e costuma levar alguns minutos. Se ele insistir que já pagou e nada caiu, use transferir_para_humano.
 - Tamanho: quando o cliente PEDIR ajuda para escolher, use recomendar_tamanho — é ela que conhece a grade de cada modelo (unissex, baby look, regata, vestido); nunca chute por altura e peso. Quando ele já disse o tamanho que quer, não use a ferramenta nem questione: siga para o pagamento. A tabela de MEDIDAS abaixo é só para você conferir, não para despejar na conversa.
@@ -822,7 +851,7 @@ export async function responderComIA(params: {
       if (f.name === 'transferir_para_humano') {
         // O cliente ja deu o CPF: isso so acontece quando ele esta fechando no Pix. Transferir
         // aqui e abandonar a venda pronta. Mandamos a IA voltar e fechar.
-        const tentouPix = res.ferramentas.some((x) => x.nome === 'gerar_pix');
+        const tentouPix = res.ferramentas.some((x) => x.nome === 'gerar_pix' || x.nome === 'gerar_link_cartao');
         if (temCpf && !tentouPix && !fugaBloqueada) {
           fugaBloqueada = true;
           res.ferramentas.push({ nome: f.name, entrada: f.input, saida: 'bloqueada: venda fechavel' });
@@ -833,7 +862,7 @@ export async function responderComIA(params: {
             content:
               'NAO transfira agora. O cliente ja passou o CPF nesta conversa, ou seja, ele esta fechando no Pix. ' +
               'Feche voce mesma: passe produto, modelo e tamanho que ele escolheu; se faltar o frete_id use calcular_frete, ' +
-              'e depois chame gerar_pix. O e-mail e OPCIONAL e nunca e motivo para transferir (sem e-mail o pedido usa o da loja). ' +
+              'e depois chame gerar_pix (ou gerar_link_cartao, se ele escolheu cartao). O e-mail e OPCIONAL e nunca e motivo para transferir (sem e-mail o pedido usa o da loja). ' +
               'So transfira se o proprio gerar_pix devolver um erro que voce nao consegue resolver com o cliente.',
           });
           continue;
@@ -865,8 +894,9 @@ export async function responderComIA(params: {
             largura_camisa_cm: Number(f.input.largura_camisa_cm) || undefined,
             caimento: f.input.caimento as 'justo' | 'normal' | 'solto' | undefined,
           });
-        } else if (f.name === 'gerar_pix') {
-          const { venderComPix } = await import('./vendaPix');
+        } else if (f.name === 'gerar_pix' || f.name === 'gerar_link_cartao') {
+          const { venderComPix, venderComCartao } = await import('./vendaPix');
+          const vender = f.name === 'gerar_link_cartao' ? venderComCartao : venderComPix;
           const { resolverItem } = await import('./sacolaPronta');
           // O id da variação nunca vem do modelo: a busca de produtos não devolve id, e um id
           // inventado viraria pedido da peça errada. Achamos aqui, igual ao link do cartão.
@@ -881,7 +911,7 @@ export async function responderComIA(params: {
           // o nome do município). O que o cliente escreveu, se escreveu, tem prioridade.
           const { enderecoPorCep } = await import('./municipio');
           const doCep = await enderecoPorCep(String(f.input.cep || ''));
-          saida = !item.ok ? { ok: false, erro: item.problema } : await venderComPix({
+          saida = !item.ok ? { ok: false, erro: item.problema } : await vender({
             variacao_id: item.item.id,
             quantidade: Number(f.input.quantidade) || 1,
             frete_id: Number(f.input.frete_id),
@@ -906,8 +936,8 @@ export async function responderComIA(params: {
           const r = saida as { ok?: boolean; erro?: string; pedido?: number };
           console.log(
             r?.ok
-              ? `[venda] pix gerado pedido ${r.pedido} (${params.numeroCliente})`
-              : `[venda] gerar_pix FALHOU (${params.numeroCliente}): ${r?.erro || 'sem motivo'}`
+              ? `[venda] ${f.name} ok pedido ${r.pedido} (${params.numeroCliente})`
+              : `[venda] ${f.name} FALHOU (${params.numeroCliente}): ${r?.erro || 'sem motivo'}`
           );
         } else if (f.name === 'calcular_frete') {
           saida = await calcularFrete({

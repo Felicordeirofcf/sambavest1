@@ -69,6 +69,19 @@ function faltando(d: DadosVenda): string[] {
  * sempre que algo faltar — a IA repassa esse motivo ao cliente.
  */
 export async function venderComPix(dados: DadosVenda): Promise<VendaPix> {
+  return venderNoWhatsapp(dados, 'pix');
+}
+
+/**
+ * Cria o pedido no cartão e devolve o link de pagamento da AppMax (o mesmo para onde o
+ * checkout do site manda quem escolhe cartão). O número do cartão o cliente digita no
+ * link, nunca no WhatsApp.
+ */
+export async function venderComCartao(dados: DadosVenda): Promise<VendaPix> {
+  return venderNoWhatsapp(dados, 'cartao');
+}
+
+async function venderNoWhatsapp(dados: DadosVenda, forma: 'pix' | 'cartao'): Promise<VendaPix> {
   const pendentes = faltando(dados);
   if (pendentes.length) return { ok: false, erro: `Ainda falta: ${pendentes.join(', ')}.` };
   if (!cpfValido(dados.cpf)) return { ok: false, erro: 'O CPF não confere. Peça para o cliente conferir os números.' };
@@ -80,7 +93,7 @@ export async function venderComPix(dados: DadosVenda): Promise<VendaPix> {
   const site = (config.siteUrl || '').replace(/\/$/, '');
   const quantidade = Math.min(Math.max(Number(dados.quantidade) || 1, 1), 20);
 
-  let criado: { success?: boolean; error?: string; orderId?: number; total?: string };
+  let criado: { success?: boolean; error?: string; orderId?: number; total?: string; paymentUrl?: string };
   try {
     const r = await fetch(`${site}/api/checkout`, {
       method: 'POST',
@@ -95,7 +108,7 @@ export async function venderComPix(dados: DadosVenda): Promise<VendaPix> {
         'x-sv-chave-limite': soDigitos(dados.telefone) || 'whatsapp',
       },
       body: JSON.stringify({
-        paymentMethod: 'appmax_pix',
+        paymentMethod: forma === 'cartao' ? 'appmax_credit' : 'appmax_pix',
         // Marca a venda como vinda do atendimento do WhatsApp. Sem isto o pedido
         // nasce sem origem e some dos relatorios por canal do painel.
         origem: { source: 'whatsapp', medium: 'ia', campaign: 'atendimento' },
@@ -125,6 +138,12 @@ export async function venderComPix(dados: DadosVenda): Promise<VendaPix> {
   }
 
   const numero = Number(criado.orderId);
+  if (forma === 'cartao') {
+    const url = String(criado.paymentUrl || '');
+    const link = url.startsWith('http') ? url : url ? `${site}${url.startsWith('/') ? '' : '/'}${url}` : '';
+    if (!link) return { ok: false, pedido: numero, erro: `O pedido ${numero} foi criado, mas o link do cartão não veio. Chame uma pessoa da loja.` };
+    return { ok: true, pedido: numero, total: Number(criado.total) || undefined, link };
+  }
   let chave = '';
   try {
     chave = String((await obterPedido(numero))?.order_key || '');
