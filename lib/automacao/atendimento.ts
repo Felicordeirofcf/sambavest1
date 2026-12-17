@@ -343,6 +343,12 @@ async function atenderComIA(
       res.alertas = await alertarDono(conversa, trecho, `Precisa de atendimento: ${ia.motivoHumano || ''}`.trim(), true);
       return { conversa, terminou: true };
     }
+    if (res.respondeu && ia.aviso) {
+      // Lista de espera: a IA prometeu avisar o cliente. O dono precisa saber, senão ninguém chama.
+      const motivo = `Lista de espera: quer ${ia.aviso.produto}${ia.aviso.tamanho ? ` tamanho ${ia.aviso.tamanho}` : ''} (está no painel, aba Atendimento)`;
+      res.alertas = await alertarDono(conversa, trecho, motivo, true);
+      return { conversa, terminou: true };
+    }
     if (res.respondeu) {
       res.alertas = await alertarDono(conversa, trecho, 'Respondida pela IA', false);
       return { conversa, terminou: true };

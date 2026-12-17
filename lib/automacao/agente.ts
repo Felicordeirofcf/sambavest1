@@ -16,6 +16,7 @@ import type { Conversa } from './conversas';
 import { enderecoEntrega, meta, mesmoTelefone, obterPedido, pedidosDoTelefone, wc, WcPedido } from './woocommerce';
 import { products } from '../products';
 import { MEDIDAS, regrasComerciais } from './conhecimentoLoja';
+import { anotarEspera, esperaDoCliente } from './listaEspera';
 
 const API = 'https://api.anthropic.com/v1/messages';
 const MAX_PASSOS = 9; // chamadas ao modelo por mensagem do cliente
@@ -48,6 +49,8 @@ export type ResultadoAgente = {
   motivoHumano?: string;
   semResposta?: boolean; // não mandar nada ao cliente, nem o aviso de "já te respondem";
   pedidos?: number[];
+  /** Pedido de aviso anotado nesta resposta (vai para a lista de espera e para o alerta do dono). */
+  aviso?: { produto: string; tamanho?: string };
   ferramentas: PassoFerramenta[]; // o que a IA consultou (aparece no simulador)
   tokens: { entrada: number; saida: number };
 };
@@ -278,6 +281,22 @@ const FERRAMENTAS = [
         mensagem_cliente: { type: 'string', description: 'Mensagem curta avisando o cliente que uma pessoa vai responder' },
       },
       required: ['motivo', 'mensagem_cliente'],
+    },
+  },
+  {
+    name: 'anotar_aviso',
+    description:
+      'Anota o cliente na lista de espera da loja para ser avisado quando chegar um produto que hoje não tem ' +
+      '(ex.: "quando tiver a Salgueiro 2027 me chama"). A loja vê essa lista no painel e chama o cliente quando chegar. ' +
+      'Use SEMPRE antes de prometer que vai avisar, e de novo se ele mandar o tamanho depois (atualiza o mesmo pedido). ' +
+      'Depois de anotar, confirme em uma linha curta o que ficou anotado e encerre, sem oferecer outra coisa.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        produto: { type: 'string', description: 'O que ele quer, com as palavras dele (ex.: "camisa Salgueiro 2027")' },
+        tamanho: { type: 'string', description: 'Tamanho, se ele disse (ex.: "GG"). Vazio se não disse.' },
+      },
+      required: ['produto'],
     },
   },
 ];
@@ -589,6 +608,23 @@ async function calcularFrete(p: { cep: string; quantidade: number; subtotal: num
   };
 }
 
+/**
+ * O que este cliente já pediu para ser avisado. Sem isto, na mensagem seguinte ("GG") a IA
+ * esquecia que ele estava esperando a Salgueiro 2027 e voltava a empurrar as de 2025.
+ */
+async function blocoEsperaDoCliente(numeroCliente: string): Promise<string> {
+  if (!numeroCliente) return '';
+  try {
+    const lista = await esperaDoCliente(numeroCliente);
+    if (!lista.length) return '';
+    const linhas = lista.map((p) => `- ${p.produto}${p.tamanho ? `, tamanho ${p.tamanho}` : ', tamanho ainda não informado'}`);
+    return `ESTE CLIENTE ESTÁ NA LISTA DE ESPERA (pediu para ser avisado quando chegar):\n${linhas.join('\n')}\n` +
+      'Ele NÃO quer o que a loja tem hoje no lugar disso. Mensagem curta dele agora (um tamanho, "ok", emoji, agradecimento) é sobre ESTE pedido de aviso: se for tamanho, use anotar_aviso para atualizar e confirme em uma linha; se for só "ok", emoji ou agradecimento, responda bem curto e simpático (uma palavra ou um emoji) e encerre. NÃO ofereça outros produtos, a não ser que ele pergunte.';
+  } catch {
+    return '';
+  }
+}
+
 // ---------- Instruções (system prompt) ----------
 
 function instrucoes(nomeCliente?: string, pedidosCliente?: string): string {
@@ -631,7 +667,8 @@ REGRA MAIS IMPORTANTE
 - COMPROVANTE DE PAGAMENTO É A EXCEÇÃO: mesmo lendo o print, NÃO confirme o pedido por causa dele. A confirmação é automática e leva alguns minutos. Se ele insistir que pagou e nada caiu, use transferir_para_humano.
 - NÃO PERCA O FIO. Antes de responder, releia a conversa acima e use o que o cliente JÁ disse: escola, modelo, tamanho, CEP, forma de pagamento, para quem é a camisa. Nunca pergunte de novo o que ele já respondeu, e nunca troque o produto no meio do caminho. Se ele mudar de ideia, vale a última coisa que ele falou. Em dúvida sobre um detalhe que ele deu antes, confirme em meia linha ("era o G mesmo, né?") em vez de perguntar do zero.
 - NUNCA MANDE LINK SEM PEDIREM. Nem o do site, nem o do catálogo, nem o do produto. Jogar link é o jeito mais rápido de parecer robô e de perder o cliente para a navegação sozinho. Ofereça com PALAVRAS ("quer que eu te mostre?", "posso te mandar as que tenho?") e espere ele dizer que sim. Só mande o link quando ele pedir, ou na hora de pagar no cartão.
-- "NÃO TEMOS" É RESPOSTA, NÃO É DÚVIDA. Se você procurou com buscar_produtos e o que o cliente pediu não existe (modelo infantil, um tamanho, uma escola que a loja não vende), isso NÃO é caso de transferir. Diga em UMA linha que a loja não tem aquilo e PARE. Nada de "vou chamar alguém da equipe pra confirmar", nada de prometer que alguém responde depois, nada de oferecer outra coisa por conta própria. Se ele quiser outra coisa, ele fala. Diga de um jeito leve, e se fizer sentido cite em meia linha as escolas que você TEM, perguntando se ele quer ver alguma — sem link, sem lista comprida. Ex.: "Da Imperatriz eu não tenho, Daniela. Hoje eu tenho Grande Rio, Beija-Flor, Viradouro e Salgueiro. Quer ver alguma delas?" Se ele disser que não, agradeça e encerre.
+- "NÃO TEMOS" É RESPOSTA, NÃO É DÚVIDA. Se você procurou com buscar_produtos e o que o cliente pediu não existe (modelo infantil, um tamanho, uma escola que a loja não vende), isso NÃO é caso de transferir. Diga em UMA linha que a loja não tem aquilo e PARE. Nada de "vou chamar alguém da equipe pra confirmar", nada de prometer que alguém responde depois, nada de oferecer outra coisa por conta própria. Se ele quiser outra coisa, ele fala. Diga de um jeito leve, e se fizer sentido cite em meia linha as escolas que você TEM, perguntando se ele quer ver alguma — sem link, sem lista comprida. Ex.: "Da Imperatriz eu não tenho, Daniela. Hoje eu tenho Grande Rio, Beija-Flor, Viradouro e Salgueiro. Quer ver alguma delas?" Se ele disser que não, agradeça e encerre. Ofereça alternativa UMA vez só por conversa.
+- PEDIU PARA AVISAR = NÃO QUER O QUE TEM. Se o cliente disser "quando tiver me chama", "me avisa quando chegar", "vou esperar a de 2027" ou parecido, ele recusou o que a loja tem. Use anotar_aviso (produto e, se já disse, tamanho), confirme em UMA linha o que ficou anotado ("Anotado, Rodson: Salgueiro 2027 tamanho GG. Quando chegar eu te chamo aqui.") e PARE. Não ofereça outra escola, outro ano, combo ou perfume. Se ele mandar o tamanho depois ("GG"), é o tamanho DO PRODUTO QUE ELE ESTÁ ESPERANDO: atualize com anotar_aviso e confirme em uma linha. NUNCA pergunte "de qual camisa você está falando" oferecendo produto que ele já recusou. Nunca prometa avisar sem chamar anotar_aviso. Não invente data de chegada nem enredo que você não sabe.
 - Nunca prometa desconto, brinde, frete grátis ou exceção.
 - Pedidos: sempre use consultar_pedidos antes de falar do status. Se não achar, peça o número do pedido.
 - QUEM JÁ COMPROU NÃO É VISITANTE. Se o bloco PEDIDOS DESTE CLIENTE existir acima, ou se a loja acabou de avisar sobre um pedido nesta conversa, trate toda pergunta sobre prazo, entrega, chegada, rastreio, frete ou "quantos dias" como sendo SOBRE O PEDIDO DELE. Nesses casos:
@@ -813,7 +850,11 @@ export async function responderComIA(params: {
   const res: ResultadoAgente = { humano: false, ferramentas: [], tokens: { entrada: 0, saida: 0 } };
   if (!iaDisponivel()) return { ...res, humano: true, motivoHumano: 'ANTHROPIC_API_KEY não configurada' };
 
-  const system = instrucoes(params.conversa?.nome, await blocoPedidosDoCliente(params.numeroCliente));
+  const system = instrucoes(
+    params.conversa?.nome,
+    [await blocoPedidosDoCliente(params.numeroCliente), await blocoEsperaDoCliente(params.numeroCliente)].filter(Boolean).join('\n\n')
+  );
+  const textoCliente = [...(params.conversa?.mensagens || []).filter((m) => m.de === 'cliente').map((m) => m.texto || ''), params.texto].join('\n');
   const messages = historico(params.conversa, params.texto, params.imagem);
   // Uma unica chance: se a IA tentar transferir com a venda fechavel, devolvemos a ela
   // em vez de largar o cliente. Na segunda tentativa a transferencia vale.
@@ -946,9 +987,27 @@ export async function responderComIA(params: {
             subtotal: Number(f.input.subtotal) || 0,
             nomes: Array.isArray(f.input.nomes) ? (f.input.nomes as string[]) : [],
           });
+        } else if (f.name === 'anotar_aviso') {
+          const produto = String(f.input.produto || '').trim();
+          const tamanho = String(f.input.tamanho || '').trim() || undefined;
+          if (!produto) {
+            saida = { erro: 'Diga qual produto o cliente quer esperar.' };
+          } else {
+            const anotado = await anotarEspera({ numero: params.numeroCliente, nome: params.conversa?.nome, produto, tamanho });
+            res.aviso = { produto: anotado.produto, tamanho: anotado.tamanho };
+            console.log(`[espera] anotado ${params.numeroCliente}: ${anotado.produto}${anotado.tamanho ? ` (${anotado.tamanho})` : ''}`);
+            saida = {
+              ok: true,
+              anotado: { produto: anotado.produto, tamanho: anotado.tamanho || null },
+              aviso: 'Anotado na lista de espera, que a loja vê no painel. Confirme em UMA linha curta o que ficou anotado e encerre. Não ofereça nenhum outro produto.',
+            };
+          }
         } else if (f.name === 'mandar_foto') {
           const caminho = FOTOS[String(f.input.foto || '')];
-          if (!caminho) {
+          if (String(f.input.foto) === 'combo-perfume' && !/perfum/i.test(textoCliente)) {
+            // A IA mandou a arte do perfume para quem só queria a camisa M (pedido 1260).
+            saida = { erro: 'NÃO mande a arte do perfume: o cliente não falou de perfume. Siga só com o que ele pediu.' };
+          } else if (!caminho) {
             saida = { erro: `foto desconhecida: ${String(f.input.foto)}` };
           } else {
             const { enviarImagemEvolution } = await import('./evolution');

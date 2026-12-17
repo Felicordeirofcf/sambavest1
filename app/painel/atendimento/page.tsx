@@ -15,7 +15,8 @@ import { lerRegistroIA } from '../../../lib/automacao/registroIA';
 import { pedidosPorTelefone } from '../../../lib/painel/crmDados';
 import { pedidosRecentes } from '../../../lib/painel/dados';
 import { MEDIDAS } from '../../../lib/medidas';
-import { acaoAtendimento, responderAtendimento } from '../actions';
+import { listarEspera } from '../../../lib/automacao/listaEspera';
+import { acaoAtendimento, removerDaListaDeEspera, responderAtendimento } from '../actions';
 
 export const maxDuration = 30;
 
@@ -108,12 +109,13 @@ export default async function AtendimentoPainel({
   if (!integracoes.kv()) return <Aviso tipo="erro">O atendimento precisa do Upstash (KV) configurado para guardar as conversas.</Aviso>;
 
   const evolution = semJanela24h();
-  const [conversas, aberta, conexao, pedidos, registroIA] = await Promise.all([
+  const [conversas, aberta, conexao, pedidos, registroIA, espera] = await Promise.all([
     listarConversas(120),
     sp.n ? obterConversa(sp.n) : Promise.resolve(null),
     evolution ? estadoConexao().catch(() => ({ estado: 'erro' as const, detalhe: 'sem resposta' })) : Promise.resolve(null),
     sp.n ? pedidosRecentes(365).catch(() => []) : Promise.resolve([]),
     lerRegistroIA(),
+    listarEspera().catch(() => []),
   ]);
   const ultimaIA = registroIA[0];
   const hojeIA = registroIA.filter((x) => diaChave(x.em) === diaChave(agora));
@@ -188,6 +190,32 @@ export default async function AtendimentoPainel({
           </Link>
         </div>
       </div>
+      {espera.length > 0 && (
+        <details className={`rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm ${aberta ? 'hidden md:block' : ''}`}>
+          <summary className="cursor-pointer font-semibold text-amber-900">
+            📋 Lista de espera: {espera.length} {espera.length === 1 ? 'cliente pediu' : 'clientes pediram'} aviso quando chegar
+          </summary>
+          <ul className="mt-2 divide-y divide-amber-200">
+            {espera.map((p) => (
+              <li key={`${p.numero}-${p.produto}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
+                <Link href={link({ n: p.numero })} className="font-medium text-amber-950 underline">
+                  {p.nome || `+${p.numero}`}
+                </Link>
+                <span>
+                  {p.produto}
+                  {p.tamanho ? ` · tamanho ${p.tamanho}` : ' · tamanho não informado'}
+                </span>
+                <span className="text-xs text-amber-800">{quandoCurto(p.em, agora)}</span>
+                <form action={removerDaListaDeEspera} className="ml-auto">
+                  <input type="hidden" name="numero" value={p.numero} />
+                  <input type="hidden" name="produto" value={p.produto} />
+                  <button className="rounded border border-amber-300 bg-white px-2 py-0.5 text-xs hover:bg-amber-100">Já avisei</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {sp.erro && <Aviso tipo="erro">{sp.erro}</Aviso>}
       {sp.ok && <Aviso tipo="ok">{sp.ok}</Aviso>}
       {iaLigada && ultimaIA?.resultado === 'erro' && (

@@ -512,3 +512,16 @@ export async function apagarDespesa(formData: FormData) {
   revalidatePath('/painel/gastos');
   voltarGastos(`${volta}ok=${encodeURIComponent(r ? 'Despesa apagada.' : 'Essa despesa já não existia.')}`);
 }
+
+/** Tira um cliente da lista de espera (ex.: já foi avisado que o produto chegou). */
+export async function removerDaListaDeEspera(formData: FormData) {
+  await exigirLogin();
+  await auditar('removerDaListaDeEspera');
+  const numero = txt(formData, 'numero').replace(/\D/g, '');
+  const produto = txt(formData, 'produto');
+  if (numero && produto) {
+    const { removerEspera } = await import('../../lib/automacao/listaEspera');
+    await removerEspera(numero, produto);
+  }
+  revalidatePath('/painel/atendimento');
+}
