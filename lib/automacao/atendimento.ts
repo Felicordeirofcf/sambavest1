@@ -310,6 +310,13 @@ async function atenderComIA(
     const ia = await responderComIA({ numeroCliente: numero, texto, conversa, imagem });
     const nomes = ia.ferramentas.map((f) => f.nome);
     res.intencao = `ia (${nomes.join(', ') || 'sem ferramentas'}; ${ia.tokens.entrada}+${ia.tokens.saida} tokens)`;
+    // Código do Pix sozinho numa mensagem, antes do texto, para o cliente copiar de uma vez
+    for (const extra of ia.antes || []) {
+      const idExtra = await enviarAoCliente(numero, extra);
+      conversa = await alterarConversa(numero, (c) => {
+        c.mensagens.push({ id: idExtra, de: 'robo', texto: extra, em: Date.now() });
+      });
+    }
     if (ia.texto) {
       const id = await enviarAoCliente(numero, ia.texto);
       conversa = await alterarConversa(numero, (c) => {
