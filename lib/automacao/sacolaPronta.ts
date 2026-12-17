@@ -52,6 +52,65 @@ function modeloBate(pedido: string, opcao: string): boolean {
 
 export type PedidoItemIA = { produto: string; modelo?: string; tamanho: string; quantidade?: number };
 
+/**
+ * Acha no WooCommerce o id certo (variação ou produto simples) para produto + modelo + tamanho.
+ * Usado pelo link do cartão e pelo Pix do WhatsApp, para os dois acharem a mesma peça.
+ */
+export async function resolverItem(
+  pedido: PedidoItemIA
+): Promise<{ ok: true; item: ItemSacola } | { ok: false; problema: string }> {
+  const nome = String(pedido.produto || '').trim();
+  const tamanho = String(pedido.tamanho || '').trim().toUpperCase();
+  const qtd = Math.min(10, Math.max(1, Math.floor(Number(pedido.quantidade)) || 1));
+  if (!nome || !tamanho) return { ok: false, problema: `Item sem produto ou tamanho (${nome || '?'} / ${tamanho || '?'}).` };
+
+  const encontrados = await wc<WcProdutoBusca[]>(`/products?status=publish&per_page=10&search=${encodeURIComponent(nome)}`).catch(() => []);
+  const produto = encontrados.find((p) => sem(p.name) === sem(nome)) || encontrados[0];
+  if (!produto) return { ok: false, problema: `Não achei "${nome}" no catálogo. Use o nome exato que veio de buscar_produtos.` };
+
+  if (produto.type !== 'variable') {
+    if (produto.stock_status === 'outofstock' || !Number(produto.price)) return { ok: false, problema: `${produto.name} está esgotado.` };
+    return {
+      ok: true,
+      item: { id: produto.id, nome: `${produto.name} (${tamanho})`, qtd, preco: Number(produto.price), imagem: produto.images?.[0]?.src, tamanho },
+    };
+  }
+
+  const variacoes = await wc<WcVariacao[]>(`/products/${produto.id}/variations?per_page=100`).catch(() => []);
+  const atributo = (v: WcVariacao, re: RegExp) => v.attributes.find((a) => re.test(sem(a.name)))?.option || '';
+  const doTamanho = variacoes.filter((v) => sem(atributo(v, /tamanho|size/)) === sem(tamanho));
+  const candidatas = doTamanho.filter((v) => modeloBate(pedido.modelo || '', atributo(v, /modelo|tipo|model/)));
+  const escolhida = candidatas.find((v) => v.stock_status !== 'outofstock' && Number(v.price) > 0);
+  if (!escolhida) {
+    const disponiveis = variacoes
+      .filter((v) => v.stock_status !== 'outofstock' && Number(v.price) > 0)
+      .filter((v) => modeloBate(pedido.modelo || '', atributo(v, /modelo|tipo|model/)))
+      .map((v) => atributo(v, /tamanho|size/))
+      .filter(Boolean);
+    return {
+      ok: false,
+      problema:
+        doTamanho.length && candidatas.length
+          ? `${produto.name} ${pedido.modelo || ''} ${tamanho} está esgotado. Tamanhos com estoque: ${[...new Set(disponiveis)].join(', ') || 'nenhum'}.`
+          : !candidatas.length && pedido.modelo && !variacoes.some((v) => modeloBate(pedido.modelo || '', atributo(v, /modelo|tipo|model/)))
+            ? `${produto.name} não tem o modelo "${pedido.modelo}". Modelos: ${[...new Set(variacoes.map((v) => atributo(v, /modelo|tipo|model/)).filter(Boolean))].join(', ')}.`
+            : `${produto.name}: não existe ${pedido.modelo ? `modelo "${pedido.modelo}" no ` : ''}tamanho ${tamanho}. Com estoque: ${[...new Set(disponiveis)].join(', ') || 'nenhum'}.`,
+    };
+  }
+  const modelo = atributo(escolhida, /modelo|tipo|model/);
+  return {
+    ok: true,
+    item: {
+      id: escolhida.id,
+      nome: `${produto.name} ${modelo ? `(${modelo} - ${tamanho})` : `(${tamanho})`}`,
+      qtd,
+      preco: Number(escolhida.price),
+      imagem: escolhida.image?.src || produto.images?.[0]?.src,
+      tamanho: modelo ? `${modelo} - ${tamanho}` : tamanho,
+    },
+  };
+}
+
 /** Resolve os itens pedidos pela IA (nome do produto + modelo + tamanho) e cria o link. */
 export async function montarLinkCompra(itens: PedidoItemIA[]): Promise<Record<string, unknown>> {
   if (!Array.isArray(itens) || !itens.length) return { ok: false, erro: 'Nenhum item informado.' };
@@ -59,58 +118,9 @@ export async function montarLinkCompra(itens: PedidoItemIA[]): Promise<Record<st
   const problemas: string[] = [];
 
   for (const pedido of itens.slice(0, 10)) {
-    const nome = String(pedido.produto || '').trim();
-    const tamanho = String(pedido.tamanho || '').trim().toUpperCase();
-    const qtd = Math.min(10, Math.max(1, Math.floor(Number(pedido.quantidade)) || 1));
-    if (!nome || !tamanho) {
-      problemas.push(`Item sem produto ou tamanho (${nome || '?'} / ${tamanho || '?'}).`);
-      continue;
-    }
-    const encontrados = await wc<WcProdutoBusca[]>(`/products?status=publish&per_page=10&search=${encodeURIComponent(nome)}`).catch(() => []);
-    const produto = encontrados.find((p) => sem(p.name) === sem(nome)) || encontrados[0];
-    if (!produto) {
-      problemas.push(`Não achei "${nome}" no catálogo. Use o nome exato que veio de buscar_produtos.`);
-      continue;
-    }
-
-    if (produto.type !== 'variable') {
-      if (produto.stock_status === 'outofstock' || !Number(produto.price)) {
-        problemas.push(`${produto.name} está esgotado.`);
-        continue;
-      }
-      sacola.push({ id: produto.id, nome: `${produto.name} (${tamanho})`, qtd, preco: Number(produto.price), imagem: produto.images?.[0]?.src, tamanho });
-      continue;
-    }
-
-    const variacoes = await wc<WcVariacao[]>(`/products/${produto.id}/variations?per_page=100`).catch(() => []);
-    const atributo = (v: WcVariacao, re: RegExp) => v.attributes.find((a) => re.test(sem(a.name)))?.option || '';
-    const doTamanho = variacoes.filter((v) => sem(atributo(v, /tamanho|size/)) === sem(tamanho));
-    const candidatas = doTamanho.filter((v) => modeloBate(pedido.modelo || '', atributo(v, /modelo|tipo|model/)));
-    const escolhida = candidatas.find((v) => v.stock_status !== 'outofstock' && Number(v.price) > 0);
-    if (!escolhida) {
-      const disponiveis = variacoes
-        .filter((v) => v.stock_status !== 'outofstock' && Number(v.price) > 0)
-        .filter((v) => modeloBate(pedido.modelo || '', atributo(v, /modelo|tipo|model/)))
-        .map((v) => atributo(v, /tamanho|size/))
-        .filter(Boolean);
-      problemas.push(
-        doTamanho.length && candidatas.length
-          ? `${produto.name} ${pedido.modelo || ''} ${tamanho} está esgotado. Tamanhos com estoque: ${[...new Set(disponiveis)].join(', ') || 'nenhum'}.`
-          : !candidatas.length && pedido.modelo && !variacoes.some((v) => modeloBate(pedido.modelo || '', atributo(v, /modelo|tipo|model/)))
-            ? `${produto.name} não tem o modelo "${pedido.modelo}". Modelos: ${[...new Set(variacoes.map((v) => atributo(v, /modelo|tipo|model/)).filter(Boolean))].join(', ')}.`
-            : `${produto.name}: não existe ${pedido.modelo ? `modelo "${pedido.modelo}" no ` : ''}tamanho ${tamanho}. Com estoque: ${[...new Set(disponiveis)].join(', ') || 'nenhum'}.`
-      );
-      continue;
-    }
-    const modelo = atributo(escolhida, /modelo|tipo|model/);
-    sacola.push({
-      id: escolhida.id,
-      nome: `${produto.name} ${modelo ? `(${modelo} - ${tamanho})` : `(${tamanho})`}`,
-      qtd,
-      preco: Number(escolhida.price),
-      imagem: escolhida.image?.src || produto.images?.[0]?.src,
-      tamanho: modelo ? `${modelo} - ${tamanho}` : tamanho,
-    });
+    const r = await resolverItem(pedido);
+    if (r.ok) sacola.push(r.item);
+    else problemas.push(r.problema);
   }
 
   if (!sacola.length) return { ok: false, problemas, instrucao: 'Explique o problema ao cliente e ofereça outra opção (outro tamanho/modelo).' };

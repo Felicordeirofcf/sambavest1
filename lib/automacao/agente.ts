@@ -209,14 +209,16 @@ const FERRAMENTAS = [
       'O e-mail é opcional: peça UMA vez, de leve, e se ele não quiser dar ou não responder, siga sem — ' +
       'o aviso do pedido e o rastreio vão por aqui mesmo, pelo WhatsApp. Nunca trave a venda por falta de e-mail. ' +
       'Rua, bairro, cidade e estado saem sozinhos do CEP que ele já deu na cotação do frete — não pergunte isso. ' +
-      'Precisa também do variacao_id (de buscar_produtos), do frete_id (de calcular_frete) e do cep. ' +
+      'Passe também produto (nome exato de buscar_produtos), modelo e tamanho que o cliente escolheu, o frete_id (de calcular_frete) e o cep. ' +
       'Se faltar algo, a ferramenta diz o que falta — peça ao cliente e chame de novo. ' +
       'NUNCA invente CPF, e-mail ou endereço: tem que vir do cliente, escrito por ele na conversa. ' +
       'Para cartão não use esta ferramenta: use montar_link_compra, porque dado de cartão não passa por WhatsApp.',
     input_schema: {
       type: 'object',
       properties: {
-        variacao_id: { type: 'integer', description: 'Id do tamanho escolhido, vindo de buscar_produtos' },
+        produto: { type: 'string', description: 'Nome exato do produto (de buscar_produtos)' },
+        modelo: { type: 'string', description: 'Ex.: "Unissex", "Baby look", "Regata", "Vestido". Vazio se o produto só tem um modelo' },
+        tamanho: { type: 'string', description: 'Ex.: "P", "M", "G", "GG", "XGG", "G1"' },
         quantidade: { type: 'integer', description: 'Quantas peças desse tamanho. Padrão 1.' },
         frete_id: { type: 'integer', description: 'Id da opção de frete escolhida, vindo de calcular_frete' },
         nome: { type: 'string', description: 'Nome completo do cliente, como ele escreveu' },
@@ -230,7 +232,7 @@ const FERRAMENTAS = [
         cidade: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
         uf: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
       },
-      required: ['variacao_id', 'frete_id', 'nome', 'cpf', 'cep', 'numero'],
+      required: ['produto', 'tamanho', 'frete_id', 'nome', 'cpf', 'cep', 'numero'],
     },
   },
   {
@@ -636,7 +638,7 @@ REGRA MAIS IMPORTANTE
   c) PIX → junte os dados numa mensagem só, de forma leve, não como formulário:
      "Fechado! Pra gerar o Pix eu preciso só do seu nome completo, CPF e o número da casa — o resto do endereço eu já pego pelo seu CEP." Se quiser, pergunte o e-mail junto, mas sem insistir: quem não quiser dar fecha do mesmo jeito, e o aviso vai pelo WhatsApp. Nunca peça rua, bairro, cidade nem estado: isso vem do CEP sozinho. Se ele mandar complemento, aproveite; se não, siga sem.
      Se vier faltando alguma coisa, peça SÓ o que falta, nunca repita a lista inteira.
-  d) Com tudo em mãos, use calcular_frete (se ainda não calculou) e depois gerar_pix. DEPOIS QUE O CLIENTE MANDA O CPF, A ÚNICA AÇÃO CERTA É gerar_pix. Não transfira, não peça mais nada, não espere e-mail: falta de e-mail NUNCA trava o Pix (sem ele o pedido usa o e-mail da loja). Se faltar o variacao_id ou o frete_id, busque de novo com buscar_produtos e calcular_frete e feche na sequência.
+  d) Com tudo em mãos, use calcular_frete (se ainda não calculou) e depois gerar_pix. DEPOIS QUE O CLIENTE MANDA O CPF, A ÚNICA AÇÃO CERTA É gerar_pix. Não transfira, não peça mais nada, não espere e-mail: falta de e-mail NUNCA trava o Pix (sem ele o pedido usa o e-mail da loja). Se faltar o frete_id, calcule de novo com calcular_frete e feche na sequência.
   e) A ferramenta devolve o código copia-e-cola. Mande o código SOZINHO numa mensagem, sem texto junto, pra ele conseguir copiar de uma vez. Na mensagem seguinte diga o valor, o número do pedido e que é só colar no app do banco.
   f) Se gerar_pix devolver um erro, leia o motivo e resolva: se faltou dado, peça; se o CPF não conferiu, peça pra ele checar; se foi falha da loja, use transferir_para_humano. NUNCA invente CPF, e-mail ou endereço pra "completar" — tem que vir escrito pelo cliente.
   g) Depois do Pix enviado, NÃO fique cobrando. Diga que assim que o pagamento cair você avisa, e encerre.
@@ -830,7 +832,7 @@ export async function responderComIA(params: {
             is_error: true,
             content:
               'NAO transfira agora. O cliente ja passou o CPF nesta conversa, ou seja, ele esta fechando no Pix. ' +
-              'Feche voce mesma: se faltar o variacao_id use buscar_produtos, se faltar o frete_id use calcular_frete, ' +
+              'Feche voce mesma: passe produto, modelo e tamanho que ele escolheu; se faltar o frete_id use calcular_frete, ' +
               'e depois chame gerar_pix. O e-mail e OPCIONAL e nunca e motivo para transferir (sem e-mail o pedido usa o da loja). ' +
               'So transfira se o proprio gerar_pix devolver um erro que voce nao consegue resolver com o cliente.',
           });
@@ -865,13 +867,22 @@ export async function responderComIA(params: {
           });
         } else if (f.name === 'gerar_pix') {
           const { venderComPix } = await import('./vendaPix');
+          const { resolverItem } = await import('./sacolaPronta');
+          // O id da variação nunca vem do modelo: a busca de produtos não devolve id, e um id
+          // inventado viraria pedido da peça errada. Achamos aqui, igual ao link do cartão.
+          const item = await resolverItem({
+            produto: String(f.input.produto || ''),
+            modelo: String(f.input.modelo || ''),
+            tamanho: String(f.input.tamanho || ''),
+            quantidade: Number(f.input.quantidade) || 1,
+          });
           // Rua, bairro, cidade e UF vêm do CEP. Assim a atendente pede 4 coisas no
           // WhatsApp em vez de 9, e o endereço sai padronizado (o Bling é exigente com
           // o nome do município). O que o cliente escreveu, se escreveu, tem prioridade.
           const { enderecoPorCep } = await import('./municipio');
           const doCep = await enderecoPorCep(String(f.input.cep || ''));
-          saida = await venderComPix({
-            variacao_id: Number(f.input.variacao_id),
+          saida = !item.ok ? { ok: false, erro: item.problema } : await venderComPix({
+            variacao_id: item.item.id,
             quantidade: Number(f.input.quantidade) || 1,
             frete_id: Number(f.input.frete_id),
             nome: String(f.input.nome || ''),

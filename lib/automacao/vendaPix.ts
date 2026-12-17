@@ -74,7 +74,7 @@ export async function venderComPix(dados: DadosVenda): Promise<VendaPix> {
   if (!cpfValido(dados.cpf)) return { ok: false, erro: 'O CPF não confere. Peça para o cliente conferir os números.' };
   if (soDigitos(dados.cep).length !== 8) return { ok: false, erro: 'O CEP precisa ter 8 dígitos.' };
   if (!/^[A-Za-z]{2}$/.test(dados.uf.trim())) return { ok: false, erro: 'O estado precisa ser a sigla de 2 letras (ex.: RJ).' };
-  if (!Number.isInteger(dados.variacao_id) || dados.variacao_id <= 0) return { ok: false, erro: 'Escolha o tamanho antes (buscar_produtos devolve o id de cada tamanho).' };
+  if (!Number.isInteger(dados.variacao_id) || dados.variacao_id <= 0) return { ok: false, erro: 'Faltou o produto ou o tamanho escolhido.' };
   if (!Number.isInteger(dados.frete_id) || dados.frete_id <= 0) return { ok: false, erro: 'Calcule o frete antes (calcular_frete devolve o id da opção).' };
 
   const site = (config.siteUrl || '').replace(/\/$/, '');
