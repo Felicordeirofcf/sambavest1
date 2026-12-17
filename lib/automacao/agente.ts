@@ -44,6 +44,8 @@ export type PassoFerramenta = { nome: string; entrada: Record<string, unknown>; 
 
 export type ResultadoAgente = {
   texto?: string; // resposta para o cliente
+  /** Mensagens que saem ANTES do texto, cada uma sozinha (ex.: o Pix copia e cola, para copiar de uma vez). */
+  antes?: string[];
   humano: boolean; // passar para uma pessoa
   motivoHumano?: string;
   semResposta?: boolean; // não mandar nada ao cliente, nem o aviso de "já te respondem";
@@ -803,6 +805,43 @@ function clienteJaDeuCpf(messages: MensagemApi[]): boolean {
   return false;
 }
 
+/**
+ * O que o cliente escreveu nesta conversa (só as falas dele).
+ *
+ * Aconteceu em produção (Alex, 17/12): o cliente só mandou o tamanho e o CEP, e a IA chamou
+ * gerar_pix com nome, CPF e número da casa que ele nunca escreveu. O pedido saiu com dados
+ * inventados. Agora o servidor confere: CPF, CEP, número da casa e nome têm que estar nas falas
+ * do cliente, senão a ferramenta devolve o que falta pedir.
+ */
+function textoDoCliente(conversa: Conversa | null, novaMensagem: string): string {
+  const falas = (conversa?.mensagens || []).filter((m) => m.de === 'cliente').map((m) => m.texto);
+  return `${falas.join('\n')}\n${novaMensagem}`;
+}
+
+function dadosQueOClienteNaoEscreveu(texto: string, entrada: Record<string, unknown>): string[] {
+  const digitos = texto.replace(/\D/g, '');
+  const so = (v: unknown) => String(v || '').replace(/\D/g, '');
+  const faltam: string[] = [];
+  const cpf = so(entrada.cpf);
+  if (!cpf || !digitos.includes(cpf)) faltam.push('CPF');
+  const cep = so(entrada.cep);
+  if (!cep || !digitos.includes(cep)) faltam.push('CEP');
+  const numero = String(entrada.numero || '').trim();
+  const numeroDig = so(numero);
+  const palavras: string[] = texto.toLowerCase().match(/[\p{L}\d]+/gu) || [];
+  const numeros: string[] = texto.match(/\d+/g) || [];
+  if (!numero || (numeroDig ? !numeros.includes(numeroDig) : !(palavras.includes(numero.toLowerCase()) || texto.toLowerCase().includes(numero.toLowerCase())))) {
+    faltam.push('número da casa');
+  }
+  const semAcento = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const textoNome = semAcento(texto);
+  const partes = semAcento(String(entrada.nome || '')).split(/\s+/).filter((x) => x.length >= 3);
+  if (!partes.length || !partes.some((x) => new RegExp(`\\b${x.replace(/[^a-z]/g, '')}\\b`).test(textoNome))) {
+    faltam.push('nome completo');
+  }
+  return faltam;
+}
+
 export async function responderComIA(params: {
   numeroCliente: string;
   texto: string;
@@ -819,6 +858,9 @@ export async function responderComIA(params: {
   // em vez de largar o cliente. Na segunda tentativa a transferencia vale.
   const temCpf = clienteJaDeuCpf(messages);
   let fugaBloqueada = false;
+  // Venda fechada nesta resposta: o código do Pix (ou o link) TEM que chegar ao cliente,
+  // mesmo que o modelo esqueça de escrever (aconteceu: "Já deixo tudo certinho" e nada mais).
+  let venda: { codigo?: string; link?: string } | null = null;
 
   for (let passo = 0; passo < MAX_PASSOS; passo++) {
     const r = await chamarModelo(system, messages);
@@ -833,6 +875,14 @@ export async function responderComIA(params: {
         .map((b) => b.text)
         .join('\n')
         .trim();
+      if (venda) {
+        const antes: string[] = [];
+        if (venda.codigo && !texto.includes(venda.codigo)) antes.push(venda.codigo);
+        const faltaLink = !venda.codigo && venda.link && !texto.includes(venda.link);
+        const final = faltaLink ? `${texto ? `${texto}\n\n` : ''}Link para pagar: ${venda.link}` : texto;
+        if (!final && !antes.length) return { ...res, humano: true, motivoHumano: 'IA não gerou resposta' };
+        return { ...res, texto: final || 'É só copiar o código acima e colar no app do seu banco, na opção Pix copia e cola.', antes };
+      }
       if (!texto) return { ...res, humano: true, motivoHumano: 'IA não gerou resposta' };
       return { ...res, texto };
     }
@@ -911,7 +961,15 @@ export async function responderComIA(params: {
           // o nome do município). O que o cliente escreveu, se escreveu, tem prioridade.
           const { enderecoPorCep } = await import('./municipio');
           const doCep = await enderecoPorCep(String(f.input.cep || ''));
-          saida = !item.ok ? { ok: false, erro: item.problema } : await vender({
+          const naoEscreveu = dadosQueOClienteNaoEscreveu(textoDoCliente(params.conversa, params.texto), f.input);
+          saida = naoEscreveu.length
+            ? {
+                ok: false,
+                erro:
+                  `O cliente ainda não escreveu nesta conversa: ${naoEscreveu.join(', ')}. ` +
+                  'Peça a ele numa mensagem só. NUNCA invente nem complete esses dados.',
+              }
+            : !item.ok ? { ok: false, erro: item.problema } : await vender({
             variacao_id: item.item.id,
             quantidade: Number(f.input.quantidade) || 1,
             frete_id: Number(f.input.frete_id),
@@ -933,7 +991,8 @@ export async function responderComIA(params: {
           // O log so mostrava o NOME da ferramenta, entao uma venda que falhava aqui ficava
           // invisivel: a conversa ia para uma pessoa sem ninguem saber por que. Agora o motivo
           // aparece na Vercel na hora.
-          const r = saida as { ok?: boolean; erro?: string; pedido?: number };
+          const r = saida as { ok?: boolean; erro?: string; pedido?: number; codigo?: string; link?: string };
+          if (r?.ok) venda = { codigo: r.codigo, link: r.link };
           console.log(
             r?.ok
               ? `[venda] ${f.name} ok pedido ${r.pedido} (${params.numeroCliente})`
