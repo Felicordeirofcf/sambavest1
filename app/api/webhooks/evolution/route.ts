@@ -105,8 +105,10 @@ export async function POST(request: Request) {
 
   // A IA pode levar alguns segundos: responde 200 já e processa depois (a Evolution não reenvia à toa).
   if (doCliente.length) {
+    // Em paralelo: duas mensagens seguidas do mesmo cliente no mesmo lote precisam estar as
+    // duas gravadas durante a espera de processarMensagem, para só a última responder (juntas).
     after(async () => {
-      for (const { m, numero, texto, id } of doCliente) {
+      await Promise.all(doCliente.map(async ({ m, numero, texto, id }) => {
         try {
           const msg = (m.message || {}) as Record<string, unknown>;
           const ehTexto = typeof msg.conversation === 'string' || Boolean(msg.extendedTextMessage);
@@ -119,7 +121,7 @@ export async function POST(request: Request) {
         } catch (e) {
           console.error('[evolution] erro ao processar mensagem', id, (e as Error).message);
         }
-      }
+      }));
     });
   }
   return NextResponse.json({ ok: true, gravadas, clientes: doCliente.length });
