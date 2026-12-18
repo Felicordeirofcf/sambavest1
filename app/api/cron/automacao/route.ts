@@ -103,6 +103,11 @@ export async function GET(request: Request) {
         return { ...r, aprovacoesAbertas };
       });
     }
+    // Social: publica no horário as peças aprovadas. Três travas: SOCIAL_PUBLICAR=true, chave
+    // "Publicar no horário" no painel e Meta conectada pelo painel (sem elas a rodada só pula).
+    if ((tarefa === 'todas' || tarefa === 'social') && process.env.GROWTH_DESLIGADO !== 'true') {
+      await rodar('social', async () => (await import('../../../../lib/growth/autoPublicar')).publicarNaHora());
+    }
     // Rastreio pelo WhatsApp para pedidos já enviados que só foram avisados por e-mail (rodar algumas vezes)
     if (tarefa === 'rastreio-whatsapp') {
       await rodar('rastreioWhatsapp', async () => (await import('../../../../lib/automacao/pedidos')).rastreioPeloWhatsapp(prazo));

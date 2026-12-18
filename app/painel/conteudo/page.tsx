@@ -73,7 +73,7 @@ export default async function Conteudo({ searchParams }: { searchParams: Promise
   const atrasos = atrasadas(lista, agora);
   const escolas = [...new Set(lista.map((c) => c.escola).filter(Boolean))].sort() as string[];
   const temSemente = lista.some((c) => c.chave?.startsWith('semana-19-25:'));
-  const publicacao = estadoPublicacao();
+  const publicacao = await estadoPublicacao();
   const hoje = diaSP(agora);
   const qs = (extra: Record<string, string>) => {
     const p = new URLSearchParams();
@@ -88,10 +88,11 @@ export default async function Conteudo({ searchParams }: { searchParams: Promise
     <div className="mx-auto max-w-6xl space-y-6">
       <Titulo
         titulo="Conteúdo"
-        sub="Calendário editorial do Instagram, do Facebook e do canal Carnaval na Veia. Aprovar libera para você agendar; nada é publicado sozinho."
+        sub="Calendário editorial do Instagram, do Facebook e do canal Carnaval na Veia. Nada é publicado sozinho sem a Meta conectada e a publicação no horário ligada."
         acao={
           <div className="flex flex-wrap gap-2">
             <Link href="/painel/conteudo/links" className={botaoSecundario}>Links e origem</Link>
+            <Link href="/painel/conteudo/meta" className={botaoSecundario}>Conectar Meta</Link>
             <Link href="/painel/conteudo/novo" className={botaoPrincipal}>Nova peça</Link>
           </div>
         }
@@ -226,10 +227,10 @@ export default async function Conteudo({ searchParams }: { searchParams: Promise
         </Cartao>
         <Cartao titulo="Publicação">
           {publicacao.ligada ? (
-            <p className="text-sm text-slate-700">Integração com a Meta ligada. O botão Publicar agora aparece nas peças aprovadas.</p>
+            <p className="text-sm text-slate-700">Integração com a Meta ligada. O botão Publicar agora aparece nas peças aprovadas, e a publicação no horário se liga em <Link href="/painel/conteudo/meta" className="underline">Conectar Meta</Link>.</p>
           ) : (
             <p className="text-sm text-slate-700">
-              <span className="font-semibold">Aguardando integração com a Meta.</span> Por enquanto: aprove a peça aqui, copie o texto e agende no{' '}
+              <span className="font-semibold">Meta ainda não conectada</span> (falta {publicacao.faltando.join(' e ')}; veja em <Link href="/painel/conteudo/meta" className="underline">Conectar Meta</Link>). Por enquanto: aprove a peça aqui, copie o texto e agende no{' '}
               <a href="https://business.facebook.com/latest/content_calendar" target="_blank" rel="noreferrer" className="underline">Planner do Business Suite</a>, depois marque como programada. Mensagens do canal são enviadas pelo celular.
             </p>
           )}
