@@ -146,7 +146,9 @@ test('completar rascunho mantém título, quadro, plataformas, horário e fonte 
   assert.equal(r.valores.fontes?.[0].nome, 'Site da Mocidade');
   assert.ok(!r.avisos.some((a) => a.includes('horário')));
   assert.ok(!r.avisos.some((a) => a.includes('precisam de fonte')));
-  const msg = montarMensagem(p, AGORA, []);
+  const proprio = { id: 'abc', titulo: 'Proprio rascunho', quando, status: 'rascunho', pilar: 'noticia' } as unknown as Conteudo;
+  const msg = montarMensagem(p, AGORA, [proprio]);
   assert.match(msg, /rascunho_atual/);
   assert.match(msg, /Papo de Samba/);
+  assert.doesNotMatch(msg, /Proprio rascunho/);
 });
