@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { cifrarCom, decifrarCom, escolherPagina } from '../lib/growth/metaLogica.ts';
+import { cifrarCom, decifrarCom, escolherPagina, precisaTrocarToken } from '../lib/growth/metaLogica.ts';
 import { pecasNaHora, JANELA_MS, MAX_POR_RODADA } from '../lib/growth/autoPublicarLogica.ts';
 import { criarConteudo } from '../lib/growth/conteudoLogica.ts';
 import type { Conteudo } from '../lib/growth/conteudoLogica.ts';
@@ -58,4 +58,13 @@ test('no máximo algumas por rodada, a mais antiga primeiro', () => {
   const r = pecasNaHora(lista, agora);
   assert.equal(r.length, MAX_POR_RODADA);
   assert.deepEqual(r.map((c) => c.titulo), ['p5', 'p4', 'p3']);
+});
+
+test('token de usuário do sistema não é trocado; token de usuário comum é', () => {
+  assert.equal(precisaTrocarToken({ type: 'SYSTEM_USER', expires_at: 0 }), false);
+  assert.equal(precisaTrocarToken({ type: 'system_user' }), false);
+  assert.equal(precisaTrocarToken({ type: 'USER', expires_at: 0 }), false);
+  assert.equal(precisaTrocarToken({ type: 'USER', expires_at: 1797000000 }), true);
+  assert.equal(precisaTrocarToken(null), true);
+  assert.equal(precisaTrocarToken(undefined), true);
 });
