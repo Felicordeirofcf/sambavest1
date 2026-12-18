@@ -76,6 +76,8 @@ const NOME_ACAO: Record<string, string> = {
   growthConteudoAuto: 'Publicou uma peça sozinho no horário',
   growthConteudoAutoFalha: 'Falhou ao publicar uma peça no horário',
   growthConteudoIA: 'Pediu uma sugestão de peça à IA',
+  growthMotorVideo: 'O motor de vídeo entregou um Reel para aprovar',
+  growthMotorVideoRecusado: 'O painel recusou um vídeo do motor',
   growthMetaConectar: 'Conectou o painel à Meta',
   growthMetaDesconectar: 'Desconectou o painel da Meta',
   growthSocialAuto: 'Ligou ou desligou a publicação no horário',
