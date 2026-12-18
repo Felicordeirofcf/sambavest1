@@ -242,3 +242,13 @@ test('publicada em parte guarda onde falhou e completa depois', () => {
   assert.equal(c.historico.at(-1)?.acao, 'completou');
   assert.ok('erro' in aplicarAcao(c, 'completou', {}, AGORA), 'depois de completar não há mais pendente');
 });
+
+test('marcar rede como não publicada deixa a peça pronta para publicar só nela', () => {
+  let c = reel({ status: 'programado' });
+  c = ok(aplicarAcao(c, 'publicado', {}, AGORA));
+  assert.ok('erro' in aplicarAcao(c, 'pendente', {}, AGORA), 'sem rede não marca');
+  c = ok(aplicarAcao(c, 'pendente', { plataforma: 'instagram' }, AGORA));
+  assert.deepEqual(c.faltou?.map((x) => x.plataforma), ['instagram']);
+  assert.ok('erro' in aplicarAcao(c, 'pendente', { plataforma: 'instagram' }, AGORA), 'já pendente');
+  assert.ok('erro' in aplicarAcao(reel(), 'pendente', { plataforma: 'instagram' }, AGORA), 'rascunho não marca');
+});

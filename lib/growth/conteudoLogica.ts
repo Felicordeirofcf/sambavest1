@@ -338,7 +338,7 @@ export function avisos(c: Conteudo): string[] {
 
 // ---------- Mudanças de status ----------
 
-export const ACOES_CONTEUDO = ['enviar', 'programar', 'publicado', 'completou', 'falhou', 'arquivar', 'restaurar', 'voltar_rascunho'] as const;
+export const ACOES_CONTEUDO = ['enviar', 'programar', 'publicado', 'completou', 'pendente', 'falhou', 'arquivar', 'restaurar', 'voltar_rascunho'] as const;
 export type AcaoConteudo = (typeof ACOES_CONTEUDO)[number];
 
 /**
@@ -348,7 +348,7 @@ export type AcaoConteudo = (typeof ACOES_CONTEUDO)[number];
 export function aplicarAcao(
   c: Conteudo,
   acao: AcaoConteudo,
-  op: { aprovacaoId?: string; link?: string; nota?: string; faltou?: FalhaPublicacao[] },
+  op: { aprovacaoId?: string; link?: string; nota?: string; faltou?: FalhaPublicacao[]; plataforma?: Plataforma },
   agora: number
 ): Conteudo | { erro: string } {
   const n: Conteudo = { ...c, historico: [...c.historico], atualizadoEm: agora };
@@ -376,6 +376,15 @@ export function aplicarAcao(
       n.status = 'publicado';
       n.link = link;
       n.faltou = op.faltou?.length ? op.faltou : undefined;
+      break;
+    }
+    case 'pendente': {
+      // Ele viu que não saiu numa rede (ex.: falha antes do painel registrar): deixa pendente para publicar só lá.
+      const plat = op.plataforma;
+      if (c.status !== 'publicado') return { erro: 'Só peça publicada pode ter rede pendente.' };
+      if (!plat || !c.plataformas.includes(plat)) return { erro: 'Escolha uma rede desta peça.' };
+      if (c.faltou?.some((x) => x.plataforma === plat)) return { erro: 'Essa rede já está pendente.' };
+      n.faltou = [...(c.faltou || []), { plataforma: plat, erro: 'marcada por você como não publicada' }];
       break;
     }
     case 'completou':

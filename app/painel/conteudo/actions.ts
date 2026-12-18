@@ -250,6 +250,7 @@ const MSG_STATUS: Partial<Record<AcaoConteudo, string>> = {
   arquivar: 'Arquivada.',
   restaurar: 'Restaurada como rascunho.',
   voltar_rascunho: 'Voltou para rascunho.',
+  pendente: 'Rede marcada como não publicada. Use o botão para publicar só nela.',
 };
 
 export async function statusPecaAcao(f: FormData) {
@@ -257,7 +258,12 @@ export async function statusPecaAcao(f: FormData) {
   const id = txt(f, 'id');
   const acao = txt(f, 'acao') as AcaoConteudo;
   if (!ACOES_CONTEUDO.includes(acao) || acao === 'enviar' || acao === 'completou') voltar(`/painel/conteudo/${id}`, 'Ação desconhecida.', 'erro');
-  const r = await mudarStatus(id, acao as Exclude<AcaoConteudo, 'enviar'>, { link: txt(f, 'link') || undefined, nota: txt(f, 'nota') || undefined });
+  const plataforma = txt(f, 'plataforma');
+  const r = await mudarStatus(id, acao as Exclude<AcaoConteudo, 'enviar'>, {
+    link: txt(f, 'link') || undefined,
+    nota: txt(f, 'nota') || undefined,
+    plataforma: plataforma === 'instagram' || plataforma === 'facebook' ? plataforma : undefined,
+  });
   if (!r.ok) voltar(`/painel/conteudo/${id}`, r.erro, 'erro');
   await auditar('growthConteudo', `${STATUS_CONTEUDO[r.conteudo.status]}: ${r.conteudo.titulo}`);
   voltar(acao === 'arquivar' ? '/painel/conteudo' : `/painel/conteudo/${id}`, MSG_STATUS[acao] || 'Pronto.');
