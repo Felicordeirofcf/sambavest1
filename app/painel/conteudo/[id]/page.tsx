@@ -8,6 +8,8 @@ import { EditorPeca, SeloStatus } from '../../../../components/growth/conteudo';
 import { Titulo, botaoPrincipal, botaoSecundario, campo } from '../../../../components/growth/partes';
 import { exigirLogin } from '../../../../lib/painel/auth';
 import { lerConteudo } from '../../../../lib/growth/conteudo';
+import { telasDaPeca } from '../../../../lib/growth/telas';
+import { geraTelas } from '../../../../lib/growth/telasLogica';
 import { estadoPublicacao, podePublicarPelaApi } from '../../../../lib/growth/metaPublicar';
 import { DIREITOS, FORMATOS, PILARES, PLATAFORMAS, QUADROS, avisos, pendenciasParaRevisao, sugerirHashtags, textoParaCopiar } from '../../../../lib/growth/conteudoLogica';
 import { decidirPecaAcao, duplicarPecaAcao, enviarPecaAcao, metricasPecaAcao, publicarAgoraAcao, salvarPecaAcao, statusPecaAcao } from '../actions';
@@ -58,6 +60,7 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
   const texto = textoParaCopiar(c);
   const falta = c.status === 'rascunho' ? pendenciasParaRevisao(c, agora) : [];
   const alertas = avisos(c);
+  const geradas = telasDaPeca(c);
   const editando = sp.editar === '1' && c.status !== 'publicado' && c.status !== 'arquivado';
   const publicacao = estadoPublicacao();
   const bloqueioApi = podePublicarPelaApi(c);
@@ -199,6 +202,29 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
             {c.formato !== 'canal' && sugestoes.length > 0 && c.status === 'rascunho' && <p className="mt-3 text-xs text-slate-500">Hashtags que podem entrar: {sugestoes.join(' ')}</p>}
             {c.formato !== 'canal' && <p className="mt-3 text-xs text-slate-400">{texto.length} de 2.200 caracteres do Instagram</p>}
           </Cartao>
+
+          {geraTelas(c.formato) && (
+            <Cartao titulo="Imagens geradas pelo painel">
+              {geradas.caminhos.length ? (
+                <>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {geradas.caminhos.map((src, i) => (
+                      <a key={src} href={src} download={`${c.id}-tela-${i + 1}.png`} className="group block">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={src} alt={`Tela ${i + 1}`} loading="lazy" width={1080} height={1350} className="h-auto w-full rounded-lg border border-slate-200 bg-slate-900" />
+                        <span className="mt-1 block text-xs text-slate-500 group-hover:underline">Baixar tela {i + 1}</span>
+                      </a>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-xs text-slate-500">
+                    Feitas a partir das Telas, em 1080x1350, só com texto e a logo da loja (sem escudos). Mudou o texto, as imagens mudam junto.
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-slate-500">{geradas.motivo ?? 'Defina PAINEL_SENHA na Vercel para gerar as imagens.'}</p>
+              )}
+            </Cartao>
+          )}
 
           {(c.roteiro.length > 0 || c.telas.length > 0) && (
             <Cartao titulo={c.formato === 'carrossel' ? 'Telas' : c.formato === 'stories' ? 'Sequência dos stories' : 'Roteiro'}>

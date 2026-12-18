@@ -63,6 +63,11 @@ export async function listarConteudo(): Promise<Conteudo[]> {
   return nova;
 }
 
+/** Só leitura, sem aplicar decisões da Central (usado pela rota pública das telas). */
+export async function lerPecaSemSincronizar(id: string): Promise<Conteudo | null> {
+  return (await lerCru()).find((c) => c.id === id) || null;
+}
+
 export async function lerConteudo(id: string): Promise<Conteudo | null> {
   return (await listarConteudo()).find((c) => c.id === id) || null;
 }
