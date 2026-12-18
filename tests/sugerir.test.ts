@@ -161,3 +161,9 @@ test('ideias de mídia: escudo licenciado, gravação própria, adesivo fora, te
   assert.ok(ehAdesivoInstagram('Figurinhas nativas de enquete e caixinha de perguntas do Instagram nas telas 6 e 7'));
   assert.ok(!ehAdesivoInstagram('Gravação própria do ensaio'));
 });
+
+test('direitoDaIdeia: áudio ou letra de samba-enredo segue a verificar', () => {
+  assert.equal(direitoDaIdeia('Áudio do samba-enredo 2027 de fundo'), 'verificar');
+  assert.equal(direitoDaIdeia('Gravação própria cantando a letra do samba'), 'verificar');
+  assert.equal(direitoDaIdeia('Gravação própria da quadra'), 'propria');
+});

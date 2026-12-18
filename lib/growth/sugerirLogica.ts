@@ -221,6 +221,8 @@ export function ehAdesivoInstagram(d: string): boolean {
  */
 export function direitoDaIdeia(d: string): Midia['direitos'] {
   const t = d.toLocaleLowerCase('pt-BR');
+  // Áudio ou letra de samba-enredo nunca vem liberado, mesmo "próprio": continua bloqueado.
+  if (/samba[- ]?enredo|\bletra\b|[áa]udio d[oa] samba/.test(t)) return 'verificar';
   if (/terceir|jornal|fot[óo]grafo|perfil|reportagem|tv\b|emissora|desfile oficial|imagem da (globo|liesa)/.test(t)) return 'verificar';
   if (/\bescudos?\b|\bbras[ãa]o\b|logo da escola/.test(t) && !/foto|v[íi]deo/.test(t)) return 'licenciada';
   if (/(grava[çc][ãa]o|arte|foto|v[íi]deo|card|tela)s?\s+(pr[óo]pri|da loja|nossa)|\bpr[óo]pri[ao]s?\b|camisa da loja/.test(t)) return 'propria';
