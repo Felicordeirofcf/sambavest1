@@ -93,8 +93,8 @@ export async function cotarFreteDetalhado(
 }
 
 /**
- * Mesma regra da calculadora: a opção de frete MAIS BARATA sai grátis com 2 camisas ou mais, ou
- * quando os produtos somam R$ 300 ou mais (ganhaFreteGratis em lib/shipping.ts).
+ * Mesma regra da calculadora: a opção de frete MAIS BARATA sai grátis quando os produtos
+ * chegam ao mínimo FREE_SHIPPING_THRESHOLD, ou com camisa Retrô (ganhaFreteGratis em lib/shipping.ts).
  */
 export function freteGratis(cotacao: CotacaoFrete, subtotalProdutos: number, pecas: number, nomes: string[] = []): boolean {
   return ganhaFreteGratis(subtotalProdutos, pecas, nomes) && Boolean(cotacao.maisBarato);

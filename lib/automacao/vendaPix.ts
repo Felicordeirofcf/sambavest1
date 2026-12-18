@@ -1,7 +1,7 @@
 // Venda fechada dentro do WhatsApp: cria o pedido de verdade e devolve o Pix copia-e-cola.
 //
 // Por que passar pelo /api/checkout em vez de criar o pedido na mão: é lá que moram as regras
-// comerciais (desconto Pix, combo, frete grátis acima de R$ 200), a cotação de frete refeita no
+// comerciais (desconto Pix, combo, frete grátis a partir do mínimo), a cotação de frete refeita no
 // servidor e a validação de CPF, CEP e estoque. Duplicar isso aqui seria criar uma segunda verdade
 // que uma hora diverge da do site.
 import { config } from './config';

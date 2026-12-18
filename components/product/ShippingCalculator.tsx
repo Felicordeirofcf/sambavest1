@@ -225,7 +225,7 @@ export default function ShippingCalculator({ subtotal, onQuote, productContext, 
           ))}
           {!gratis && (
             <p className="mt-1 text-xs font-semibold text-emerald-700">
-              🎁 Acima de R$ {FREE_SHIPPING_THRESHOLD} em produtos, a opção mais barata sai GRÁTIS.
+              🎁 A partir de R$ {FREE_SHIPPING_THRESHOLD} em produtos, a opção mais barata sai GRÁTIS.
             </p>
           )}
         </div>

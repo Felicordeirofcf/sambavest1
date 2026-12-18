@@ -1,7 +1,10 @@
 // Configuração de Tipagem e Integração de Frete (Melhor Envio / Sistema)
 
 /** Frete grátis a partir deste subtotal de produtos (a opção mais barata sai grátis). */
-export const FREE_SHIPPING_THRESHOLD = 200;
+export const FREE_SHIPPING_THRESHOLD = 198;
+
+/** Texto do frete grátis para a loja (vale a partir do valor, inclusive). */
+export const TEXTO_FRETE_GRATIS = `Frete grátis a partir de R$ ${FREE_SHIPPING_THRESHOLD}`;
 
 /** Camisa Retrô: a margem aguenta o frete, então sai com frete grátis mesmo sozinha. */
 export const ehRetro = (nome?: string) => /retr[oô]/i.test(nome || '');
@@ -10,10 +13,10 @@ export const ehRetro = (nome?: string) => /retr[oô]/i.test(nome || '');
  * Itens que NÃO somam para o mínimo do frete grátis.
  *
  * O perfume é bump promocional: a margem dele (R$ 29,90 cheio, R$ 9,90 a R$ 49,90) não paga
- * um frete de R$ 19 a R$ 21. Quando ele contava para os R$ 200, era justamente ele que
+ * um frete de R$ 19 a R$ 21. Quando ele contava para o mínimo, era justamente ele que
  * empurrava o pedido para dentro da faixa gratuita e o bump passava a dar prejuízo — duas
  * camisas Grande Rio (R$ 198) + perfume rendiam R$ 12 a MENOS que as duas camisas sozinhas.
- * Fora da base, o cliente segue vendo o mesmo preço e o mesmo "frete grátis acima de R$ 200".
+ * Fora da base, o cliente segue vendo o mesmo preço e o mesmo aviso de frete grátis.
  */
 export const contaParaMinimoFrete = (nome?: string | null) => !/perfume|col[oô]nia/i.test(nome || '');
 
@@ -28,7 +31,8 @@ export function subtotalFreteGratis(
 }
 
 /**
- * Regra única do frete grátis (site, checkout e servidor): R$ 200+ em produtos, ou pelo menos
+ * Regra única do frete grátis (site, checkout e servidor): R$ 198+ em produtos (era R$ 200 até 18/12/2026, quando duas Grande Rio de R$ 99 passaram a
+ * ganhar), ou pelo menos
  * uma camisa Retrô na sacola (nomes dos itens).
  *
  * Até 05/12 valia também "2 camisas ou mais", a qualquer valor. Saiu porque o frete grátis
