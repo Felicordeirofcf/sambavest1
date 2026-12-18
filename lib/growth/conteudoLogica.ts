@@ -296,8 +296,6 @@ export function pendenciasParaRevisao(c: Conteudo, agora: number): string[] {
     const total = new Set([...c.hashtags, ...hashtagsDoTexto(c.legenda)].map((h) => h.toLocaleLowerCase('pt-BR'))).size;
     if (total > LIMITE_HASHTAGS_IG) p.push(`São ${total} hashtags; o Instagram aceita até ${LIMITE_HASHTAGS_IG}.`);
   }
-  // Notícia precisa de fonte: nunca inventar fato, fala ou data (seção 14).
-  if (c.pilar === 'noticia' && !c.fontes.length) p.push('Notícia, história ou bastidor precisa de ao menos uma fonte.');
   // Direitos de imagem e música: nada "a verificar" vai para aprovação.
   if (c.midias.some((m) => m.direitos === 'verificar')) p.push('Há mídia com direitos "a verificar". Confirme a autorização ou troque por gravação própria.');
   return p;
@@ -306,6 +304,8 @@ export function pendenciasParaRevisao(c: Conteudo, agora: number): string[] {
 /** Avisos que não impedem o envio, mas valem a leitura. */
 export function avisos(c: Conteudo): string[] {
   const a: string[] = [];
+  // Nunca inventar fato, fala ou data (seção 14): sem fonte não trava o envio, mas fica marcado para conferir na aprovação.
+  if (c.pilar === 'noticia' && !c.fontes.length) a.push('Notícia sem fonte: confira os fatos antes de aprovar.');
   if (/R\$\s?\d/.test(c.legenda) && c.pilar !== 'produto') a.push('A legenda cita preço. Confira se o valor está certo antes de publicar.');
   if (/\[link[^\]]*\]/i.test(c.legenda)) a.push('A legenda tem um [link] para trocar pelo endereço real.');
   if (c.formato === 'canal' && c.legenda.length > 1000) a.push('Mensagens longas no canal costumam ser menos lidas.');

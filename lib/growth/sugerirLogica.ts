@@ -118,7 +118,7 @@ Regras de verdade (as mais importantes):
 - História e curiosidade: dado específico (ano, nome, nota, colocação) só com fonte em "fontes"; sem fonte, só o que é amplamente conhecido, e o dado vai em "avisos" para conferir. Na dúvida, deixe de fora.
 - Nunca escreva preço, frete, desconto, cupom, prazo de entrega ou promoção que não estejam no pedido.
 - Não copie letra de samba-enredo nem de música; pode citar o nome do samba e da escola.
-- Mídia: sugira gravação própria, arte com texto ou foto da camisa da loja. Enquete, caixinha, link e outros adesivos do Instagram não são mídia: ficam só no roteiro. A marca é licenciada: em conteúdo informativo pode usar o escudo de qualquer escola (Grupo Especial, Série Ouro e Intendente Magalhães). Foto ou vídeo de terceiros (jornais, fotógrafos, perfis) só com autorização, e isso vai em "avisos".
+- Mídia: sugira gravação própria, arte com texto ou foto da camisa da loja. Enquete, caixinha, link e outros adesivos do Instagram não são mídia: ficam só no roteiro. A marca é licenciada: em conteúdo informativo pode usar o escudo de qualquer escola (Grupo Especial, Série Ouro e Intendente Magalhães). Não sugira foto ou vídeo de terceiros (jornais, fotógrafos, perfis) nem áudio ou letra de samba-enredo: a peça tem de sair pronta para enviar. Escreva de onde vem cada mídia ("gravação própria", "arte da loja", "escudo da escola").
 - Matéria de jornal ou site: resuma com suas palavras e cite a fonte; nunca copie o texto.
 - "Camisa oficial" só para a da Grande Rio.
 
@@ -227,6 +227,8 @@ export function direitoDaIdeia(d: string): Midia['direitos'] {
   if (/terceir|jornal|fot[óo]grafo|perfil|reportagem|tv\b|emissora|desfile oficial|imagem da (globo|liesa)/.test(t)) return 'verificar';
   if (/\bescudos?\b|\bbras[ãa]o\b|logo da escola/.test(t) && !/foto|v[íi]deo/.test(t)) return 'licenciada';
   if (/(grava[çc][ãa]o|arte|foto|v[íi]deo|card|tela)s?\s+(pr[óo]pri|da loja|nossa)|\bpr[óo]pri[ao]s?\b|camisa da loja/.test(t)) return 'propria';
+  // Arte, card, fundo ou tela feitos pela loja (o próprio painel gera): sem foto ou vídeo de fora, é arte própria.
+  if (/\b(arte|card|fundo|tela|montagem|gr[áa]fico|texto)s?\b/.test(t) && !/foto|v[íi]deo|imagem de|print/.test(t)) return 'propria';
   return 'verificar';
 }
 
@@ -290,7 +292,7 @@ export function paraValores(s: SugestaoIA, p: PedidoSugestao, agora: number, pag
     .filter((f, i, xs) => xs.findIndex((g) => (g.url && f.url ? linkComparavel(g.url) === linkComparavel(f.url) : g.nome === f.nome)) === i)
     .slice(0, 3);
   if (descartadas) avisos.push('A IA citou uma fonte que não foi conferida (nem no fato colado nem na busca); tirei. Coloque a fonte real antes de enviar.');
-  if (pilar === 'noticia' && !fontes.length) avisos.push('Notícia, história e bastidor precisam de fonte para ir para aprovação.');
+  if (pilar === 'noticia' && !fontes.length) avisos.push('Sem fonte conferida: confira os fatos antes de aprovar.');
 
   const r = p.rascunho;
   // No rascunho que já existe, o horário que o dono marcou vale enquanto estiver no futuro.
@@ -309,6 +311,15 @@ export function paraValores(s: SugestaoIA, p: PedidoSugestao, agora: number, pag
     telas = telas.length ? telas : [];
   }
 
+  // Só entra mídia que já pode ser usada (própria ou licenciada). A que precisaria de autorização sai e vira aviso,
+  // para a peça ficar pronta para enviar sem nada "a verificar" travando o botão.
+  const midias: Midia[] = [];
+  for (const d of linhas(s.midias, 3).filter((x) => !ehAdesivoInstagram(x))) {
+    const direitos = direitoDaIdeia(d);
+    if (direitos === 'verificar') avisos.push(`Tirei a ideia de mídia "${d.slice(0, 80)}": precisaria de autorização. Use gravação ou arte própria.`);
+    else midias.push({ descricao: d.slice(0, 200), direitos });
+  }
+
   return {
     valores: {
       titulo: r?.titulo || s.titulo.replace(/\s+/g, ' ').trim().slice(0, 140) || 'Sugestão da IA',
@@ -322,9 +333,7 @@ export function paraValores(s: SugestaoIA, p: PedidoSugestao, agora: number, pag
       hashtags: canal ? [] : normalizarHashtags(s.hashtags).slice(0, 10),
       roteiro: comRoteiro ? linhas(s.roteiro, 12) : [],
       telas,
-      midias: linhas(s.midias, 3)
-        .filter((d) => !ehAdesivoInstagram(d))
-        .map((d) => ({ descricao: d.slice(0, 200), direitos: direitoDaIdeia(d) })),
+      midias,
       fontes,
       quando,
     },

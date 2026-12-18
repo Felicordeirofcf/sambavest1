@@ -13,6 +13,8 @@ import { lerConteudo } from '../../../../lib/growth/conteudo';
 import { telasDaPeca } from '../../../../lib/growth/telas';
 import { geraTelas } from '../../../../lib/growth/telasLogica';
 import { avisoStoriesManuais, estadoPublicacao, podePublicarPelaApi } from '../../../../lib/growth/metaPublicar';
+import { autoLigado } from '../../../../lib/growth/metaConexao';
+import { entraNoAutomatico } from '../../../../lib/growth/autoPublicarLogica';
 import { DIREITOS, FORMATOS, PILARES, PLATAFORMAS, QUADROS, avisos, pendenciasParaRevisao, sugerirHashtags, textoParaCopiar } from '../../../../lib/growth/conteudoLogica';
 import { decidirPecaAcao, duplicarPecaAcao, enviarPecaAcao, metricasPecaAcao, publicarAgoraAcao, salvarPecaAcao, statusPecaAcao, sugerirPecaAcao } from '../actions';
 
@@ -72,6 +74,8 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
   const publicacao = await estadoPublicacao();
   const bloqueioApi = podePublicarPelaApi(c);
   const avisoStories = avisoStoriesManuais(c);
+  // As três travas ligadas e formato que a API publica: depois de aprovada, a peça sai sozinha no horário.
+  const sozinho = publicacao.ligada && entraNoAutomatico(c) && (await autoLigado().catch(() => false));
   const sugestoes = sugerirHashtags(c).filter((h) => !texto.toLowerCase().includes(h.toLowerCase()));
 
   return (
@@ -136,16 +140,36 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                     <SugerirIA acao={sugerirPecaAcao} disponivel={iaPronta} aberto peca={c} />
                   </>
                 ) : (
-                  <form action={enviarPecaAcao}>
-                    <input type="hidden" name="id" value={c.id} />
-                    <BotaoEnviando texto="Enviar para aprovação" enviando="Enviando…" className={botaoPrincipal} />
-                  </form>
+                  <>
+                    {alertas.length > 0 && (
+                      <ul className="space-y-1 text-sm text-amber-800">
+                        {alertas.map((a) => (
+                          <li key={a}>• {a}</li>
+                        ))}
+                      </ul>
+                    )}
+                    <form action={enviarPecaAcao}>
+                      <input type="hidden" name="id" value={c.id} />
+                      <BotaoEnviando texto="Enviar para aprovação" enviando="Enviando…" className={botaoPrincipal} />
+                    </form>
+                  </>
                 )}
               </div>
             )}
             {c.status === 'revisao' && (
               <div className="space-y-3">
-                <p className="text-sm text-slate-700">Esperando a sua aprovação. Aprovar libera a peça para você agendar; nada é publicado sozinho.</p>
+                <p className="text-sm text-slate-700">
+                  {sozinho && c.quando
+                    ? `Esperando a sua aprovação. Ao aprovar, o painel publica sozinho em ${quandoLongo(c.quando)}.`
+                    : 'Esperando a sua aprovação. Aprovar libera a peça para você agendar; nada é publicado sozinho.'}
+                </p>
+                {alertas.length > 0 && (
+                  <ul className="space-y-1 text-sm text-amber-800">
+                    {alertas.map((a) => (
+                      <li key={a}>• {a}</li>
+                    ))}
+                  </ul>
+                )}
                 <div className="flex flex-wrap items-end gap-2">
                   <form action={decidirPecaAcao}>
                     <input type="hidden" name="id" value={c.id} />
@@ -167,11 +191,13 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                 <p className="text-sm text-slate-700">
                   {c.formato === 'canal'
                     ? 'Aprovada. O canal do WhatsApp não tem agendamento: copie a mensagem e envie pelo celular no horário, depois marque como publicada.'
-                    : 'Aprovada. Copie o texto abaixo, agende no Planner do Business Suite e marque como programada.'}
+                    : sozinho && c.status === 'aprovado'
+                      ? `Aprovada. O painel publica sozinho ${c.quando ? `em ${quandoLongo(c.quando)}` : 'no horário marcado'}.`
+                      : 'Aprovada. Copie o texto abaixo, agende no Planner do Business Suite e marque como programada.'}
                 </p>
                 {c.formato === 'stories' && avisoStories && <p className="text-sm text-amber-800">{avisoStories}</p>}
                 <div className="flex flex-wrap gap-2">
-                  {c.formato !== 'canal' && <BotaoStatus id={c.id} acao="programar" texto="Já agendei no Business Suite" principal />}
+                  {c.formato !== 'canal' && !sozinho && <BotaoStatus id={c.id} acao="programar" texto="Já agendei no Business Suite" principal />}
                   {c.formato !== 'canal' && (
                     <a href="https://business.facebook.com/latest/content_calendar" target="_blank" rel="noreferrer" className={botaoSecundario}>Abrir o Planner</a>
                   )}
@@ -219,7 +245,7 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
 
           <Cartao titulo={c.formato === 'canal' ? 'Mensagem do canal' : 'Texto para colar'} acao={texto ? <BotaoCopiar texto={texto} className={botaoSecundario} /> : undefined}>
             {texto ? <p className="whitespace-pre-line text-sm text-slate-800">{texto}</p> : <p className="text-sm text-slate-500">Sem texto ainda.</p>}
-            {alertas.length > 0 && (
+            {alertas.length > 0 && c.status !== 'rascunho' && c.status !== 'revisao' && (
               <ul className="mt-3 space-y-1 text-xs text-amber-800">
                 {alertas.map((a) => (
                   <li key={a}>• {a}</li>
