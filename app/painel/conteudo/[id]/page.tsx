@@ -76,6 +76,8 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
   const avisoStories = avisoStoriesManuais(c);
   // As três travas ligadas e formato que a API publica: depois de aprovada, a peça sai sozinha no horário.
   const sozinho = publicacao.ligada && entraNoAutomatico(c) && (await autoLigado().catch(() => false));
+  // Aprovada e na fila da publicação automática: nada de Planner nem botão que tire a peça da fila.
+  const naFila = sozinho && c.status === 'aprovado';
   const sugestoes = sugerirHashtags(c).filter((h) => !texto.toLowerCase().includes(h.toLowerCase()));
 
   return (
@@ -191,17 +193,17 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                 <p className="text-sm text-slate-700">
                   {c.formato === 'canal'
                     ? 'Aprovada. O canal do WhatsApp não tem agendamento: copie a mensagem e envie pelo celular no horário, depois marque como publicada.'
-                    : sozinho && c.status === 'aprovado'
+                    : naFila
                       ? `Aprovada. O painel publica sozinho ${c.quando ? `em ${quandoLongo(c.quando)}` : 'no horário marcado'}.`
                       : 'Aprovada. Copie o texto abaixo, agende no Planner do Business Suite e marque como programada.'}
                 </p>
                 {c.formato === 'stories' && avisoStories && <p className="text-sm text-amber-800">{avisoStories}</p>}
-                <div className="flex flex-wrap gap-2">
-                  {c.formato !== 'canal' && !sozinho && <BotaoStatus id={c.id} acao="programar" texto="Já agendei no Business Suite" principal />}
-                  {c.formato !== 'canal' && (
+                {!naFila && c.formato !== 'canal' && (
+                  <div className="flex flex-wrap gap-2">
+                    <BotaoStatus id={c.id} acao="programar" texto="Já agendei no Business Suite" principal />
                     <a href="https://business.facebook.com/latest/content_calendar" target="_blank" rel="noreferrer" className={botaoSecundario}>Abrir o Planner</a>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             )}
             {c.status === 'programado' && <p className="text-sm text-slate-700">Agendada no Business Suite. Depois que sair, marque como publicada e cole o link do post.</p>}
@@ -219,7 +221,7 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
             )}
             {c.status === 'arquivado' && <BotaoStatus id={c.id} acao="restaurar" texto="Restaurar como rascunho" />}
 
-            {(c.status === 'aprovado' || c.status === 'programado' || c.status === 'falha') && (
+            {!naFila && (c.status === 'aprovado' || c.status === 'programado' || c.status === 'falha') && (
               <form action={statusPecaAcao} className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-4">
                 <input type="hidden" name="id" value={c.id} />
                 <input type="hidden" name="acao" value="publicado" />
