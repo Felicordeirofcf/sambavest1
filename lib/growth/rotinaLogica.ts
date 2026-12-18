@@ -81,6 +81,8 @@ export type Contexto = {
   vendasOntem: { pedidos: number; faturamento: number };
   metaDoDia?: { alvo: number; atual: number };
   automacoes: Automacao[];
+  /** Peças do calendário de conteúdo marcadas para hoje (Sprint 2). */
+  conteudoHoje?: { canal: number; aprovar: number; agendar: number; atrasadas: number };
 };
 
 export type Rotina = {
@@ -207,6 +209,32 @@ export function regrasDoDia(c: Contexto): Base[] {
       prioridade: 'media',
       categoria: 'aprovacao',
       link: '/painel/aprovacoes',
+    });
+  }
+
+  const ch = c.conteudoHoje;
+  if (ch && ch.canal + ch.aprovar + ch.agendar + ch.atrasadas > 0) {
+    const partes: string[] = [];
+    if (ch.canal) partes.push(plural(ch.canal, 'mensagem do canal para mandar', 'mensagens do canal para mandar'));
+    if (ch.aprovar) partes.push(plural(ch.aprovar, 'peça para aprovar', 'peças para aprovar'));
+    if (ch.agendar) partes.push(plural(ch.agendar, 'peça aprovada para agendar', 'peças aprovadas para agendar'));
+    if (ch.atrasadas) partes.push(plural(ch.atrasadas, 'peça atrasada', 'peças atrasadas'));
+    t.push({
+      id: 'conteudo-hoje',
+      titulo: 'Cuidar do conteúdo de hoje',
+      descricao: `Hoje: ${partes.join(', ')}.`,
+      motivo: 'O calendário só funciona se cada peça sair no horário; nada é publicado sozinho.',
+      beneficio: 'Constância no Instagram, no Facebook e no canal do WhatsApp.',
+      instrucoes: [
+        'Abra Conteúdo e veja a semana.',
+        'Aprove ou peça ajuste nas peças em revisão.',
+        'Agende as aprovadas no Meta Business Suite e marque como programadas.',
+        'Mensagens do canal: copie o texto e mande pelo celular, depois marque como publicada.',
+      ],
+      duracaoMin: 5 + ch.canal * 2 + ch.aprovar * 3 + ch.agendar * 4 + ch.atrasadas * 3,
+      prioridade: ch.atrasadas > 0 || ch.canal > 0 ? 'alta' : 'media',
+      categoria: 'eu',
+      link: '/painel/conteudo',
     });
   }
 

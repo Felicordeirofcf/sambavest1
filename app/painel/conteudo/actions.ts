@@ -1,0 +1,215 @@
+'use server';
+
+// Ações do calendário editorial. Todas exigem login e ficam no registro de ações.
+// Nada aqui publica, a não ser "Publicar agora", que só funciona com a integração da Meta ligada
+// (hoje desligada) e numa peça aprovada.
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { exigirLogin } from '../../../lib/painel/auth';
+import { auditar } from '../../../lib/painel/registroAcoes';
+import { decidirAprovacao } from '../../../lib/growth/armazem';
+import {
+  criarPeca,
+  duplicarPeca,
+  editarPeca,
+  enviarParaAprovacao,
+  importarSemana,
+  lerConteudo,
+  mudarStatus,
+  registrarMembros,
+  registrarMetricas,
+} from '../../../lib/growth/conteudo';
+import {
+  ACOES_CONTEUDO,
+  DIREITOS,
+  FORMATOS,
+  PILARES,
+  PLATAFORMAS,
+  QUADROS,
+  STATUS_CONTEUDO,
+  msDoCampo,
+  textoParaCopiar,
+  type AcaoConteudo,
+  type Direito,
+  type EdicaoConteudo,
+  type Fonte,
+  type Formato,
+  type Midia,
+  type Pilar,
+  type Plataforma,
+  type Quadro,
+} from '../../../lib/growth/conteudoLogica';
+import { publicarAgora } from '../../../lib/growth/metaPublicar';
+
+const txt = (f: FormData, k: string) => String(f.get(k) || '').trim();
+const num = (f: FormData, k: string) => {
+  const t = txt(f, k).replace(/\./g, '');
+  return t === '' ? undefined : Number(t);
+};
+
+function voltar(caminho: string, msg: string, tipo: 'ok' | 'erro' = 'ok'): never {
+  revalidatePath('/painel/conteudo');
+  revalidatePath('/painel', 'layout');
+  const sep = caminho.includes('?') ? '&' : '?';
+  redirect(`${caminho}${sep}${tipo}=${encodeURIComponent(msg)}`);
+}
+
+/** Lê os campos do editor (novo ou edição). */
+function lerCampos(f: FormData): EdicaoConteudo {
+  const formato = txt(f, 'formato') as Formato;
+  const pilar = txt(f, 'pilar') as Pilar;
+  const quadro = txt(f, 'quadro') as Quadro;
+  const plataformas = f.getAll('plataformas').map(String).filter((p): p is Plataforma => p in PLATAFORMAS);
+  const midias: Midia[] = [0, 1, 2].map((i) => ({
+    descricao: txt(f, `midia_desc_${i}`),
+    url: txt(f, `midia_url_${i}`) || undefined,
+    direitos: (txt(f, `midia_dir_${i}`) in DIREITOS ? txt(f, `midia_dir_${i}`) : 'verificar') as Direito,
+  }));
+  const fontes: Fonte[] = [0, 1, 2].map((i) => ({ nome: txt(f, `fonte_nome_${i}`), url: txt(f, `fonte_url_${i}`) || undefined, data: txt(f, `fonte_data_${i}`) || undefined }));
+  const quando = txt(f, 'quando');
+  return {
+    titulo: txt(f, 'titulo'),
+    formato: formato in FORMATOS ? formato : undefined,
+    plataformas: formato === 'canal' ? ['canal'] : plataformas,
+    pilar: pilar in PILARES ? pilar : undefined,
+    quadro: quadro in QUADROS ? quadro : undefined,
+    escola: txt(f, 'escola'),
+    produto: txt(f, 'produto'),
+    legenda: String(f.get('legenda') || ''),
+    hashtags: txt(f, 'hashtags').split(/\s+/),
+    roteiro: String(f.get('roteiro') || '').split('\n'),
+    telas: String(f.get('telas') || '').split('\n'),
+    midias,
+    fontes,
+    quando: quando ? msDoCampo(quando) : undefined,
+  };
+}
+
+export async function novaPecaAcao(f: FormData) {
+  await exigirLogin();
+  const c = lerCampos(f);
+  if (txt(f, 'quando') && c.quando === undefined) voltar('/painel/conteudo/novo', 'Horário inválido.', 'erro');
+  const r = await criarPeca({ ...c, titulo: c.titulo || '', formato: c.formato!, pilar: c.pilar!, plataformas: c.plataformas || [], origem: 'painel' });
+  if (!r.ok) voltar('/painel/conteudo/novo', r.erro, 'erro');
+  await auditar('growthConteudo', `criou: ${r.conteudo.titulo}`);
+  voltar(`/painel/conteudo/${r.conteudo.id}`, 'Rascunho criado. Quando estiver pronto, envie para aprovação.');
+}
+
+export async function salvarPecaAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  const c = lerCampos(f);
+  if (txt(f, 'quando') && c.quando === undefined) voltar(`/painel/conteudo/${id}?editar=1`, 'Horário inválido.', 'erro');
+  const antes = await lerConteudo(id);
+  const r = await editarPeca(id, c);
+  if (!r.ok) voltar(`/painel/conteudo/${id}?editar=1`, r.erro, 'erro');
+  await auditar('growthConteudo', `editou: ${r.conteudo.titulo}`);
+  const saiu = antes && antes.status !== 'rascunho' && r.conteudo.status === 'rascunho';
+  voltar(`/painel/conteudo/${id}`, saiu ? 'Salvo. Como mudou depois de enviada, voltou para rascunho: envie de novo para aprovação.' : 'Salvo.');
+}
+
+const fmtQuando = (ms: number) =>
+  new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
+
+export async function enviarPecaAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  const c = await lerConteudo(id);
+  if (!c) voltar('/painel/conteudo', 'Peça não encontrada.', 'erro');
+  const r = await enviarParaAprovacao(id, c.quando ? fmtQuando(c.quando) : 'sem horário');
+  if (!r.ok) voltar(`/painel/conteudo/${id}`, r.erro, 'erro');
+  await auditar('growthConteudoEnviar', r.conteudo.titulo);
+  voltar(`/painel/conteudo/${id}`, 'Enviada para aprovação. Você pode decidir aqui mesmo ou na Central de aprovações.');
+}
+
+/** Aprovar ou pedir ajuste direto da peça. A decisão fica registrada no pedido da Central. */
+export async function decidirPecaAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  const acao = txt(f, 'acao');
+  if (acao !== 'aprovar' && acao !== 'nova_versao' && acao !== 'recusar') voltar(`/painel/conteudo/${id}`, 'Ação desconhecida.', 'erro');
+  const c = await lerConteudo(id);
+  if (!c || c.status !== 'revisao' || !c.aprovacaoId) voltar(`/painel/conteudo/${id}`, 'Esta peça não está esperando aprovação.', 'erro');
+  const nota = txt(f, 'nota');
+  if (acao === 'nova_versao' && !nota) voltar(`/painel/conteudo/${id}`, 'Escreva o que precisa mudar.', 'erro');
+  const r = await decidirAprovacao(c.aprovacaoId, acao, { nota });
+  if (!r.ok) voltar(`/painel/conteudo/${id}`, r.erro, 'erro');
+  await auditar('growthConteudoDecidir', `${acao}: ${c.titulo}`);
+  const msg = acao === 'aprovar' ? 'Aprovada. Agora é agendar no Business Suite e marcar como programada.' : acao === 'recusar' ? 'Recusada. A peça voltou para rascunho.' : 'Pedido de ajuste registrado. A peça voltou para rascunho.';
+  voltar(`/painel/conteudo/${id}`, msg);
+}
+
+const MSG_STATUS: Partial<Record<AcaoConteudo, string>> = {
+  programar: 'Marcada como programada.',
+  publicado: 'Marcada como publicada.',
+  falhou: 'Marcada como falha. Dá para programar de novo.',
+  arquivar: 'Arquivada.',
+  restaurar: 'Restaurada como rascunho.',
+  voltar_rascunho: 'Voltou para rascunho.',
+};
+
+export async function statusPecaAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  const acao = txt(f, 'acao') as AcaoConteudo;
+  if (!ACOES_CONTEUDO.includes(acao) || acao === 'enviar') voltar(`/painel/conteudo/${id}`, 'Ação desconhecida.', 'erro');
+  const r = await mudarStatus(id, acao as Exclude<AcaoConteudo, 'enviar'>, { link: txt(f, 'link') || undefined, nota: txt(f, 'nota') || undefined });
+  if (!r.ok) voltar(`/painel/conteudo/${id}`, r.erro, 'erro');
+  await auditar('growthConteudo', `${STATUS_CONTEUDO[r.conteudo.status]}: ${r.conteudo.titulo}`);
+  voltar(acao === 'arquivar' ? '/painel/conteudo' : `/painel/conteudo/${id}`, MSG_STATUS[acao] || 'Pronto.');
+}
+
+export async function metricasPecaAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  const r = await registrarMetricas(id, { visualizacoes: num(f, 'visualizacoes'), interacoes: num(f, 'interacoes'), seguidores: num(f, 'seguidores'), cliques: num(f, 'cliques') });
+  if (!r.ok) voltar(`/painel/conteudo/${id}`, r.erro, 'erro');
+  await auditar('growthConteudo', `métricas: ${r.conteudo.titulo}`);
+  voltar(`/painel/conteudo/${id}`, 'Métricas salvas.');
+}
+
+export async function duplicarPecaAcao(f: FormData) {
+  await exigirLogin();
+  const r = await duplicarPeca(txt(f, 'id'));
+  if (!r.ok) voltar('/painel/conteudo', r.erro, 'erro');
+  await auditar('growthConteudo', `duplicou: ${r.conteudo.titulo}`);
+  voltar(`/painel/conteudo/${r.conteudo.id}?editar=1`, 'Cópia criada como rascunho, sem horário.');
+}
+
+export async function importarSemanaAcao() {
+  await exigirLogin();
+  const r = await importarSemana();
+  await auditar('growthConteudoImportar', `semana 19-25/12: ${r.criadas} novas`);
+  voltar(
+    '/painel/conteudo?ver=mes&semana=2026-12-19',
+    r.criadas ? `${r.criadas} peças da semana de 19 a 25/12 entraram como rascunho.${r.jaTinha ? ` ${r.jaTinha} já estavam no calendário.` : ''}` : 'A semana de 19 a 25/12 já estava no calendário.'
+  );
+}
+
+export async function publicarAgoraAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  const c = await lerConteudo(id);
+  if (!c) voltar('/painel/conteudo', 'Peça não encontrada.', 'erro');
+  const r = await publicarAgora(c, textoParaCopiar(c));
+  if (r.ok.length && !r.falhas.length) {
+    await mudarStatus(id, 'publicado');
+    await auditar('growthConteudoPublicar', `${c.titulo}: ${r.ok.join(', ')}`);
+    voltar(`/painel/conteudo/${id}`, `Publicada em ${r.ok.map((p) => PLATAFORMAS[p]).join(' e ')}.`);
+  }
+  if (r.ok.length) {
+    await auditar('growthConteudoPublicar', `${c.titulo}: ok ${r.ok.join(', ')}; falhou ${r.falhas.map((x) => x.plataforma).join(', ')}`);
+    voltar(`/painel/conteudo/${id}`, `Publicada em ${r.ok.map((p) => PLATAFORMAS[p]).join(' e ')}, mas falhou em ${r.falhas.map((x) => `${PLATAFORMAS[x.plataforma]} (${x.erro})`).join('; ')}.`, 'erro');
+  }
+  if (c.status === 'programado') await mudarStatus(id, 'falhou');
+  voltar(`/painel/conteudo/${id}`, r.falhas[0]?.erro || 'Não publiquei.', 'erro');
+}
+
+export async function membrosCanalAcao(f: FormData) {
+  await exigirLogin();
+  const n = num(f, 'membros');
+  const erro = await registrarMembros(n === undefined ? NaN : n);
+  if (erro) voltar('/painel/conteudo/links', erro, 'erro');
+  await auditar('growthCanalMembros', String(n));
+  voltar('/painel/conteudo/links', 'Número de membros salvo.');
+}

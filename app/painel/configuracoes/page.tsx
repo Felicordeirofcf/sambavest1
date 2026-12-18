@@ -68,6 +68,12 @@ const NOME_ACAO: Record<string, string> = {
   growthAplicarFalhou: 'Falhou ao aplicar um pedido aprovado',
   growthDesfazer: 'Desfez uma mudança aprovada',
   growthAutonomia: 'Mudou o nível de autonomia',
+  growthConteudo: 'Mexeu numa peça do calendário',
+  growthConteudoEnviar: 'Enviou uma peça para aprovação',
+  growthConteudoDecidir: 'Decidiu uma peça do calendário',
+  growthConteudoImportar: 'Importou peças para o calendário',
+  growthConteudoPublicar: 'Publicou uma peça pela Meta',
+  growthCanalMembros: 'Atualizou os membros do canal',
 };
 
 const quandoTexto = (ms: number, agora: number) => {

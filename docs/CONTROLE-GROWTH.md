@@ -1,14 +1,15 @@
 # Controle do projeto Samba Vest Growth
 
 Documento de controle pedido na seção 4 do "Projeto Master". Atualizar a cada entrega.
-Última atualização: 18/12/2026 (Sprint 1, branch `growth/sprint1-fundacao`).
+Última atualização: 18/12/2026 (Sprint 2, branch `growth/sprint2-social`).
 
 ## Situação geral
 
 | Sprint | Escopo | Situação |
 | --- | --- | --- |
-| 1 | Auditoria, painel reorganizado, Central de comando, Minha rotina, Metas, Central de aprovações, gargalos de conversão | Pronto na branch, esperando o sim para produção |
-| 2 a 6 | Social, News, Club, Instagram → loja, conteúdo, relatórios | Não iniciados |
+| 1 | Auditoria, painel reorganizado, Central de comando, Minha rotina, Metas, Central de aprovações, gargalos de conversão | Em produção (PR 188) |
+| 2 | Social: calendário editorial, Instagram Studio sem API, canal do WhatsApp, origem das vendas, Central social | Pronto na branch, esperando o sim para produção |
+| 3 a 6 | News, Club, Instagram → loja, relatórios | Não iniciados |
 
 ## Auditoria (o que já existia e continua funcionando)
 
@@ -43,6 +44,21 @@ Achados da auditoria:
 
 Cada tela exige login (`exigirLogin`), grava no registro de ações (`auditar`) e mostra um aviso quando uma fonte falha, sem inventar número.
 
+## Módulos novos (Sprint 2: Social)
+
+| Módulo | Tela | Backend / dados | Testes | Situação |
+| --- | --- | --- | --- | --- |
+| Calendário editorial | `/painel/conteudo` (semana, mês, filtros por plataforma, formato, pilar, escola e status) | `conteudoLogica.ts`, `conteudo.ts`, KV `growth:conteudo` | `tests/conteudo.test.ts` | Pronto |
+| Instagram Studio (sem API) | `/painel/conteudo/[id]` e `/novo`: legenda, hashtags, roteiro, telas do carrossel, mídias com direitos, fontes, texto para copiar, avisos | `conteudoLogica.ts` (`pendenciasParaRevisao`, `avisos`) | idem | Pronto |
+| Aprovação editorial | peça + Central de aprovações | pedido `conteudo:<id>:v<n>`, sincronização ao listar | idem | Pronto |
+| Planilha para agendar | `/painel/conteudo/exportar` (CSV) | `paraCsv` | idem | Pronto |
+| Semana 19 a 25/12 | botão na tela de Conteúdo | `conteudoSemente.ts` (31 peças, idempotente) | idem | Pronto (o Felipe decide quando trazer) |
+| Canal do WhatsApp | `/painel/conteudo/links` | membros manuais `growth:canal:membros`, cliques `/ir/canal` em `growth:cliques:*` | idem | Pronto (envio manual) |
+| Rastreamento de origem | `/painel/conteudo/links` | links com UTM, vendas pagas por origem (pedidos do WooCommerce) | idem | Pronto |
+| Conteúdo de hoje na Minha Rotina | `/painel/rotina` | `resumoDoDia`, regra `conteudo-hoje` | `tests/rotina.test.ts` | Pronto |
+| Publicação automática | botão "Publicar agora" na peça aprovada | `metaPublicar.ts`, chave `SOCIAL_PUBLICAR` | tsc | Desligada: aguardando app da Meta |
+| Central social (comentários e mensagens) | `/painel/conteudo/links` | nenhum | — | Aguardando integração (alternativa: caixa de entrada do Business Suite) |
+
 ## Indicadores (seção 7)
 
 | Indicador | De onde vem | Situação |
@@ -54,7 +70,10 @@ Cada tela exige login (`exigirLogin`), grava no registro de ações (`auditar`) 
 | CAC | Gasto ÷ todos os pedidos pagos (inclui orgânicos) | Aproximado, marcado assim na tela |
 | Estoque | Bling / WooCommerce | Real |
 | Vendas recuperadas | Carrinho abandonado existente | Real |
-| Crescimento de redes, canal do WhatsApp, vendas orgânicas por canal | Sem integração | Aguardando integração: meta manual em Metas |
+| Membros do canal do WhatsApp | Número digitado pelo Felipe | Manual, com data |
+| Cliques nos links do canal | `/ir/canal` por origem | Real (clique, não membro) |
+| Vendas por origem | UTM guardada no pedido | Real para pedidos com link marcado; o resto aparece como "sem origem" |
+| Alcance, curtidas, seguidores por post | Sem integração | Digitado pelo Felipe na peça publicada; API aguardando app da Meta |
 
 ## Dependências e pendências
 
@@ -69,6 +88,13 @@ Cada tela exige login (`exigirLogin`), grava no registro de ações (`auditar`) 
 3. **Aprovar aplica a mudança:** pedido do Felipe em 18/12 ("quero que faca com que ele mude automatico"). Só o limite do frete grátis; publicar depende de um novo sim dele.
 3. **Níveis de autonomia:** a tela guarda o nível escolhido por módulo (teto 2, rotina até 3), mas nenhuma ação automática nova foi ligada. Ligar qualquer execução automática é uma entrega futura com autorização.
 4. Nada desta sprint altera preço, cupom, anúncio, campanha, orçamento ou envio em massa.
+
+## Decisões da Sprint 2 que exigem autorização do Felipe
+
+1. **Publicar a Sprint 2 em produção** (merge na main → Vercel).
+2. **Criar o app da Meta e pedir as permissões** `instagram_basic`, `instagram_content_publish`, `pages_manage_posts`, `pages_read_engagement` (publicar) e `instagram_manage_comments`, `instagram_manage_messages`, `pages_messaging` (Central social). Inclui App Review e um token de página guardado como variável de ambiente.
+3. **Ligar `SOCIAL_PUBLICAR`** depois disso. Mesmo ligada, só peça aprovada e só pelo botão.
+4. Achado: o documento de diagnóstico chama 19/12/2026 de sexta, mas é sábado (todos os dias da semana estão um dia adiantados). As peças ficaram nas datas do documento.
 
 ## Segurança e reversão
 

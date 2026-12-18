@@ -17,6 +17,8 @@ import { listarAprovacoes, listarMetas } from './armazem';
 import type { Funil, PedidoFrete } from './comandoLogica';
 import { intervaloMeta, type Meta, type PeriodoMeta, type ValoresPeriodo } from './metasLogica';
 import type { Automacao, Contexto } from './rotinaLogica';
+import { listarConteudo } from './conteudo';
+import { resumoDoDia } from './conteudoLogica';
 
 const DIA = 86_400_000;
 
@@ -74,6 +76,7 @@ export type Estado = {
   /** Limite do frete grátis em vigor (configuração aprovada, ou o padrão do código). */
   limiteFrete: number;
   automacoes: Automacao[];
+  conteudoHoje?: Contexto['conteudoHoje'];
 };
 
 export async function lerEstado(agora = Date.now()): Promise<Estado> {
@@ -81,7 +84,7 @@ export async function lerEstado(agora = Date.now()): Promise<Estado> {
   const dia = diaLocal(agora);
   const dias7 = Array.from({ length: 7 }, (_, i) => diaLocal(agora - i * DIA));
   // Tudo ao mesmo tempo: antes os pedidos vinham primeiro e o resto esperava por eles.
-  const [pedidos, estoque, conversas, carrinhos, espera, aprovacoes, metas, limiteFrete, funilSite, anunciosTotais] = await Promise.all([
+  const [pedidos, estoque, conversas, carrinhos, espera, aprovacoes, metas, limiteFrete, funilSite, anunciosTotais, conteudo] = await Promise.all([
     tentar('Pedidos', falhas, () => pedidosRecentes(60, { rapido: true }), [] as PedidoResumo[]),
     tentar('Estoque', falhas, () => lerEstoque({ rapido: true }), null as LinhaEstoque[] | null),
     tentar('WhatsApp', falhas, () => listarConversas(100), []),
@@ -103,6 +106,7 @@ export async function lerEstado(agora = Date.now()): Promise<Estado> {
           null
         )
       : Promise.resolve(null),
+    tentar('Conteúdo', falhas, () => listarConteudo(), null as Awaited<ReturnType<typeof listarConteudo>> | null),
   ]);
 
   const int = (p: PeriodoMeta) => intervaloMeta(p, agora);
@@ -192,6 +196,7 @@ export async function lerEstado(agora = Date.now()): Promise<Estado> {
     quaseFreteGratis,
     limiteFrete,
     automacoes,
+    conteudoHoje: conteudo ? resumoDoDia(conteudo, agora) : undefined,
   };
 }
 
@@ -218,6 +223,7 @@ export function contextoDaRotina(e: Estado): Contexto {
     vendasOntem: { pedidos: e.ontem.pedidos, faturamento: e.ontem.faturamento },
     metaDoDia: metaDia ? { alvo: metaDia.alvo, atual: e.hoje.faturamento } : undefined,
     automacoes: e.automacoes,
+    conteudoHoje: e.conteudoHoje,
   };
 }
 

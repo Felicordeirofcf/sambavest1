@@ -113,3 +113,12 @@ test('validação do perfil', () => {
   assert.match(validarPerfil({ ...perfil, horaFim: '09:00' }) || '', /depois/);
   assert.match(validarPerfil({ ...perfil, minutosPorDia: 5 }) || '', /15 min/);
 });
+
+test('conteúdo do dia vira tarefa só quando há peça', () => {
+  assert.ok(!regrasDoDia(ctx()).some((x) => x.id === 'conteudo-hoje'));
+  assert.ok(!regrasDoDia(ctx({ conteudoHoje: { canal: 0, aprovar: 0, agendar: 0, atrasadas: 0 } })).some((x) => x.id === 'conteudo-hoje'));
+  const t = regrasDoDia(ctx({ conteudoHoje: { canal: 2, aprovar: 1, agendar: 0, atrasadas: 0 } })).find((x) => x.id === 'conteudo-hoje')!;
+  assert.ok(t.descricao.includes('2 mensagens do canal'));
+  assert.equal(t.prioridade, 'alta');
+  assert.equal(t.link, '/painel/conteudo');
+});

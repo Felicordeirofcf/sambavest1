@@ -189,6 +189,9 @@ function PedidoCard({ a, amanha }: { a: Aprovacao; amanha: string }) {
         <span className="text-xs text-slate-400">· {a.origem === 'sistema' ? 'sugerido pelo sistema' : 'criado por você'} em {quando(a.criadaEm)}</span>
       </div>
       <p className="mt-1.5 font-semibold text-slate-900">{a.titulo}</p>
+      {a.chave?.startsWith('conteudo:') && (
+        <a href={`/painel/conteudo/${a.chave.split(':')[1]}`} className="mt-0.5 inline-block text-xs font-semibold text-sky-700 underline">Abrir a peça no calendário</a>
+      )}
       <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{a.descricao}</p>
       {a.motivo && <p className="mt-2 text-sm text-slate-600"><span className="font-semibold text-slate-700">Por quê: </span>{a.motivo}</p>}
       {a.impacto && <p className="mt-1 whitespace-pre-line text-sm text-slate-600"><span className="font-semibold text-slate-700">Efeito esperado: </span>{a.impacto}</p>}
