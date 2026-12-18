@@ -6,10 +6,12 @@
 //   2. a chave geral SOCIAL_PUBLICAR=true na Vercel (desligar é tirar a variável: para tudo na hora).
 //
 // Só peça aprovada publica. Publicar no horário sozinho é outra chave, no painel (autoPublicar.ts).
-// Carrossel e post sem link de mídia usam as imagens geradas pelo painel (telas.ts).
+// Carrossel, post e stories sem link de mídia usam as imagens geradas pelo painel (telas.ts).
+// Stories: a API não põe figurinha; a tela com enquete, caixinha ou link fica para ele postar.
 import type { Conteudo, Plataforma } from './conteudoLogica';
 import { credenciais, VERSAO_GRAPH } from './metaConexao';
 import { enderecoPublico, telasDaPeca } from './telas';
+import { listaTelas, MAX_TELAS_STORIES, ordemStories } from './telasLogica';
 
 export type EstadoPublicacao = { ligada: boolean; faltando: string[]; conectada: boolean };
 
@@ -27,22 +29,44 @@ export function midiasParaPublicar(c: Conteudo): string[] {
   const proprias = c.midias.map((m) => m.url).filter((u): u is string => !!u);
   if (proprias.length) return proprias;
   if (c.formato === 'carrossel' || c.formato === 'post') return telasDaPeca(c).caminhos.map(enderecoPublico);
+  if (c.formato === 'stories') {
+    const t = telasDaPeca(c);
+    const { automaticas } = ordemStories(t.telas);
+    return automaticas.map((n) => t.caminhos[n - 1]).filter(Boolean).map(enderecoPublico);
+  }
   return [];
 }
 
-/** O que a API aceita publicar desta peça. Stories e mensagem do canal ficam no manual. */
+/** Stories gerados pelo painel com figurinha: telas que ficam para ele postar pelo Instagram. */
+export function storiesManuais(c: Conteudo): number[] {
+  if (c.formato !== 'stories' || c.midias.some((m) => m.url)) return [];
+  return ordemStories(telasDaPeca(c).telas).manuais;
+}
+
+export function avisoStoriesManuais(c: Conteudo): string | undefined {
+  const m = storiesManuais(c);
+  if (!m.length) return undefined;
+  return m.length === 1 ? `A tela ${m[0]} tem figurinha: poste pelo Instagram, logo depois das outras.` : `As telas ${listaTelas(m)} têm figurinha: poste pelo Instagram, logo depois das outras.`;
+}
+
+/** O que a API aceita publicar desta peça. Mensagem do canal fica no manual. */
 export function podePublicarPelaApi(c: Conteudo): string | null {
   if (c.status !== 'aprovado' && c.status !== 'programado' && c.status !== 'falha') return 'Só peça aprovada pode ser publicada.';
   if (c.formato === 'canal') return 'O canal do WhatsApp não tem API de publicação: envie pelo celular.';
-  if (c.formato === 'stories') return 'Stories com enquete, pergunta ou link ficam no agendamento manual do Business Suite.';
   if (c.midias.some((m) => m.direitos === 'verificar')) return 'Há mídia com direitos a verificar.';
+  if (c.formato === 'stories' && !c.midias.some((m) => m.url)) {
+    const t = telasDaPeca(c);
+    if (!t.caminhos.length) return t.motivo ?? 'Defina PAINEL_SENHA na Vercel para gerar as imagens.';
+    const erro = ordemStories(t.telas).erro;
+    if (erro) return erro;
+  }
   const urls = midiasParaPublicar(c);
   if (!urls.length) return c.formato === 'reel' ? 'Falta o link público (https) do vídeo do reel.' : 'Falta o link público (https) da imagem.';
   if (c.formato === 'carrossel' && urls.length < 2) return 'Carrossel pela API precisa de 2 ou mais imagens.';
   return null;
 }
 
-type Resposta = { id?: string; status_code?: string; error?: { message?: string; code?: number } };
+type Resposta = { id?: string; post_id?: string; status_code?: string; error?: { message?: string; code?: number } };
 
 let tokenAtual = '';
 
@@ -80,6 +104,7 @@ async function esperarContainer(id: string) {
 
 async function publicarInstagram(c: Conteudo, legenda: string, ig: string, urls: string[]): Promise<string> {
   const video = (u: string) => /\.(mp4|mov)(\?|$)/i.test(u);
+  if (c.formato === 'stories') return publicarStoriesInstagram(ig, urls);
   let container: string;
   if (c.formato === 'carrossel') {
     const filhos: string[] = [];
@@ -97,6 +122,41 @@ async function publicarInstagram(c: Conteudo, legenda: string, ig: string, urls:
   }
   const pub = await graph(`${ig}/media_publish`, { creation_id: container });
   return pub.id!;
+}
+
+/** Cada story é um post à parte e sai na ordem publicada. Se um falhar no meio, diz quantos já saíram. */
+async function emSequencia(urls: string[], um: (u: string) => Promise<string>): Promise<string> {
+  const lista = urls.slice(0, MAX_TELAS_STORIES);
+  let ultimo = '';
+  for (let i = 0; i < lista.length; i++) {
+    try {
+      ultimo = await um(lista[i]);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (!i) throw e;
+      throw new Error(`saíram ${i} de ${lista.length} stories e parou no ${i + 1} (${msg}). Poste o resto pelo Instagram; publicar de novo repetiria os que já saíram`);
+    }
+  }
+  return ultimo;
+}
+
+async function publicarStoriesInstagram(ig: string, urls: string[]): Promise<string> {
+  return emSequencia(urls, async (u) => {
+    const video = /\.(mp4|mov)(\?|$)/i.test(u);
+    const r = await graph(`${ig}/media`, video ? { media_type: 'STORIES', video_url: u } : { media_type: 'STORIES', image_url: u });
+    if (video) await esperarContainer(r.id!);
+    return (await graph(`${ig}/media_publish`, { creation_id: r.id! })).id!;
+  });
+}
+
+/** Story da Página: sobe a foto sem publicar e publica como story (photo_stories). */
+async function publicarStoriesFacebook(pagina: string, urls: string[]): Promise<string> {
+  return emSequencia(urls, async (u) => {
+    if (/\.(mp4|mov)(\?|$)/i.test(u)) throw new Error('story em vídeo na Página ainda não sai pelo painel');
+    const foto = await graph(`${pagina}/photos`, { url: u, published: 'false' });
+    const r = await graph(`${pagina}/photo_stories`, { photo_id: foto.id! });
+    return r.post_id || r.id || '';
+  });
 }
 
 async function publicarFacebook(legenda: string, pagina: string, urls: string[]): Promise<string> {
@@ -130,7 +190,8 @@ export async function publicarAgora(c: Conteudo, legenda: string): Promise<{ ok:
         await publicarInstagram(c, legenda, cred.igId, urls);
       } else if (p === 'facebook') {
         if (!cred.paginaId) throw new Error('nenhuma Página na conexão');
-        await publicarFacebook(legenda, cred.paginaId, urls);
+        if (c.formato === 'stories') await publicarStoriesFacebook(cred.paginaId, urls);
+        else await publicarFacebook(legenda, cred.paginaId, urls);
       } else continue;
       ok.push(p);
     } catch (e) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { interpretarTela, interpretarStory, planejarTelas, textoFonte, geraTelas } from '../lib/growth/telasLogica.ts';
+import { listaTelas, ordemStories, interpretarTela, interpretarStory, planejarTelas, textoFonte, geraTelas } from '../lib/growth/telasLogica.ts';
 import { assinarTela, conferirTela, caminhoTela } from '../lib/growth/midiaAssinatura.ts';
 
 test('linha com dia e escolas vira título e lista', () => {
@@ -90,4 +90,21 @@ test('planejarTelas de stories usa a sequência dos stories, até 10', () => {
   assert.ok(planejarTelas({ ...base, formato: 'stories', roteiro: [] }).motivo);
   assert.equal(planejarTelas({ ...base, formato: 'stories', roteiro: ['Tela 1: oi', 'Tela 2: tchau'] }).telas.length, 2);
   assert.equal(planejarTelas({ ...base, formato: 'stories', roteiro: Array(14).fill('a') }).telas.length, 10);
+});
+
+test('ordemStories: figurinha no fim fica manual, o resto sai pela API', () => {
+  const e = { adesivo: { tipo: 'enquete' as const, opcoes: [] } };
+  const r = ordemStories([{}, {}, {}, e, { adesivo: { tipo: 'pergunta' as const, opcoes: [] } }]);
+  assert.deepEqual(r.automaticas, [1, 2, 3]);
+  assert.deepEqual(r.manuais, [4, 5]);
+  assert.equal(r.erro, undefined);
+  assert.equal(listaTelas(r.manuais), '4 e 5');
+  assert.equal(listaTelas([5, 6, 7]), '5, 6 e 7');
+});
+
+test('ordemStories: figurinha no meio ou só figurinha bloqueia', () => {
+  const e = { adesivo: { tipo: 'enquete' as const, opcoes: [] } };
+  assert.match(ordemStories([{}, e, {}]).erro!, /tela 2 tem enquete/);
+  assert.match(ordemStories([e]).erro!, /Todas as telas/);
+  assert.match(ordemStories([]).erro!, /sequência/);
 });

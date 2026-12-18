@@ -7,7 +7,7 @@ import type { Conteudo } from './conteudoLogica';
 
 export const JANELA_MS = 3 * 60 * 60 * 1000;
 export const MAX_POR_RODADA = 3;
-const FORMATOS_API = new Set(['carrossel', 'post', 'reel']);
+const FORMATOS_API = new Set(['carrossel', 'post', 'reel', 'stories']);
 
 export function pecasNaHora(lista: Conteudo[], agora: number): Conteudo[] {
   return lista

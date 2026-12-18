@@ -134,6 +134,7 @@ Por formato:
 - Carrossel: 4 a 8 telas, uma linha curta cada. "Chamada: Título" destaca uma chamada acima do título; "Pergunta? frase de apoio" divide em título e apoio; " · " separa os itens de uma lista. Sem emojis nas telas.
 - Post: 1 tela (a arte), no mesmo padrão.
 - Reel e stories: 4 a 8 passos de roteiro, um por item, dizendo o que aparece e o que se fala; telas vazio.
+- Stories: enquete, caixinha, link ou outra figurinha do Instagram vão só nos últimos passos da sequência, nunca no meio (o painel publica sozinho os anteriores e essas ele posta à mão, depois).
 - Mensagem do canal (WhatsApp): só a legenda, curta; hashtags, telas e roteiro vazios.
 
 Horário: sugira dia e hora em Brasília nos próximos 7 dias, depois de "agora", sem repetir um horário já ocupado em "ja_no_calendario". Horários que costumam funcionar: 12:00, 18:30 e 20:00.

@@ -50,7 +50,7 @@ test('só sai peça aprovada, com horário que já chegou e dentro da janela', (
     peca({ titulo: 'stories', formato: 'stories' }),
     peca({ titulo: 'canal', formato: 'canal', plataformas: ['canal'] as Conteudo['plataformas'] }),
   ];
-  assert.deepEqual(pecasNaHora(lista, agora).map((c) => c.titulo), ['ok']);
+  assert.deepEqual(pecasNaHora(lista, agora).map((c) => c.titulo), ['ok', 'stories']);
 });
 
 test('no máximo algumas por rodada, a mais antiga primeiro', () => {
