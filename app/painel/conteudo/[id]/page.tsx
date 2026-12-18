@@ -9,6 +9,10 @@ import { SugerirIA } from '../../../../components/growth/SugerirIA';
 import { iaSugestaoDisponivel, lerSugestao } from '../../../../lib/growth/sugerirIA';
 import { Titulo, botaoPrincipal, botaoSecundario, campo } from '../../../../components/growth/partes';
 import { exigirLogin } from '../../../../lib/painel/auth';
+import { modoTeste } from '../../../../lib/automacao/config';
+import { listarEscolas } from '../../../../lib/growth/escolas';
+import { acharEscola } from '../../../../lib/growth/escolasLogica';
+import { QuadroCortes, QuadroFormatos, QuadroModalidade, QuadroQualidade } from './Etapa23';
 import { lerConteudo } from '../../../../lib/growth/conteudo';
 import { telasDaPeca } from '../../../../lib/growth/telas';
 import { geraTelas, reelComImagem } from '../../../../lib/growth/telasLogica';
@@ -61,6 +65,10 @@ const ROTULO_HISTORICO: Record<string, string> = {
   video_falhou: 'Vídeo falhou',
   imagem_pedida: 'Gerou imagens',
   publicar_como: 'Escolheu como sai',
+  cortes_pedidos: 'Pediu cortes ao motor',
+  cortes_gerando: 'Motor começou a transcrever',
+  cortes_prontos: 'Cortes sugeridos',
+  cortes_falhou: 'Cortes falharam',
 };
 
 function BotaoPeca({ id, acao, texto, enviando, principal, extra }: { id: string; acao: (f: FormData) => Promise<void>; texto: string; enviando: string; principal?: boolean; extra?: Record<string, string> }) {
@@ -120,6 +128,9 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
   const sozinho = publicacao.ligada && entraNoAutomatico(c) && (await autoLigado().catch(() => false));
   // Aprovada e na fila da publicação automática: nada de Planner nem botão que tire a peça da fila.
   const naFila = sozinho && c.status === 'aprovado';
+  // Etapas 2 e 3: por enquanto só na cópia de testes.
+  const teste = modoTeste();
+  const escolaNaBiblioteca = teste && c.escola ? !!acharEscola(await listarEscolas().catch(() => []), c.escola) : undefined;
   const sugestoes = sugerirHashtags(c).filter((h) => !texto.toLowerCase().includes(h.toLowerCase()));
 
   return (
@@ -354,6 +365,10 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
             </Cartao>
           )}
 
+          {teste && <QuadroModalidade c={c} agora={agora} />}
+          {teste && <QuadroQualidade c={c} agora={agora} escolaNaBiblioteca={escolaNaBiblioteca} />}
+          {teste && <QuadroCortes c={c} />}
+
           <Cartao titulo={c.formato === 'canal' ? 'Mensagem do canal' : 'Texto para colar'} acao={texto ? <BotaoCopiar texto={texto} className={botaoSecundario} /> : undefined}>
             {texto ? <p className="whitespace-pre-line text-sm text-slate-800">{texto}</p> : <p className="text-sm text-slate-500">Sem texto ainda.</p>}
             {alertas.length > 0 && c.status !== 'rascunho' && c.status !== 'revisao' && (
@@ -436,6 +451,8 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
             </Cartao>
             </div>
           )}
+
+          {teste && <QuadroFormatos c={c} />}
 
           <Cartao titulo="Detalhes">
             <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
