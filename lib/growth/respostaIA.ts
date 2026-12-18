@@ -28,21 +28,36 @@ export async function sugerirResposta(c: ComentarioParaIA, agora = Date.now()): 
   const modelo = modeloSugestao();
   const client = new Anthropic({ apiKey: config.whatsapp.ia.chave, timeout: 50_000, maxRetries: 1 });
   let entregue: unknown;
+  // Claude Opus 5.5 recusa tool_choice forçado (400): vai em "auto" com strict e, se a IA responder
+  // sem a ferramenta, pede uma vez de novo.
+  const tools: Anthropic.Tool[] = [{ name: FERRAMENTA, description: 'Entrega a resposta sugerida para o dono revisar. Chame uma única vez.', input_schema: esquema(), strict: true }];
+  const messages: Anthropic.MessageParam[] = [{ role: 'user', content: montarPedidoResposta(c) }];
   try {
-    const r = await client.messages.create({
-      model: modelo,
-      max_tokens: 2000,
-      system: SISTEMA_RESPOSTA,
-      tools: [{ name: FERRAMENTA, description: 'Entrega a resposta sugerida para o dono revisar.', input_schema: esquema(), strict: true }],
-      tool_choice: { type: 'tool', name: FERRAMENTA },
-      messages: [{ role: 'user', content: montarPedidoResposta(c) }],
-    });
-    if (r.stop_reason === 'refusal') return { ok: false, erro: 'A IA não quis sugerir resposta para este comentário. Escreva a sua.' };
-    entregue = r.content.find((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use' && b.name === FERRAMENTA)?.input;
+    for (let volta = 0; volta < 2 && entregue === undefined; volta++) {
+      const r = await client.messages.create({
+        model: modelo,
+        max_tokens: 4000,
+        system: SISTEMA_RESPOSTA,
+        tools,
+        tool_choice: { type: 'auto' },
+        messages,
+        output_config: { effort: 'low' },
+      });
+      if (r.stop_reason === 'refusal') return { ok: false, erro: 'A IA não quis sugerir resposta para este comentário. Escreva a sua.' };
+      entregue = r.content.find((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use' && b.name === FERRAMENTA)?.input;
+      if (entregue === undefined) {
+        messages.push({ role: 'assistant', content: r.content });
+        messages.push({ role: 'user', content: `Entregue agora a resposta chamando a ferramenta ${FERRAMENTA}.` });
+      }
+    }
   } catch (e) {
     if (e instanceof Anthropic.APIConnectionTimeoutError) return { ok: false, erro: 'A IA demorou demais. Tente de novo.' };
     if (e instanceof Anthropic.RateLimitError) return { ok: false, erro: 'Muitos pedidos à IA agora. Espere um minuto e tente de novo.' };
-    if (e instanceof Anthropic.APIError) return { ok: false, erro: `A IA não respondeu (${e.status ?? 'erro'}). Tente de novo.` };
+    if (e instanceof Anthropic.APIError) {
+      // O motivo fica nos logs da Vercel para o próximo diagnóstico.
+      console.error('[social] IA da resposta falhou', e.status, e.message);
+      return { ok: false, erro: `A IA não respondeu (${e.status ?? 'erro'}). Tente de novo.` };
+    }
     throw e;
   }
   const lida = RespostaIA.safeParse(entregue);
