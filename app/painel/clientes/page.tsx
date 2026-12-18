@@ -18,7 +18,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
   let erro = '';
   let base: ReturnType<typeof clientes> = [];
   try {
-    base = clientes(await pedidosRecentes(365));
+    base = clientes(await pedidosRecentes(365, { rapido: true }));
   } catch (e) {
     erro = (e as Error).message;
   }

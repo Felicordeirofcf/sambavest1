@@ -18,7 +18,7 @@ export default async function Cliente({
   await exigirLogin();
   const chave = decodeURIComponent((await params).chave);
   const { ok, erro } = await searchParams;
-  const c = clientes(await pedidosRecentes(365)).find((x) => x.chave === chave);
+  const c = clientes(await pedidosRecentes(365, { rapido: true })).find((x) => x.chave === chave);
   if (!c) notFound();
 
   const conversa = c.whatsapp && integracoes.kv() ? await obterConversa(c.whatsapp).catch(() => null) : null;

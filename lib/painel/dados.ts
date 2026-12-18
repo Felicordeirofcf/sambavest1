@@ -1,5 +1,6 @@
 // Dados do painel: pedidos do WooCommerce em formato enxuto, com cache curto no Upstash.
-import { kvDel, kvGet, kvSet } from '../automacao/kv';
+import { after } from 'next/server';
+import { adquirirTrava, kvDel, kvGet, kvSet } from '../automacao/kv';
 import { mapaLimitado } from '../limite';
 import { M } from '../automacao/pedidos';
 import { documentoCliente, meta, wc, WcPedido, wcPagina } from '../automacao/woocommerce';
@@ -104,8 +105,32 @@ const chaveCache = (dias: number) => `painel:pedidos:${dias}`;
 
 const chaveReserva = (dias: number) => `painel:pedidos:${dias}:reserva`;
 
+/**
+ * Leitura do painel: quando o cache curto venceu, mostra a última leitura boa (até 10 min)
+ * e atualiza em segundo plano, em vez de fazer a tela esperar o WooCommerce.
+ * As automações não usam essa opção: continuam lendo sempre os dados frescos.
+ */
+export type OpcoesLeitura = { rapido?: boolean };
+
+const ANTIGO_MAX_MS = 10 * 60_000;
+const CHAVE_INVALIDADO = 'painel:pedidos:invalidado';
+
+/** Roda depois da resposta (na Vercel, `after`); fora de uma requisição, roda sem esperar. */
+function emSegundoPlano(chaveTrava: string, fn: () => Promise<unknown>): void {
+  const tarefa = async () => {
+    // Só uma atualização por vez para a mesma lista
+    if (!(await adquirirTrava(chaveTrava, 60).catch(() => false))) return;
+    await fn().catch(() => undefined);
+  };
+  try {
+    after(tarefa);
+  } catch {
+    void tarefa();
+  }
+}
+
 /** Pedidos (todos os status) criados nos últimos `dias` dias, do mais novo para o mais antigo. */
-export async function pedidosRecentes(dias: number): Promise<PedidoResumo[]> {
+export async function pedidosRecentes(dias: number, opcoes: OpcoesLeitura = {}): Promise<PedidoResumo[]> {
   const chave = chaveCache(dias);
   try {
     const cache = await kvGet<PedidoResumo[]>(chave);
@@ -113,9 +138,21 @@ export async function pedidosRecentes(dias: number): Promise<PedidoResumo[]> {
   } catch {
     // sem cache
   }
+  if (opcoes.rapido) {
+    const [reserva, invalidado] = await Promise.all([
+      kvGet<{ em: number; lista: PedidoResumo[] }>(chaveReserva(dias)).catch(() => null),
+      kvGet<number>(CHAVE_INVALIDADO).catch(() => null),
+    ]);
+    // Leitura recente e feita depois da última ação no painel (mudar status, rastreio...)
+    if (reserva && Date.now() - reserva.em < ANTIGO_MAX_MS && reserva.em > (Number(invalidado) || 0)) {
+      ultimaReserva = null;
+      emSegundoPlano(`trava:painel:pedidos:${dias}`, () => lerEGuardarPedidos(dias));
+      return reserva.lista;
+    }
+  }
   let lista: PedidoResumo[];
   try {
-    lista = await buscarPedidos(dias);
+    lista = await lerEGuardarPedidos(dias);
   } catch (e) {
     // WooCommerce fora do ar: usa a última leitura boa (até 24 h), avisando de quando é
     const reserva = await kvGet<{ em: number; lista: PedidoResumo[] }>(chaveReserva(dias)).catch(() => null);
@@ -126,11 +163,19 @@ export async function pedidosRecentes(dias: number): Promise<PedidoResumo[]> {
     throw e;
   }
   ultimaReserva = null;
+  return lista;
+}
+
+/** Busca no WooCommerce e guarda no cache curto e na reserva de 24 h. */
+async function lerEGuardarPedidos(dias: number): Promise<PedidoResumo[]> {
+  // A reserva guarda a hora do INÍCIO da leitura: uma leitura que começou antes de uma ação
+  // no painel nunca passa por mais nova que ela.
+  const inicio = Date.now();
+  const lista = await buscarPedidos(dias);
   try {
     // O Upstash aceita até ~1 MB por comando; listas maiores ficam sem cache.
     if (JSON.stringify(lista).length < 900_000) {
-      await kvSet(chave, lista, CACHE_S);
-      await kvSet(chaveReserva(dias), { em: Date.now(), lista }, 86_400);
+      await Promise.all([kvSet(chaveCache(dias), lista, CACHE_S), kvSet(chaveReserva(dias), { em: inicio, lista }, 86_400)]);
     }
   } catch {
     // ignora
@@ -163,7 +208,11 @@ async function buscarPedidos(dias: number): Promise<PedidoResumo[]> {
 
 /** Limpa o cache depois de uma ação no painel (mudar status, rastreio...). */
 export async function limparCache(): Promise<void> {
-  await Promise.all([7, 14, 30, 60, 90, 180, 365].map((d) => kvDel(chaveCache(d)).catch(() => undefined)));
+  await Promise.all([
+    // a leitura rápida do painel não pode voltar a mostrar o que havia antes da ação
+    kvSet(CHAVE_INVALIDADO, Date.now(), 86_400).catch(() => undefined),
+    ...[7, 14, 30, 60, 90, 180, 365].map((d) => kvDel(chaveCache(d)).catch(() => undefined)),
+  ]);
 }
 
 // ---------- Produtos e estoque ----------
@@ -205,7 +254,7 @@ export type LinhaEstoque = {
   imagem?: string;
 };
 
-export async function estoque(): Promise<LinhaEstoque[]> {
+export async function estoque(opcoes: OpcoesLeitura = {}): Promise<LinhaEstoque[]> {
   const chave = 'painel:estoque';
   try {
     const cache = await kvGet<LinhaEstoque[]>(chave);
@@ -213,6 +262,20 @@ export async function estoque(): Promise<LinhaEstoque[]> {
   } catch {
     // sem cache
   }
+  if (opcoes.rapido) {
+    // Mesma ideia dos pedidos: mostra a última leitura (até 15 min) e atualiza por trás
+    const reserva = await kvGet<{ em: number; linhas: LinhaEstoque[] }>(`${chave}:reserva`).catch(() => null);
+    if (reserva && Date.now() - reserva.em < 15 * 60_000) {
+      emSegundoPlano('trava:painel:estoque', () => lerEGuardarEstoque());
+      return reserva.linhas;
+    }
+  }
+  return lerEGuardarEstoque();
+}
+
+async function lerEGuardarEstoque(): Promise<LinhaEstoque[]> {
+  const chave = 'painel:estoque';
+  const inicio = Date.now();
   const produtos: WcProduto[] = [];
   for (let pagina = 1; pagina <= 5; pagina++) {
     const lote = await wc<WcProduto[]>(`/products?status=publish&per_page=100&page=${pagina}`);
@@ -256,7 +319,7 @@ export async function estoque(): Promise<LinhaEstoque[]> {
     });
   linhas.sort((a, b) => a.produto.localeCompare(b.produto) || a.variacao.localeCompare(b.variacao));
   try {
-    await kvSet(chave, linhas, 600);
+    await Promise.all([kvSet(chave, linhas, 600), kvSet(`${chave}:reserva`, { em: inicio, linhas }, 86_400)]);
   } catch {
     // ignora
   }

@@ -18,8 +18,8 @@ export default async function Produtos({ searchParams }: { searchParams: Promise
   let erroBling = '';
   try {
     [linhas, vendas, bling] = await Promise.all([
-      estoque(),
-      pedidosRecentes(dias).then(vendasPorVariacao),
+      estoque({ rapido: true }),
+      pedidosRecentes(dias, { rapido: true }).then(vendasPorVariacao),
       integracoes.bling() ? skusBling().then((r) => ((erroBling = r.erro || ''), r.mapa)) : Promise.resolve(null),
     ]);
   } catch (e) {

@@ -86,7 +86,7 @@ export default async function Configuracoes() {
   let erro = '';
   let pedidos: Awaited<ReturnType<typeof pedidosRecentes>> = [];
   try {
-    pedidos = await pedidosRecentes(60);
+    pedidos = await pedidosRecentes(60, { rapido: true });
   } catch (e) {
     erro = (e as Error).message;
   }

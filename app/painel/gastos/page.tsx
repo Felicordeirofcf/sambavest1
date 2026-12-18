@@ -29,7 +29,7 @@ export default async function GastosPage({ searchParams }: { searchParams: Promi
   const dentro = (dia: string) => dia >= desde && dia <= ate;
 
   const [pedidos, meta, todas] = await Promise.all([
-    pedidosRecentes(90).catch(() => []),
+    pedidosRecentes(90, { rapido: true }).catch(() => []),
     totais({ desde, ate }).catch(() => null),
     listarDespesas().catch(() => null),
   ]);

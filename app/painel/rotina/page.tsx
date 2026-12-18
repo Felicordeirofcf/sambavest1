@@ -26,6 +26,8 @@ const AJUDA: Record<Categoria, string> = {
   nao_agora: 'Fica para depois, por decisão sua ou porque não coube hoje.',
 };
 
+const agoraMs = () => Date.now();
+
 export default async function MinhaRotina({ searchParams }: { searchParams: Promise<{ ok?: string; erro?: string }> }) {
   await exigirLogin();
   const sp = await searchParams;
@@ -33,16 +35,22 @@ export default async function MinhaRotina({ searchParams }: { searchParams: Prom
   const { rotinaDoDia, analiseDoDia, revisaoDaSemana } = await import('../../../lib/growth/rotina');
 
   let erro = '';
-  const estado = await lerEstado();
-  const perfil = await lerPerfil().catch(() => null);
-  let rotina = null;
-  try {
-    rotina = await rotinaDoDia(estado);
-  } catch (e) {
-    erro = (e as Error).message;
-  }
-  const ontem = await lerRotina(diaLocal(estado.agora - DIA)).catch(() => null);
-  const revisao = await revisaoDaSemana(estado).catch(() => null);
+  const agora = agoraMs();
+  // O que não depende do estado da loja é lido junto com ele
+  const [estado, perfil, ontem] = await Promise.all([
+    lerEstado(agora),
+    lerPerfil().catch(() => null),
+    lerRotina(diaLocal(agora - DIA)).catch(() => null),
+  ]);
+  const [lidaRotina, revisao] = await Promise.all([
+    rotinaDoDia(estado).then(
+      (r) => ({ r, falha: '' }),
+      (e: Error) => ({ r: null, falha: e.message })
+    ),
+    revisaoDaSemana(estado).catch(() => null),
+  ]);
+  const rotina = lidaRotina.r;
+  if (lidaRotina.falha) erro = lidaRotina.falha;
   const analise = rotina ? analiseDoDia(rotina, estado) : null;
   const amanha = diaLocal(estado.agora + DIA);
   const p = perfil || { ...PERFIL_PADRAO, respondidoEm: 0 };

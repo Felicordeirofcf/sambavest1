@@ -79,15 +79,30 @@ export type Estado = {
 export async function lerEstado(agora = Date.now()): Promise<Estado> {
   const falhas: string[] = [];
   const dia = diaLocal(agora);
-  const pedidos = await tentar('Pedidos', falhas, () => pedidosRecentes(60), [] as PedidoResumo[]);
-  const [estoque, conversas, carrinhos, espera, aprovacoes, metas, limiteFrete] = await Promise.all([
-    tentar('Estoque', falhas, () => lerEstoque(), null as LinhaEstoque[] | null),
+  const dias7 = Array.from({ length: 7 }, (_, i) => diaLocal(agora - i * DIA));
+  // Tudo ao mesmo tempo: antes os pedidos vinham primeiro e o resto esperava por eles.
+  const [pedidos, estoque, conversas, carrinhos, espera, aprovacoes, metas, limiteFrete, funilSite, anunciosTotais] = await Promise.all([
+    tentar('Pedidos', falhas, () => pedidosRecentes(60, { rapido: true }), [] as PedidoResumo[]),
+    tentar('Estoque', falhas, () => lerEstoque({ rapido: true }), null as LinhaEstoque[] | null),
     tentar('WhatsApp', falhas, () => listarConversas(100), []),
     tentar('Carrinhos', falhas, () => listarAbandonos(24 * 30), [] as Abandono[]),
     tentar('Lista de espera', falhas, () => listarEspera(), []),
     tentar('Aprovações', falhas, () => listarAprovacoes(), []),
     tentar('Metas', falhas, () => listarMetas(), [] as Meta[]),
     lerLimiteFrete(true),
+    tentar('Funil', falhas, () => somaFunil(dias7), null),
+    // Anúncios: só leitura, últimos 7 dias
+    integracoes.metaAds()
+      ? tentar(
+          'Anúncios',
+          falhas,
+          async () => {
+            const { totais } = await import('../automacao/metaAds');
+            return totais({ desde: dias7[6], ate: dias7[0] });
+          },
+          null
+        )
+      : Promise.resolve(null),
   ]);
 
   const int = (p: PeriodoMeta) => intervaloMeta(p, agora);
@@ -101,17 +116,9 @@ export async function lerEstado(agora = Date.now()): Promise<Estado> {
   const mes = valoresDoIntervalo(pedidos, mesI.inicio, mesI.fim);
 
   // Funil dos últimos 7 dias (contadores anônimos do site) + pagos no mesmo intervalo
-  const dias7 = Array.from({ length: 7 }, (_, i) => diaLocal(agora - i * DIA));
-  const funil7d = await tentar(
-    'Funil',
-    falhas,
-    async () => {
-      const s = await somaFunil(dias7);
-      const pagos7 = pedidos.filter((p) => pago(p) && dias7.includes(diaLocal(p.pago || p.criado))).length;
-      return { ...s, pago: pagos7 } as Funil;
-    },
-    null
-  );
+  const funil7d: Funil | null = funilSite
+    ? { ...funilSite, pago: pedidos.filter((p) => pago(p) && dias7.includes(diaLocal(p.pago || p.criado))).length }
+    : null;
 
   const pend = pendencias(pedidos, { bling: integracoes.bling(), envios: integracoes.melhorEnvio() }, agora);
   const qtd = (tipo: string) => pend.find((p) => p.tipo === tipo)?.pedidos || [];
@@ -130,21 +137,11 @@ export async function lerEstado(agora = Date.now()): Promise<Estado> {
   const estoqueAcabando = acabando.map((l) => `${l.produto.replace(/\s+-\s+.*$/, '')} ${l.variacao}`.trim());
   const campeaAcabando = campea ? acabando.find((l) => l.produto.toUpperCase().startsWith(campea.toUpperCase().slice(0, 20))) : undefined;
 
-  // Anúncios: só leitura, últimos 7 dias
   let anuncios7d: Estado['anuncios7d'] = null;
-  if (integracoes.metaAds()) {
-    anuncios7d = await tentar(
-      'Anúncios',
-      falhas,
-      async () => {
-        const { totais } = await import('../automacao/metaAds');
-        const t = await totais({ desde: dias7[6], ate: dias7[0] });
-        const pagos7 = pedidos.filter((p) => pago(p) && dias7.includes(diaLocal(p.pago || p.criado)));
-        const l = calcularLucro(pagos7, t.gasto);
-        return { gasto: t.gasto, noPrejuizo: l.noPrejuizo, roas: l.roas, roasEquilibrio: l.roasEquilibrio, lucroDepoisDosAnuncios: l.lucro };
-      },
-      null
-    );
+  if (anunciosTotais) {
+    const pagos7 = pedidos.filter((p) => pago(p) && dias7.includes(diaLocal(p.pago || p.criado)));
+    const l = calcularLucro(pagos7, anunciosTotais.gasto);
+    anuncios7d = { gasto: anunciosTotais.gasto, noPrejuizo: l.noPrejuizo, roas: l.roas, roasEquilibrio: l.roasEquilibrio, lucroDepoisDosAnuncios: l.lucro };
   }
 
   // Frete grátis: pedidos e carrinhos dos últimos 30 dias

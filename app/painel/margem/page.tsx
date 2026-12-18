@@ -126,7 +126,7 @@ async function Pedidos({ dias }: { dias: number }) {
 
   // O gasto com anúncios precisa do META_ADS_TOKEN. Sem ele, a tela segue sem essa coluna.
   const [pedidos, meta] = await Promise.all([
-    pedidosRecentes(dias),
+    pedidosRecentes(dias, { rapido: true }),
     totais({ desde, ate }).catch(() => null),
   ]);
   const r = resumirPedidos(pedidos);

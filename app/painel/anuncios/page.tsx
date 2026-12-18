@@ -55,7 +55,7 @@ export default async function AnunciosPage({ searchParams }: { searchParams: Pro
   let pedidos: Awaited<ReturnType<typeof pedidosRecentes>> = [];
   let erroSite = '';
   try {
-    pedidos = await pedidosRecentes(60);
+    pedidos = await pedidosRecentes(60, { rapido: true });
   } catch (e) {
     erroSite = (e as Error).message;
   }
