@@ -3,7 +3,7 @@
 // O Bling troca o refresh token a cada renovação; por isso os tokens são guardados
 // no KV (Upstash). As variáveis BLING_ACCESS_TOKEN / BLING_REFRESH_TOKEN só servem
 // como ponto de partida — depois de autorizar em /api/bling/callback, nem precisam existir.
-import { config } from './config';
+import { bloqueadoNoTeste, config, modoTeste } from './config';
 import crypto from 'node:crypto';
 import { adquirirTrava, kvDel, kvGet, kvSet, liberarTrava } from './kv';
 import { documentoCliente, enderecoEntrega, WcPedido } from './woocommerce';
@@ -22,6 +22,7 @@ function basicAuth(): string {
 }
 
 async function pedirTokens(params: Record<string, string>): Promise<Tokens> {
+  if (modoTeste()) throw bloqueadoNoTeste('O Bling');
   const res = await fetch(`${API}/oauth/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: basicAuth(), Accept: '1.0' },
@@ -118,6 +119,7 @@ async function tokenAtual(forcarRenovacao = false): Promise<string> {
 }
 
 export async function bling<T = unknown>(caminho: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  if (modoTeste()) throw bloqueadoNoTeste('O Bling');
   let ultimoStatus = 0;
   for (let tentativa = 1; tentativa <= 4; tentativa++) {
     const token = await tokenAtual(ultimoStatus === 401);

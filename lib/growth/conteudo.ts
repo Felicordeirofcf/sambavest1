@@ -3,7 +3,9 @@
 // peça quando a lista é lida (sincronizarComAprovacao), sem depender de cron.
 // Nada aqui publica: publicar pela API fica em metaPublicar.ts, atrás de uma chave desligada.
 import crypto from 'node:crypto';
-import { kvGet, kvIncrComValidade, kvMGet, kvSet } from '../automacao/kv';
+import { kvGet, kvGetProducao, kvIncrComValidade, kvMGet, kvSet } from '../automacao/kv';
+import { modoTeste } from '../automacao/config';
+import { escolherPublicarComo, pedirImagem, pedirVideo, respostaDoMotor, type ProdutoLoja, type PublicarComo, type RespostaPronto } from './modalidadesLogica';
 import { comTrava, decidirAprovacao, listarAprovacoes, pedirAprovacao } from './armazem';
 import {
   aplicarAcao,
@@ -23,6 +25,7 @@ import {
   type OrigemLink,
 } from './conteudoLogica';
 import { SEMANA_19_A_25 } from './conteudoSemente';
+import { DEMOS_ETAPA_1 } from './demoSemente';
 
 const K = {
   lista: 'growth:conteudo',
@@ -155,7 +158,76 @@ export async function duplicarPeca(id: string): Promise<Resultado<{ conteudo: Co
     telas: c.telas,
     midias: c.midias,
     fontes: c.fontes,
+    producao: c.producao ? { ...c.producao, produtoLoja: undefined } : undefined,
+    publicarComo: c.publicarComo,
   });
+}
+
+// ---------- Produção: vídeo pelo motor, imagens pelo gerador (modalidadesLogica.ts) ----------
+
+/** "Gerar vídeo" e "Nova versão". Camisas: lê preço, link, estoque e fotos na loja na hora do pedido. */
+export async function pedirVideoDaPeca(id: string, produto?: ProdutoLoja) {
+  const antes = (await lerCru()).find((c) => c.id === id);
+  const r = await alterar(id, (c) => {
+    const base = produto ? { ...c, producao: { ...c.producao, produtoLoja: produto } } : c;
+    return pedirVideo(base, Date.now());
+  });
+  if (r.ok) await fecharPedidoSeSaiu(antes, r.conteudo, 'Pediu vídeo novo.');
+  return r;
+}
+
+export async function pedirImagemDaPeca(id: string) {
+  return alterar(id, (c) => pedirImagem(c, Date.now()));
+}
+
+export async function publicarComoDaPeca(id: string, como: PublicarComo) {
+  const antes = (await lerCru()).find((c) => c.id === id);
+  const r = await alterar(id, (c) => escolherPublicarComo(c, como, Date.now()));
+  if (r.ok) await fecharPedidoSeSaiu(antes, r.conteudo, 'Mudou entre imagem e vídeo depois de enviada.');
+  return r;
+}
+
+/** Fila do motor: peças com vídeo na fila ou gerando, mais antigas primeiro. */
+export async function filaDoMotor(): Promise<Conteudo[]> {
+  return (await lerCru())
+    .filter((c) => c.geracao?.video && (c.geracao.video.status === 'na_fila' || c.geracao.video.status === 'gerando'))
+    .sort((a, b) => a.geracao!.video!.pedidoEm - b.geracao!.video!.pedidoEm);
+}
+
+export async function respostaDoMotorNaPeca(id: string, acao: 'pegar' | 'pronto' | 'falhou', dados: { versao: number; pronto?: RespostaPronto; erro?: string }) {
+  const antes = (await lerCru()).find((c) => c.id === id);
+  const r = await alterar(id, (c) => respostaDoMotor(c, acao, dados, Date.now()));
+  if (r.ok) await fecharPedidoSeSaiu(antes, r.conteudo, 'Chegou vídeo novo do motor: a versão nova precisa de outro pedido.');
+  return r;
+}
+
+/** Ambiente de testes: cria as 4 peças de demonstração da etapa 1 (rascunho, sem repetir). */
+export async function criarDemosDaEtapa1(): Promise<{ criadas: number; jaTinha: number }> {
+  if (!modoTeste()) throw new Error('Só no ambiente de testes.');
+  let criadas = 0;
+  let jaTinha = 0;
+  for (const n of DEMOS_ETAPA_1) {
+    const r = await criarPecaUnica({ ...n, chave: n.chave! });
+    if (r.ok && r.jaExistia) jaTinha++;
+    else if (r.ok) criadas++;
+  }
+  return { criadas, jaTinha };
+}
+
+/** Ambiente de testes: copia as peças da produção (só leitura lá) para a cópia separada. */
+export async function copiarPecasDaProducao(): Promise<{ copiadas: number }> {
+  if (!modoTeste()) throw new Error('Só no ambiente de testes.');
+  const reais = (await kvGetProducao<Conteudo[]>(K.lista)) || [];
+  let copiadas = 0;
+  await comTrava(K.lista, async () => {
+    const atual = await lerCru();
+    const ids = new Set(atual.map((c) => c.id));
+    // Pedido de aprovação da produção não existe aqui: em revisão volta para rascunho.
+    const novas = reais.filter((c) => !ids.has(c.id)).map((c) => (c.status === 'revisao' ? { ...c, status: 'rascunho' as const, aprovacaoId: undefined } : c));
+    copiadas = novas.length;
+    await kvSet(K.lista, [...atual, ...novas].slice(0, MAX_PECAS));
+  });
+  return { copiadas };
 }
 
 /**

@@ -28,7 +28,8 @@ import {
   type Plataforma,
   type StatusConteudo,
 } from '../../../lib/growth/conteudoLogica';
-import { importarSemanaAcao } from './actions';
+import { copiarProducaoAcao, criarDemosAcao, importarSemanaAcao } from './actions';
+import { modoTeste } from '../../../lib/automacao/config';
 
 export const dynamic = 'force-dynamic';
 
@@ -91,6 +92,7 @@ export default async function Conteudo({ searchParams }: { searchParams: Promise
         sub="Calendário editorial do Instagram, do Facebook e do canal Carnaval na Veia. Nada é publicado sozinho sem a Meta conectada e a publicação no horário ligada."
         acao={
           <div className="flex flex-wrap gap-2">
+            <Link href="/painel/conteudo/escolas" className={botaoSecundario}>Escolas</Link>
             <Link href="/painel/conteudo/links" className={botaoSecundario}>Links e origem</Link>
             <Link href="/painel/conteudo/meta" className={botaoSecundario}>Conectar Meta</Link>
             <Link href="/painel/conteudo/novo" className={botaoPrincipal}>Nova peça</Link>
@@ -99,6 +101,13 @@ export default async function Conteudo({ searchParams }: { searchParams: Promise
       />
       {sp.ok && <Aviso tipo="ok">{sp.ok}</Aviso>}
       {sp.erro && <Aviso tipo="erro">{sp.erro}</Aviso>}
+      {modoTeste() && (
+        <form action={copiarProducaoAcao} className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <span>Cópia de testes: traga as peças reais para testar aqui. A produção não muda.</span>
+          <BotaoEnviando texto="Copiar peças reais para o teste" enviando="Copiando…" className={botaoSecundario} />
+          <button formAction={criarDemosAcao} className={botaoSecundario}>Criar as 4 peças de demonstração</button>
+        </form>
+      )}
       {falhou && <Aviso tipo="erro">Não consegui ler o calendário agora. Tente de novo em instantes.</Aviso>}
 
       <div className="flex flex-wrap items-center gap-2 text-xs">

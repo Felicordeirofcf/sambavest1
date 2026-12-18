@@ -12,6 +12,13 @@ import type { Conteudo, Plataforma } from './conteudoLogica';
 import { credenciais, VERSAO_GRAPH } from './metaConexao';
 import { enderecoPublico, telasDaPeca } from './telas';
 import { listaTelas, MAX_TELAS_STORIES, ordemStories } from './telasLogica';
+import { bloqueioDePublicacaoDaModalidade, comoPublicar, videoDaPeca } from './modalidadesLogica';
+
+/** Formato que vai para a Meta: Reel escolhido como imagem sai como post (1 tela) ou carrossel. */
+export function formatoQueSai(c: Conteudo): Conteudo['formato'] {
+  if (c.formato !== 'reel' || comoPublicar(c) !== 'imagem') return c.formato;
+  return telasDaPeca(c).telas.length >= 2 ? 'carrossel' : 'post';
+}
 
 export type EstadoPublicacao = { ligada: boolean; faltando: string[]; conectada: boolean };
 
@@ -26,6 +33,12 @@ export async function estadoPublicacao(): Promise<EstadoPublicacao> {
 
 /** Links das mídias que vão para a Meta: os da peça ou, em carrossel e post, as imagens geradas. */
 export function midiasParaPublicar(c: Conteudo): string[] {
+  if (c.formato === 'reel') {
+    // Reel: o vídeo gerado (ou o .mp4 da peça); escolhido como imagem, as telas geradas.
+    if (comoPublicar(c) === 'imagem') return telasDaPeca(c).caminhos.map(enderecoPublico);
+    const v = videoDaPeca(c);
+    return v ? [v] : [];
+  }
   const proprias = c.midias.map((m) => m.url).filter((u): u is string => !!u);
   if (proprias.length) return proprias;
   if (c.formato === 'carrossel' || c.formato === 'post') return telasDaPeca(c).caminhos.map(enderecoPublico);
@@ -54,6 +67,8 @@ export function podePublicarPelaApi(c: Conteudo): string | null {
   if (c.status !== 'aprovado' && c.status !== 'programado' && c.status !== 'falha') return 'Só peça aprovada pode ser publicada.';
   if (c.formato === 'canal') return 'O canal do WhatsApp não tem API de publicação: envie pelo celular.';
   if (c.midias.some((m) => m.direitos === 'verificar')) return 'Há mídia com direitos a verificar.';
+  const modalidade = bloqueioDePublicacaoDaModalidade(c, Date.now());
+  if (modalidade) return modalidade;
   if (c.formato === 'stories' && !c.midias.some((m) => m.url)) {
     const t = telasDaPeca(c);
     if (!t.caminhos.length) return t.motivo ?? 'Defina PAINEL_SENHA na Vercel para gerar as imagens.';
@@ -61,8 +76,8 @@ export function podePublicarPelaApi(c: Conteudo): string | null {
     if (erro) return erro;
   }
   const urls = midiasParaPublicar(c);
-  if (!urls.length) return c.formato === 'reel' ? 'Falta o link público (https) do vídeo do reel.' : 'Falta o link público (https) da imagem.';
-  if (c.formato === 'carrossel' && urls.length < 2) return 'Carrossel pela API precisa de 2 ou mais imagens.';
+  if (!urls.length) return c.formato === 'reel' && comoPublicar(c) === 'video' ? 'Falta o link público (https) do vídeo do reel.' : 'Falta o link público (https) da imagem.';
+  if (formatoQueSai(c) === 'carrossel' && urls.length < 2) return 'Carrossel pela API precisa de 2 ou mais imagens.';
   return null;
 }
 
@@ -105,8 +120,9 @@ async function esperarContainer(id: string) {
 async function publicarInstagram(c: Conteudo, legenda: string, ig: string, urls: string[]): Promise<string> {
   const video = (u: string) => /\.(mp4|mov)(\?|$)/i.test(u);
   if (c.formato === 'stories') return publicarStoriesInstagram(ig, urls);
+  const formato = formatoQueSai(c);
   let container: string;
-  if (c.formato === 'carrossel') {
+  if (formato === 'carrossel') {
     const filhos: string[] = [];
     for (const u of urls.slice(0, 10)) {
       const r = await graph(`${ig}/media`, video(u) ? { media_type: 'VIDEO', video_url: u, is_carousel_item: 'true' } : { image_url: u, is_carousel_item: 'true' });
@@ -114,7 +130,7 @@ async function publicarInstagram(c: Conteudo, legenda: string, ig: string, urls:
       filhos.push(r.id!);
     }
     container = (await graph(`${ig}/media`, { media_type: 'CAROUSEL', children: filhos.join(','), caption: legenda })).id!;
-  } else if (c.formato === 'reel' || video(urls[0])) {
+  } else if (formato === 'reel' || video(urls[0])) {
     container = (await graph(`${ig}/media`, { media_type: 'REELS', video_url: urls[0], caption: legenda })).id!;
     await esperarContainer(container);
   } else {

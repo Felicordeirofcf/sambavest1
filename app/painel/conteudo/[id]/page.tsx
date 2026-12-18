@@ -11,12 +11,26 @@ import { Titulo, botaoPrincipal, botaoSecundario, campo } from '../../../../comp
 import { exigirLogin } from '../../../../lib/painel/auth';
 import { lerConteudo } from '../../../../lib/growth/conteudo';
 import { telasDaPeca } from '../../../../lib/growth/telas';
-import { geraTelas } from '../../../../lib/growth/telasLogica';
+import { geraTelas, reelComImagem } from '../../../../lib/growth/telasLogica';
+import { AUDIOS, MODALIDADES, PUBLICAR_COMO, SIGILOS, STATUS_GERACAO, bloqueioDeSigilo, comoPublicar, videoDaPeca } from '../../../../lib/growth/modalidadesLogica';
 import { avisoStoriesManuais, estadoPublicacao, podePublicarPelaApi } from '../../../../lib/growth/metaPublicar';
 import { autoLigado } from '../../../../lib/growth/metaConexao';
 import { entraNoAutomatico } from '../../../../lib/growth/autoPublicarLogica';
 import { DIREITOS, FORMATOS, PILARES, PLATAFORMAS, QUADROS, avisos, pendenciasParaRevisao, sugerirHashtags, textoParaCopiar } from '../../../../lib/growth/conteudoLogica';
-import { decidirPecaAcao, duplicarPecaAcao, enviarPecaAcao, metricasPecaAcao, publicarAgoraAcao, salvarPecaAcao, statusPecaAcao, sugerirPecaAcao } from '../actions';
+import {
+  decidirPecaAcao,
+  duplicarPecaAcao,
+  enviarPecaAcao,
+  gerarAmbosAcao,
+  gerarImagemAcao,
+  gerarVideoAcao,
+  metricasPecaAcao,
+  publicarAgoraAcao,
+  publicarComoAcao,
+  salvarPecaAcao,
+  statusPecaAcao,
+  sugerirPecaAcao,
+} from '../actions';
 
 export const dynamic = 'force-dynamic';
 // "Completar com IA" roda nesta página e pode pesquisar na web.
@@ -40,7 +54,25 @@ const ROTULO_HISTORICO: Record<string, string> = {
   restaurar: 'Restaurada',
   voltar_rascunho: 'Voltou para rascunho',
   metricas: 'Métricas atualizadas',
+  video_pedido: 'Pediu vídeo ao motor',
+  video_gerando: 'Motor começou o vídeo',
+  video_pronto: 'Vídeo pronto',
+  video_falhou: 'Vídeo falhou',
+  imagem_pedida: 'Gerou imagens',
+  publicar_como: 'Escolheu como sai',
 };
+
+function BotaoPeca({ id, acao, texto, enviando, principal, extra }: { id: string; acao: (f: FormData) => Promise<void>; texto: string; enviando: string; principal?: boolean; extra?: Record<string, string> }) {
+  return (
+    <form action={acao}>
+      <input type="hidden" name="id" value={id} />
+      {Object.entries(extra || {}).map(([k, v]) => (
+        <input key={k} type="hidden" name={k} value={v} />
+      ))}
+      <BotaoEnviando texto={texto} enviando={enviando} className={principal ? botaoPrincipal : botaoSecundario} />
+    </form>
+  );
+}
 
 function BotaoStatus({ id, acao, texto, principal }: { id: string; acao: string; texto: string; principal?: boolean }) {
   return (
@@ -65,7 +97,13 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
   const texto = textoParaCopiar(c);
   const falta = c.status === 'rascunho' ? pendenciasParaRevisao(c, agora) : [];
   const alertas = avisos(c);
-  const videoReel = c.formato === 'reel' ? c.midias.find((m) => m.url && /^https:\/\/[^/]+\/.+\.mp4$/i.test(m.url))?.url : undefined;
+  const videoReel = c.formato === 'reel' ? videoDaPeca(c) : undefined;
+  const mostraImagens = geraTelas(c.formato) || reelComImagem(c);
+  const mod = c.producao?.modalidade;
+  const gv = c.geracao?.video;
+  const naFilaMotor = gv?.status === 'na_fila' || gv?.status === 'gerando';
+  const sigiloBloqueia = bloqueioDeSigilo(c, agora);
+  const mostraProducao = (c.formato === 'reel' || !!mod) && c.status !== 'publicado' && c.status !== 'arquivado';
   const geradas = telasDaPeca(c);
   const editando = sp.editar === '1' && c.status !== 'publicado' && c.status !== 'arquivado';
   const lida = editando && sp.sugestao ? await lerSugestao(sp.sugestao) : null;
@@ -248,6 +286,73 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
             )}
           </Cartao>
 
+          {mostraProducao && (
+            <Cartao titulo="Produção">
+              <div className="space-y-4 text-sm">
+                <p className="text-slate-700">
+                  {mod ? `${MODALIDADES[mod].rotulo} · ${MODALIDADES[mod].duracao[0]} a ${MODALIDADES[mod].duracao[1]} s` : 'Sem modalidade: escolha uma em Editar > Produção para gerar vídeo.'}
+                  {c.producao?.audio ? ` · ${AUDIOS[c.producao.audio]}` : ''}
+                  {c.producao?.sigilo ? ` · ${SIGILOS[c.producao.sigilo]}` : ''}
+                </p>
+                {sigiloBloqueia && <p className="text-rose-700">{sigiloBloqueia}</p>}
+                {gv && (
+                  <p className={gv.status === 'falhou' ? 'text-rose-700' : 'text-slate-700'}>
+                    Vídeo versão {gv.versao}: {STATUS_GERACAO[gv.status]}
+                    {gv.status === 'na_fila' ? ` desde ${dataHora(gv.pedidoEm)}. O motor pega quando o PC estiver ligado.` : ''}
+                    {gv.status === 'gerando' && gv.pegoEm ? ` desde ${dataHora(gv.pegoEm)}.` : ''}
+                    {gv.status === 'pronto' && gv.prontoEm ? ` em ${dataHora(gv.prontoEm)}${gv.duracaoSeg ? `, ${Math.round(gv.duracaoSeg)} s` : ''}.` : ''}
+                    {gv.status === 'falhou' && gv.erro ? `: ${gv.erro}` : ''}
+                  </p>
+                )}
+                {gv?.pendencias && gv.pendencias.length > 0 && gv.status === 'pronto' && (
+                  <ul className="list-disc space-y-0.5 pl-5 text-amber-800">
+                    {gv.pendencias.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                )}
+                {c.producao?.produtoLoja && mod === 'camisas' && (
+                  <p className="text-slate-500">
+                    Produto lido na loja: {c.producao.produtoLoja.nome}
+                    {c.producao.produtoLoja.preco ? ` · ${c.producao.produtoLoja.preco}` : ''} · {c.producao.produtoLoja.disponivel ? 'em estoque' : 'esgotado'} ({dataHora(c.producao.produtoLoja.lidoEm)})
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <BotaoPeca id={c.id} acao={gerarImagemAcao} texto="Gerar imagem" enviando="Gerando…" />
+                  {!naFilaMotor && (
+                    <>
+                      <BotaoPeca id={c.id} acao={gerarVideoAcao} texto={gv ? 'Nova versão do vídeo' : 'Gerar vídeo'} enviando="Pondo na fila…" principal />
+                      {!gv && <BotaoPeca id={c.id} acao={gerarAmbosAcao} texto="Gerar ambos" enviando="Pondo na fila…" />}
+                    </>
+                  )}
+                  {mostraImagens && <a href="#imagens" className={botaoSecundario}>Pré-visualizar imagens</a>}
+                  {videoReel && <a href="#video" className={botaoSecundario}>Pré-visualizar vídeo</a>}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link href={`/painel/conteudo/${c.id}?editar=1#roteiro`} className={botaoSecundario}>Editar roteiro</Link>
+                  <Link href={`/painel/conteudo/${c.id}?editar=1#legenda`} className={botaoSecundario}>Editar legenda</Link>
+                  <Link href={`/painel/conteudo/${c.id}?editar=1#midias`} className={botaoSecundario}>Editar vídeo</Link>
+                  <Link href={`/painel/conteudo/${c.id}?editar=1#producao`} className={botaoSecundario}>Editar produção</Link>
+                </div>
+                {c.formato === 'reel' && (
+                  <div className="border-t border-slate-100 pt-3">
+                    <p className="text-xs font-semibold text-slate-600">Na hora de publicar, sai como:</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {(Object.keys(PUBLICAR_COMO) as (keyof typeof PUBLICAR_COMO)[]).map((k) =>
+                        comoPublicar(c) === k ? (
+                          <span key={k} className={`${botaoPrincipal} pointer-events-none`}>{PUBLICAR_COMO[k]}</span>
+                        ) : (
+                          <BotaoPeca key={k} id={c.id} acao={publicarComoAcao} texto={PUBLICAR_COMO[k]} enviando="Salvando…" extra={{ como: k }} />
+                        )
+                      )}
+                    </div>
+                    {c.status !== 'rascunho' && <p className="mt-2 text-xs text-amber-800">Trocar agora faz a peça voltar para rascunho e precisar de nova aprovação.</p>}
+                  </div>
+                )}
+              </div>
+            </Cartao>
+          )}
+
           <Cartao titulo={c.formato === 'canal' ? 'Mensagem do canal' : 'Texto para colar'} acao={texto ? <BotaoCopiar texto={texto} className={botaoSecundario} /> : undefined}>
             {texto ? <p className="whitespace-pre-line text-sm text-slate-800">{texto}</p> : <p className="text-sm text-slate-500">Sem texto ainda.</p>}
             {alertas.length > 0 && c.status !== 'rascunho' && c.status !== 'revisao' && (
@@ -287,7 +392,8 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
             </Cartao>
           )}
 
-          {geraTelas(c.formato) && c.formato !== 'stories' && (
+          {mostraImagens && c.formato !== 'stories' && (
+            <div id="imagens" className="scroll-mt-20">
             <Cartao titulo="Imagens geradas pelo painel">
               {geradas.caminhos.length ? (
                 <>
@@ -301,13 +407,14 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                     ))}
                   </div>
                   <p className="mt-3 text-xs text-slate-500">
-                    Feitas a partir das Telas, em 1080x1350, só com texto e a logo da loja (sem escudos). Mudou o texto, as imagens mudam junto.
+                    Feitas a partir {c.formato === 'reel' ? 'do roteiro' : 'das Telas'}, em 1080x1350, com as cores da escola. O escudo só aparece quando estiver cadastrado e marcado como autorizado em Escolas. Mudou o texto, as imagens mudam junto.
                   </p>
                 </>
               ) : (
                 <p className="text-sm text-slate-500">{geradas.motivo ?? 'Defina PAINEL_SENHA na Vercel para gerar as imagens.'}</p>
               )}
             </Cartao>
+            </div>
           )}
 
           {(c.roteiro.length > 0 || c.telas.length > 0) && (
@@ -321,10 +428,12 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
           )}
 
           {videoReel && (
+            <div id="video" className="scroll-mt-20">
             <Cartao titulo="Vídeo do Reel">
               <video src={videoReel} controls playsInline preload="metadata" className="mx-auto max-h-[70vh] w-full max-w-xs rounded-lg bg-black" />
               <p className="mt-2 text-xs text-slate-500">Assista inteiro antes de aprovar. Os itens em “Conferir” aparecem nos avisos da peça.</p>
             </Cartao>
+            </div>
           )}
 
           <Cartao titulo="Detalhes">

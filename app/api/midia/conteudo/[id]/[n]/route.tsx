@@ -5,6 +5,7 @@ import { lerPecaSemSincronizar } from '../../../../../../lib/growth/conteudo';
 import { conferirTela } from '../../../../../../lib/growth/midiaAssinatura';
 import { planejarTelas } from '../../../../../../lib/growth/telasLogica';
 import { desenharStory, desenharTela } from '../../../../../../lib/growth/telasDesenho';
+import { identidadeDaEscola } from '../../../../../../lib/growth/escolas';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,7 +30,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!tela) return nada();
   try {
     if (peca.formato === 'stories') return await desenharStory(tela, { fonte: plano.fonte, ultima: n === plano.telas.length });
-    return await desenharTela(tela, { n, total: plano.telas.length, fonte: plano.fonte });
+    const identidade = await identidadeDaEscola(peca.escola).catch(() => undefined);
+    return await desenharTela(tela, { n, total: plano.telas.length, fonte: plano.fonte, identidade });
   } catch (e) {
     console.error('[midia] falha ao desenhar tela', id, n, e);
     return new Response('Falha ao gerar a imagem', { status: 500, headers: { 'Cache-Control': 'no-store' } });

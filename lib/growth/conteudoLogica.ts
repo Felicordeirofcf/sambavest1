@@ -7,6 +7,8 @@
 // Editar uma peça já aprovada volta para rascunho: o que foi aprovado é o que vai ao ar.
 // Nada aqui publica. Publicar pela API da Meta fica em metaPublicar.ts, atrás de uma chave desligada.
 
+import { normalizarProducao, pendenciasDaModalidade, PUBLICAR_COMO, type Geracao, type Producao, type PublicarComo } from './modalidadesLogica.ts';
+
 export const FORMATOS = {
   reel: 'Reel',
   carrossel: 'Carrossel',
@@ -108,13 +110,19 @@ export type Conteudo = {
   origem: 'painel' | 'importado';
   /** Pontos para conferir antes de aprovar, vindos de fora (ex.: REVISAO_HUMANA.md do motor de vídeo). */
   revisao?: string[];
+  /** Modalidade e campos de produção do vídeo (modalidadesLogica.ts). */
+  producao?: Producao;
+  /** Pedidos de vídeo ao motor e de imagens ao gerador. */
+  geracao?: Geracao;
+  /** Reel: sai como vídeo (padrão) ou como imagem. */
+  publicarComo?: PublicarComo;
   criadoEm: number;
   atualizadoEm: number;
   historico: EventoConteudo[];
 };
 
 export type NovoConteudo = Pick<Conteudo, 'titulo' | 'formato' | 'plataformas' | 'pilar'> &
-  Partial<Pick<Conteudo, 'chave' | 'quadro' | 'escola' | 'produto' | 'legenda' | 'hashtags' | 'roteiro' | 'telas' | 'midias' | 'fontes' | 'quando' | 'origem' | 'revisao'>>;
+  Partial<Pick<Conteudo, 'chave' | 'quadro' | 'escola' | 'produto' | 'legenda' | 'hashtags' | 'roteiro' | 'telas' | 'midias' | 'fontes' | 'quando' | 'origem' | 'revisao' | 'producao' | 'publicarComo'>>;
 
 export type EdicaoConteudo = Partial<Omit<NovoConteudo, 'chave' | 'origem'>>;
 
@@ -223,6 +231,8 @@ function normalizarCampos(n: EdicaoConteudo): EdicaoConteudo {
       .slice(0, 10);
   if (n.quando !== undefined) r.quando = Number.isFinite(n.quando) ? n.quando : undefined;
   if (n.revisao !== undefined) r.revisao = linhas(n.revisao, 15, 300);
+  if (n.producao !== undefined) r.producao = normalizarProducao(n.producao);
+  if (n.publicarComo !== undefined) r.publicarComo = n.publicarComo && n.publicarComo in PUBLICAR_COMO ? n.publicarComo : undefined;
   return r;
 }
 
@@ -246,6 +256,8 @@ export function criarConteudo(n: NovoConteudo, id: string, agora: number): Conte
     fontes: c.fontes || [],
     quando: c.quando,
     ...(c.revisao?.length ? { revisao: c.revisao } : {}),
+    ...(c.producao ? { producao: c.producao } : {}),
+    ...(c.publicarComo ? { publicarComo: c.publicarComo } : {}),
     status: 'rascunho',
     versao: 0,
     origem: n.origem || 'painel',
@@ -302,6 +314,7 @@ export function pendenciasParaRevisao(c: Conteudo, agora: number): string[] {
   }
   // Direitos de imagem e música: nada "a verificar" vai para aprovação.
   if (c.midias.some((m) => m.direitos === 'verificar')) p.push('Há mídia com direitos "a verificar". Confirme a autorização ou troque por gravação própria.');
+  p.push(...pendenciasDaModalidade(c, agora));
   return p;
 }
 

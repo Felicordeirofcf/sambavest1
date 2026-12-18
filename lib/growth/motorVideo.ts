@@ -5,6 +5,7 @@
 // A peça criada já vai para aprovação: ele só aprova (ou pede ajuste) na página da peça.
 import crypto from 'node:crypto';
 import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client';
+import { modoTeste } from '../automacao/config';
 import { criarPecaUnica, enviarParaAprovacao, listarConteudo } from './conteudo';
 import { caminhoDoVideo, pecaDoMotor, proximoHorarioReel, validarEnvio, VIDEO_MAX_BYTES, VIDEO_TTL_DIAS } from './motorVideoLogica';
 
@@ -25,6 +26,8 @@ export async function tokenDeEnvio(body: unknown): Promise<RespostaMotor> {
   if (!rw) return { status: 503, corpo: { erro: 'Armazenamento de vídeo (Vercel Blob) ainda não ligado ao projeto.' } };
   const c = caminhoDoVideo(body);
   if ('erro' in c) return { status: 400, corpo: c };
+  // Ambiente de testes: os arquivos ficam marcados (motor/teste-...) para a limpeza achar fácil.
+  if (modoTeste()) c.pathname = c.pathname.replace(/^motor\//, 'motor/teste-');
   const clientToken = await generateClientTokenFromReadWriteToken({
     token: rw,
     pathname: c.pathname,

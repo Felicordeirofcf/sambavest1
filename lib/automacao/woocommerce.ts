@@ -1,5 +1,5 @@
 // Cliente mínimo da API REST do WooCommerce usado pelas automações.
-import { config } from './config';
+import { bloqueadoNoTeste, config, modoTeste } from './config';
 import { chaveTelefone } from './whatsapp';
 
 export type WcMeta = { id?: number; key: string; value: unknown };
@@ -74,6 +74,7 @@ export function motivoDeRede(e: unknown): string {
 
 async function chamarWoo(caminho: string, init: { method?: string; body?: unknown }): Promise<Response> {
   const metodo = init.method || 'GET';
+  if (metodo !== 'GET' && modoTeste()) throw bloqueadoNoTeste(`Gravar no WooCommerce (${caminho})`);
   const tentar = () =>
     fetch(`${config.woo.url}/wp-json/wc/v3${caminho}`, {
       method: metodo,

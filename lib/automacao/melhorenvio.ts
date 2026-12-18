@@ -4,7 +4,7 @@
 // Os payloads seguem a referência da API v2 (docs.melhorenvio.com.br) e o plugin oficial do
 // Melhor Envio para WooCommerce (github.com/melhorenvio/wp-melhorenvio-v2), que usa as mesmas rotas.
 import crypto from 'node:crypto';
-import { config } from './config';
+import { bloqueadoNoTeste, config, modoTeste } from './config';
 import { documentoCliente, enderecoEntrega, meta, WcPedido } from './woocommerce';
 
 /** Serviços dos Correios (PAC, SEDEX, Mini Envios). Para eles o carrinho aceita um único volume. */
@@ -21,6 +21,8 @@ export function base(): string {
 
 export async function me<T = unknown>(caminho: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   if (!config.melhorEnvio.token) throw new Error('MELHOR_ENVIO_TOKEN não configurado.');
+  // Ambiente de testes: cotação pode, carrinho, compra e etiqueta não.
+  if ((init.method || 'GET') !== 'GET' && !/\/shipment\/calculate/.test(caminho) && modoTeste()) throw bloqueadoNoTeste(`O Melhor Envio (${caminho})`);
   const res = await fetch(`${base()}${caminho}`, {
     method: init.method || 'GET',
     headers: {

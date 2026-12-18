@@ -2,6 +2,7 @@
 // lib/products.ts, mas se você já tem (ou vier a ter) uma loja Nuvemshop, pode
 // configurar as variáveis abaixo no .env.local e trocar as chamadas a
 // lib/products.ts pelas funções deste arquivo nas páginas (Home, Categoria e Produto).
+import { bloqueadoNoTeste, modoTeste } from './automacao/config';
 const STORE_ID = process.env.NEXT_PUBLIC_NUVEMSHOP_STORE_ID;
 const ACCESS_TOKEN = process.env.NUVEMSHOP_ACCESS_TOKEN;
 const USER_AGENT =
@@ -19,6 +20,7 @@ async function fetchNuvemshop(endpoint: string, options: FetchOptions = {}) {
   if (!STORE_ID || !ACCESS_TOKEN) {
     throw new Error('Chaves da Nuvemshop não configuradas.');
   }
+  if (options.method && options.method !== 'GET' && modoTeste()) throw bloqueadoNoTeste('Gravar na Nuvemshop');
 
   const url = `${API_URL}${endpoint}`;
 

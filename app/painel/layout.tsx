@@ -7,6 +7,7 @@ import Menu from '../../components/painel/menu';
 import { logado } from '../../lib/painel/auth';
 import { cookies } from 'next/headers';
 import { growthLigado } from '../../lib/growth/flag';
+import { modoTeste } from '../../lib/automacao/config';
 import { sair } from './actions';
 import './painel.css';
 
@@ -39,7 +40,14 @@ export default async function PainelLayout({ children }: { children: ReactNode }
       {entrou ? (
         <div className="min-h-full md:flex">
           <Menu inicialFechado={menuFechado} escuro={escuro} sair={sair} pendentes={pendentes} growth={growth} />
-          <div className="min-w-0 flex-1 p-4 md:p-8 lg:p-10">{children}</div>
+          <div className="min-w-0 flex-1 p-4 md:p-8 lg:p-10">
+            {modoTeste() && (
+              <div role="status" className="mb-4 rounded-xl border-2 border-amber-500 bg-amber-100 px-4 py-3 text-sm font-semibold text-amber-950">
+                Ambiente de testes. Os dados aqui são uma cópia separada: nada é publicado, enviado ou gravado na loja de verdade.
+              </div>
+            )}
+            {children}
+          </div>
         </div>
       ) : (
         <div className="min-h-full bg-[var(--sv-noite)]">
