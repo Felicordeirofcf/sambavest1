@@ -54,6 +54,7 @@ const ROTULO_HISTORICO: Record<string, string> = {
   sem_pedido: 'Pedido de aprovação sumiu',
   programar: 'Programada',
   publicado: 'Publicada',
+  completou: 'Publicada onde faltava',
   falhou: 'Falhou',
   arquivar: 'Arquivada',
   restaurar: 'Restaurada',
@@ -121,6 +122,8 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
   const iaPronta = iaSugestaoDisponivel();
   const publicacao = await estadoPublicacao();
   const bloqueioApi = podePublicarPelaApi(c);
+  const saiuEm = c.faltou?.length ? c.plataformas.filter((p) => !c.faltou!.some((x) => x.plataforma === p)).map((p) => PLATAFORMAS[p]) : [];
+  const repetiria = !!c.faltou?.some((x) => /^saíram \d/.test(x.erro));
   const avisoStories = avisoStoriesManuais(c);
   // Stories com figurinha não sai inteiro sozinho: fica marcado antes de enviar e de aprovar.
   const alertasPeca = c.formato === 'stories' && avisoStories ? [...alertas, `Precisa de você: ${avisoStories}`] : alertas;
@@ -260,7 +263,25 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
               </div>
             )}
             {c.status === 'programado' && <p className="text-sm text-slate-700">Agendada no Business Suite. Depois que sair, marque como publicada e cole o link do post.</p>}
-            {c.status === 'publicado' && (
+            {c.status === 'publicado' && c.faltou?.length ? (
+              <div className="text-sm">
+                <p className="font-medium text-rose-700">
+                  {saiuEm.length ? `Saiu só em ${saiuEm.join(' e ')}. ` : ''}
+                  {c.faltou.map((x) => `Não saiu em ${PLATAFORMAS[x.plataforma]}: ${x.erro}`).join('. ')}.
+                </p>
+                {repetiria ? (
+                  <p className="mt-2 text-slate-600">Parte já saiu nessa plataforma: poste o resto por lá, para não repetir.</p>
+                ) : publicacao.ligada && !bloqueioApi ? (
+                  <form action={publicarAgoraAcao} className="mt-3">
+                    <input type="hidden" name="id" value={c.id} />
+                    <BotaoEnviando texto={`Publicar agora em ${c.faltou.map((x) => PLATAFORMAS[x.plataforma]).join(' e ')}`} enviando="Publicando…" className={botaoPrincipal} />
+                  </form>
+                ) : (
+                  <p className="mt-2 text-slate-500">Publicar direto daqui: {publicacao.ligada ? bloqueioApi : `falta ${publicacao.faltando.join(' e ')}.`}</p>
+                )}
+              </div>
+            ) : null}
+            {c.status === 'publicado' && !c.faltou?.length && (
               <p className="text-sm text-slate-700">
                 Publicada{c.link ? (
                   <>

@@ -229,3 +229,16 @@ test('resumo do dia conta canal, revisão, agendar e atrasadas', () => {
   const publicada = { ...reel(), id: 'p1', status: 'publicado' as const, quando: SAB_1830 };
   assert.deepEqual(resumoDoDia([canal, paraAprovar, paraAgendar, ontemAtrasada, publicada], sab), { canal: 1, aprovar: 1, agendar: 1, atrasadas: 1 });
 });
+
+test('publicada em parte guarda onde falhou e completa depois', () => {
+  let c = reel({ status: 'programado' });
+  assert.ok('erro' in aplicarAcao(c, 'completou', {}, AGORA), 'sem plataforma pendente não completa');
+  c = ok(aplicarAcao(c, 'publicado', { faltou: [{ plataforma: 'instagram', erro: 'Meta: The requested resource does not exist' }] }, AGORA));
+  assert.equal(c.status, 'publicado');
+  assert.deepEqual(c.faltou?.map((x) => x.plataforma), ['instagram']);
+  c = ok(aplicarAcao(c, 'completou', { faltou: [] }, AGORA));
+  assert.equal(c.status, 'publicado');
+  assert.equal(c.faltou, undefined);
+  assert.equal(c.historico.at(-1)?.acao, 'completou');
+  assert.ok('erro' in aplicarAcao(c, 'completou', {}, AGORA), 'depois de completar não há mais pendente');
+});
