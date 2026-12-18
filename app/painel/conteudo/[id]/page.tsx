@@ -55,6 +55,7 @@ const ROTULO_HISTORICO: Record<string, string> = {
   programar: 'Programada',
   publicado: 'Publicada',
   completou: 'Publicada onde faltava',
+  pendente: 'Marcou rede como não publicada',
   falhou: 'Falhou',
   arquivar: 'Arquivada',
   restaurar: 'Restaurada',
@@ -292,6 +293,19 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                 . Atualize as métricas quando o Instagram mostrar os números.
                 {avisoStories ? ` ${avisoStories}` : ''}
               </p>
+            )}
+            {c.status === 'publicado' && c.plataformas.length > 1 && c.plataformas.some((p) => !c.faltou?.some((x) => x.plataforma === p)) && (
+              <form action={statusPecaAcao} className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                <input type="hidden" name="id" value={c.id} />
+                <input type="hidden" name="acao" value="pendente" />
+                <span>Não saiu em alguma rede?</span>
+                <select name="plataforma" aria-label="Rede que não saiu" className={campo}>
+                  {c.plataformas.filter((p) => !c.faltou?.some((x) => x.plataforma === p)).map((p) => (
+                    <option key={p} value={p}>{PLATAFORMAS[p]}</option>
+                  ))}
+                </select>
+                <BotaoEnviando texto="Marcar como não publicada" enviando="Salvando…" className={botaoSecundario} />
+              </form>
             )}
             {c.status === 'arquivado' && <BotaoStatus id={c.id} acao="restaurar" texto="Restaurar como rascunho" />}
 

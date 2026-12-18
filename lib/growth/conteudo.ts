@@ -19,6 +19,7 @@ import {
   ORIGENS,
   type AcaoConteudo,
   type FalhaPublicacao,
+  type Plataforma,
   type Conteudo,
   type EdicaoConteudo,
   type Metricas,
@@ -317,7 +318,7 @@ export async function enviarParaAprovacao(id: string, quandoTexto: string): Prom
   return { ok: true, conteudo: r.conteudo, jaExistia: pedido.jaExistia };
 }
 
-export async function mudarStatus(id: string, acao: Exclude<AcaoConteudo, 'enviar'>, op: { link?: string; nota?: string; faltou?: FalhaPublicacao[] } = {}) {
+export async function mudarStatus(id: string, acao: Exclude<AcaoConteudo, 'enviar'>, op: { link?: string; nota?: string; faltou?: FalhaPublicacao[]; plataforma?: Plataforma } = {}) {
   const antes = (await lerCru()).find((c) => c.id === id);
   const r = await alterar(id, (c) => aplicarAcao(c, acao, op, Date.now()));
   if (r.ok) await fecharPedidoSeSaiu(antes, r.conteudo, acao === 'arquivar' ? 'A peça foi arquivada.' : 'A peça voltou para rascunho.');
