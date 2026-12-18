@@ -256,7 +256,7 @@ export async function statusPecaAcao(f: FormData) {
   await exigirLogin();
   const id = txt(f, 'id');
   const acao = txt(f, 'acao') as AcaoConteudo;
-  if (!ACOES_CONTEUDO.includes(acao) || acao === 'enviar') voltar(`/painel/conteudo/${id}`, 'Ação desconhecida.', 'erro');
+  if (!ACOES_CONTEUDO.includes(acao) || acao === 'enviar' || acao === 'completou') voltar(`/painel/conteudo/${id}`, 'Ação desconhecida.', 'erro');
   const r = await mudarStatus(id, acao as Exclude<AcaoConteudo, 'enviar'>, { link: txt(f, 'link') || undefined, nota: txt(f, 'nota') || undefined });
   if (!r.ok) voltar(`/painel/conteudo/${id}`, r.erro, 'erro');
   await auditar('growthConteudo', `${STATUS_CONTEUDO[r.conteudo.status]}: ${r.conteudo.titulo}`);
@@ -295,6 +295,16 @@ export async function publicarAgoraAcao(f: FormData) {
   const id = txt(f, 'id');
   const c = await lerConteudo(id);
   if (!c) voltar('/painel/conteudo', 'Peça não encontrada.', 'erro');
+  // Publicada em parte: tenta de novo só onde falhou.
+  if (c.status === 'publicado' && c.faltou?.length) {
+    const r = await publicarAgora(c, textoParaCopiar(c), c.faltou.map((x) => x.plataforma));
+    if (r.ok.length) {
+      await mudarStatus(id, 'completou', { nota: `Saiu em ${r.ok.map((p) => PLATAFORMAS[p]).join(' e ')}`, faltou: r.falhas });
+      await auditar('growthConteudoPublicar', `${c.titulo}: completou ${r.ok.join(', ')}`);
+    }
+    if (r.falhas.length) voltar(`/painel/conteudo/${id}`, `Não saiu em ${r.falhas.map((x) => `${PLATAFORMAS[x.plataforma]} (${x.erro})`).join('; ')}.`, 'erro');
+    voltar(`/painel/conteudo/${id}`, `Publicada em ${r.ok.map((p) => PLATAFORMAS[p]).join(' e ')}.`);
+  }
   const r = await publicarAgora(c, textoParaCopiar(c));
   const aviso = r.ok.length ? avisoStoriesManuais(c) : undefined;
   if (r.ok.length && !r.falhas.length) {
@@ -303,6 +313,8 @@ export async function publicarAgoraAcao(f: FormData) {
     voltar(`/painel/conteudo/${id}`, `Publicada em ${r.ok.map((p) => PLATAFORMAS[p]).join(' e ')}.${aviso ? ` ${aviso}` : ''}`);
   }
   if (r.ok.length) {
+    // Saiu em parte: marca como publicada (não repetir onde já saiu) e guarda onde falhou.
+    await mudarStatus(id, 'publicado', { nota: [`Falhou em ${r.falhas.map((x) => `${x.plataforma} (${x.erro})`).join(', ')}`, aviso].filter(Boolean).join('. '), faltou: r.falhas });
     await auditar('growthConteudoPublicar', `${c.titulo}: ok ${r.ok.join(', ')}; falhou ${r.falhas.map((x) => x.plataforma).join(', ')}`);
     voltar(`/painel/conteudo/${id}`, `Publicada em ${r.ok.map((p) => PLATAFORMAS[p]).join(' e ')}, mas falhou em ${r.falhas.map((x) => `${PLATAFORMAS[x.plataforma]} (${x.erro})`).join('; ')}.${aviso ? ` ${aviso}` : ''}`, 'erro');
   }

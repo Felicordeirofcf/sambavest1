@@ -76,6 +76,8 @@ export type Fonte = { nome: string; url?: string; data?: string };
 export type Metricas = { visualizacoes?: number; interacoes?: number; seguidores?: number; cliques?: number; atualizadoEm: number };
 export type EventoConteudo = { em: number; acao: string; nota?: string };
 
+export type FalhaPublicacao = { plataforma: Plataforma; erro: string };
+
 export type Conteudo = {
   id: string;
   /** Evita importar a mesma peça duas vezes. */
@@ -105,6 +107,8 @@ export type Conteudo = {
   versao: number;
   /** Link do post depois de publicado. */
   link?: string;
+  /** Publicada em parte: plataformas em que falhou (as outras já saíram). */
+  faltou?: FalhaPublicacao[];
   /** Última observação da revisão ("trocar a foto", motivo da recusa…). */
   notaRevisao?: string;
   metricas?: Metricas;
@@ -334,7 +338,7 @@ export function avisos(c: Conteudo): string[] {
 
 // ---------- Mudanças de status ----------
 
-export const ACOES_CONTEUDO = ['enviar', 'programar', 'publicado', 'falhou', 'arquivar', 'restaurar', 'voltar_rascunho'] as const;
+export const ACOES_CONTEUDO = ['enviar', 'programar', 'publicado', 'completou', 'falhou', 'arquivar', 'restaurar', 'voltar_rascunho'] as const;
 export type AcaoConteudo = (typeof ACOES_CONTEUDO)[number];
 
 /**
@@ -344,7 +348,7 @@ export type AcaoConteudo = (typeof ACOES_CONTEUDO)[number];
 export function aplicarAcao(
   c: Conteudo,
   acao: AcaoConteudo,
-  op: { aprovacaoId?: string; link?: string; nota?: string },
+  op: { aprovacaoId?: string; link?: string; nota?: string; faltou?: FalhaPublicacao[] },
   agora: number
 ): Conteudo | { erro: string } {
   const n: Conteudo = { ...c, historico: [...c.historico], atualizadoEm: agora };
@@ -371,8 +375,14 @@ export function aplicarAcao(
       if (op.link && !link) return { erro: 'O link do post precisa começar com https://' };
       n.status = 'publicado';
       n.link = link;
+      n.faltou = op.faltou?.length ? op.faltou : undefined;
       break;
     }
+    case 'completou':
+      // Publicou depois na plataforma que tinha falhado.
+      if (c.status !== 'publicado' || !c.faltou?.length) return { erro: 'Não há plataforma pendente nesta peça.' };
+      n.faltou = op.faltou?.length ? op.faltou : undefined;
+      break;
     case 'falhou':
       if (c.status !== 'programado' && c.status !== 'aprovado') return { erro: 'Só peça aprovada ou programada pode falhar.' };
       n.status = 'falha';

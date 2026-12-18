@@ -33,7 +33,8 @@ export async function publicarNaHora(agora = Date.now()) {
     }));
     if (r.ok.length) {
       const aviso = avisoStoriesManuais(peca);
-      await mudarStatus(c.id, 'publicado', aviso ? { nota: aviso } : {});
+      const falhou = r.falhas.length ? `Falhou em ${r.falhas.map((x) => `${x.plataforma} (${x.erro})`).join(', ')}` : '';
+      await mudarStatus(c.id, 'publicado', { nota: [falhou, aviso].filter(Boolean).join('. ') || undefined, faltou: r.falhas });
       const extra = (r.falhas.length ? `; falhou ${r.falhas.map((x) => `${x.plataforma} (${x.erro})`).join(', ')}` : '') + (aviso ? `; ${aviso}` : '');
       await auditar('growthConteudoAuto', `${c.titulo}: ${r.ok.join(', ')}${extra}`);
       feitas.push({ titulo: c.titulo, resultado: `publicada em ${r.ok.join(', ')}${extra}` });

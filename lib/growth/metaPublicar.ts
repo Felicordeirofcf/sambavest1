@@ -64,7 +64,8 @@ export function avisoStoriesManuais(c: Conteudo): string | undefined {
 
 /** O que a API aceita publicar desta peça. Mensagem do canal fica no manual. */
 export function podePublicarPelaApi(c: Conteudo): string | null {
-  if (c.status !== 'aprovado' && c.status !== 'programado' && c.status !== 'falha') return 'Só peça aprovada pode ser publicada.';
+  const completar = c.status === 'publicado' && !!c.faltou?.length;
+  if (c.status !== 'aprovado' && c.status !== 'programado' && c.status !== 'falha' && !completar) return 'Só peça aprovada pode ser publicada.';
   if (c.formato === 'canal') return 'O canal do WhatsApp não tem API de publicação: envie pelo celular.';
   if (c.midias.some((m) => m.direitos === 'verificar')) return 'Há mídia com direitos a verificar.';
   const modalidade = bloqueioDePublicacaoDaModalidade(c, Date.now());
@@ -106,11 +107,19 @@ async function graph(caminho: string, params: Record<string, string>, metodo: 'G
 
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Vídeo leva um tempo para processar; espera até ~2 min. */
+/** A mídia leva um tempo para processar (vídeo mais); espera até ~2 min. */
 async function esperarContainer(id: string) {
   for (let i = 0; i < 24; i++) {
-    const r = await graph(id, { fields: 'status_code' }, 'GET');
-    if (r.status_code === 'FINISHED') return;
+    let r: Resposta;
+    try {
+      r = await graph(id, { fields: 'status_code' }, 'GET');
+    } catch (e) {
+      // Logo depois de criado, o contêiner às vezes ainda "não existe" para a Meta.
+      if (!/does not exist/i.test(e instanceof Error ? e.message : '')) throw e;
+      await esperar(5000);
+      continue;
+    }
+    if (r.status_code === 'FINISHED' || !r.status_code) return;
     if (r.status_code === 'ERROR' || r.status_code === 'EXPIRED') throw new Error('a Meta não conseguiu processar a mídia');
     await esperar(5000);
   }
@@ -156,12 +165,26 @@ async function emSequencia(urls: string[], um: (u: string) => Promise<string>): 
   return ultimo;
 }
 
+/** Publica o contêiner. Logo depois de criado ele pode não estar pronto ("does not exist"): espera e tenta de novo. */
+async function publicarContainer(ig: string, id: string): Promise<string> {
+  for (let i = 0; ; i++) {
+    try {
+      return (await graph(`${ig}/media_publish`, { creation_id: id })).id!;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      if (i >= 3 || !/does not exist|not ready|not available|não está pronta/i.test(msg)) throw e;
+      await esperar(5000);
+    }
+  }
+}
+
 async function publicarStoriesInstagram(ig: string, urls: string[]): Promise<string> {
   return emSequencia(urls, async (u) => {
     const video = /\.(mp4|mov)(\?|$)/i.test(u);
     const r = await graph(`${ig}/media`, video ? { media_type: 'STORIES', video_url: u } : { media_type: 'STORIES', image_url: u });
-    if (video) await esperarContainer(r.id!);
-    return (await graph(`${ig}/media_publish`, { creation_id: r.id! })).id!;
+    // Story em imagem também passa por processamento: publicar antes de terminar dá "does not exist".
+    await esperarContainer(r.id!);
+    return publicarContainer(ig, r.id!);
   });
 }
 
@@ -188,7 +211,7 @@ async function publicarFacebook(legenda: string, pagina: string, urls: string[])
 }
 
 /** Publica nas plataformas da peça. Devolve o que deu certo e o que falhou, por plataforma. */
-export async function publicarAgora(c: Conteudo, legenda: string): Promise<{ ok: Plataforma[]; falhas: { plataforma: Plataforma; erro: string }[] }> {
+export async function publicarAgora(c: Conteudo, legenda: string, so?: Plataforma[]): Promise<{ ok: Plataforma[]; falhas: { plataforma: Plataforma; erro: string }[] }> {
   const estado = await estadoPublicacao();
   if (!estado.ligada) return { ok: [], falhas: [{ plataforma: c.plataformas[0], erro: `Publicação pela Meta desligada: falta ${estado.faltando.join(' e ')}.` }] };
   const bloqueio = podePublicarPelaApi(c);
@@ -199,7 +222,7 @@ export async function publicarAgora(c: Conteudo, legenda: string): Promise<{ ok:
   const urls = midiasParaPublicar(c);
   const ok: Plataforma[] = [];
   const falhas: { plataforma: Plataforma; erro: string }[] = [];
-  for (const p of c.plataformas) {
+  for (const p of so ?? c.plataformas) {
     try {
       if (p === 'instagram') {
         if (!cred.igId) throw new Error('nenhum Instagram profissional ligado à Página conectada');
