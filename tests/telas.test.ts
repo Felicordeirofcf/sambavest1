@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listaTelas, ordemStories, interpretarTela, interpretarStory, planejarTelas, textoFonte, geraTelas } from '../lib/growth/telasLogica.ts';
+import { listaTelas, ordemStories, telasComFigurinha, interpretarTela, interpretarStory, planejarTelas, textoFonte, geraTelas } from '../lib/growth/telasLogica.ts';
 import { assinarTela, conferirTela, caminhoTela } from '../lib/growth/midiaAssinatura.ts';
 
 test('linha com dia e escolas vira título e lista', () => {
@@ -107,4 +107,9 @@ test('ordemStories: figurinha no meio ou só figurinha bloqueia', () => {
   assert.match(ordemStories([{}, e, {}]).erro!, /tela 2 tem enquete/);
   assert.match(ordemStories([e]).erro!, /Todas as telas/);
   assert.match(ordemStories([]).erro!, /sequência/);
+});
+
+test('telasComFigurinha aponta os passos com figurinha do Instagram', () => {
+  assert.deepEqual(telasComFigurinha(['Abertura com o escudo', 'Responde no direct: qual escola você defende?', 'Enquete: Portela ou Mangueira?', 'Caixinha de perguntas sobre o desfile']), [3, 4]);
+  assert.deepEqual(telasComFigurinha(['Abertura', 'Comenta no post de hoje']), []);
 });
