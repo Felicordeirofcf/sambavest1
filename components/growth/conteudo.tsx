@@ -12,6 +12,7 @@ import {
   type StatusConteudo,
 } from '../../lib/growth/conteudoLogica';
 import type { ValoresPeca } from '../../lib/growth/sugerirLogica';
+import { AUDIOS, ESTILOS_LEGENDA, MODALIDADES, PUBLICAR_COMO, SIGILOS, TEMPLATE_PADRAO } from '../../lib/growth/modalidadesLogica';
 import { BotaoEnviando } from '../painel/BotaoEnviando';
 import { botaoPrincipal, campo } from './partes';
 
@@ -120,7 +121,7 @@ export function EditorPeca({ c, inicial, acao, textoBotao }: { c?: Conteudo; ini
           <input name="produto" maxLength={300} defaultValue={v?.produto} placeholder="Camisa Grande Rio 2027" className={`${campo} mt-1`} />
         </label>
       </div>
-      <label className={rotuloCampo}>
+      <label id="legenda" className={`${rotuloCampo} scroll-mt-20`}>
         Legenda ou mensagem do canal
         <textarea name="legenda" rows={7} defaultValue={v?.legenda} className={`${campo} mt-1 font-normal`} />
       </label>
@@ -129,7 +130,7 @@ export function EditorPeca({ c, inicial, acao, textoBotao }: { c?: Conteudo; ini
         <input name="hashtags" defaultValue={v?.hashtags?.join(' ')} placeholder="#Carnaval2027 #SambaVest" className={`${campo} mt-1`} />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className={rotuloCampo}>
+        <label id="roteiro" className={`${rotuloCampo} scroll-mt-20`}>
           Roteiro do reel ou dos stories (um passo por linha)
           <textarea name="roteiro" rows={6} defaultValue={v?.roteiro?.join('\n')} className={`${campo} mt-1`} />
         </label>
@@ -138,8 +139,8 @@ export function EditorPeca({ c, inicial, acao, textoBotao }: { c?: Conteudo; ini
           <textarea name="telas" rows={6} defaultValue={v?.telas?.join('\n')} className={`${campo} mt-1`} />
         </label>
       </div>
-      <fieldset className="space-y-2">
-        <legend className={rotuloCampo}>Mídias e direitos de uso</legend>
+      <fieldset id="midias" className="space-y-2 scroll-mt-20">
+        <legend className={rotuloCampo}>Mídias e direitos de uso (vídeo: cole o link .mp4 aqui)</legend>
         {midias.map((m, i) => (
           <div key={i} className="grid gap-2 sm:grid-cols-[2fr_2fr_1.5fr]">
             <input name={`midia_desc_${i}`} defaultValue={m?.descricao} placeholder="Ex.: gravação com a camisa Grande Rio" aria-label={`Mídia ${i + 1}`} className={campo} />
@@ -162,7 +163,104 @@ export function EditorPeca({ c, inicial, acao, textoBotao }: { c?: Conteudo; ini
           </div>
         ))}
       </fieldset>
+      <CamposProducao c={c} />
       <BotaoEnviando texto={textoBotao} enviando="Salvando…" className={botaoPrincipal} />
     </form>
+  );
+}
+
+/** Quadro "Produção": modalidade, áudio, legenda do vídeo, sigilo de bastidores e imagem ou vídeo. */
+function CamposProducao({ c }: { c?: Conteudo }) {
+  const p = c?.producao;
+  const embargo = p?.embargoAte ? campoDoMs(p.embargoAte) : '';
+  return (
+    <fieldset id="producao" className="scroll-mt-20 space-y-3 rounded-lg border border-slate-200 p-3">
+      <legend className={`${rotuloCampo} px-1`}>Produção (vídeo e imagem)</legend>
+      <input type="hidden" name="prod_presente" value="1" />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className={rotuloCampo}>
+          Modalidade
+          <select name="prod_modalidade" defaultValue={p?.modalidade || ''} className={`${campo} mt-1`}>
+            <option value="">Nenhuma</option>
+            {Object.entries(MODALIDADES).map(([k, m]) => (
+              <option key={k} value={k}>
+                {m.rotulo} ({m.duracao[0]} a {m.duracao[1]} s){m.etapa > 1 ? ' · vídeo na etapa 2' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={rotuloCampo}>
+          Duração (segundos)
+          <input name="prod_duracao" inputMode="numeric" defaultValue={p?.duracaoSeg ?? ''} placeholder="30" className={`${campo} mt-1`} />
+        </label>
+        <label className={rotuloCampo}>
+          Sai como
+          <select name="prod_publicar_como" defaultValue={c?.publicarComo || ''} className={`${campo} mt-1`}>
+            <option value="">Automático (Reel sai em vídeo)</option>
+            {Object.entries(PUBLICAR_COMO).map(([k, v]) => (
+              <option key={k} value={k}>{v}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className={rotuloCampo}>
+          Assunto
+          <input name="prod_assunto" maxLength={200} defaultValue={p?.assunto} className={`${campo} mt-1`} />
+        </label>
+        <label className={rotuloCampo}>
+          Objetivo
+          <input name="prod_objetivo" maxLength={200} defaultValue={p?.objetivo} placeholder="Informar, engajar, vender..." className={`${campo} mt-1`} />
+        </label>
+        <label className={rotuloCampo}>
+          Público
+          <input name="prod_publico" maxLength={120} defaultValue={p?.publico} placeholder="Torcedores da escola, sambistas..." className={`${campo} mt-1`} />
+        </label>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className={rotuloCampo}>
+          Áudio
+          <select name="prod_audio" defaultValue={p?.audio || ''} className={`${campo} mt-1`}>
+            <option value="">Padrão (original se tiver vídeo)</option>
+            {Object.entries(AUDIOS).map(([k, v]) => (
+              <option key={k} value={k} disabled={k === 'voz_premium'}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={rotuloCampo}>
+          Estilo da legenda no vídeo
+          <select name="prod_legenda" defaultValue={p?.estiloLegenda || 'dinamica'} className={`${campo} mt-1`}>
+            {Object.entries(ESTILOS_LEGENDA).map(([k, v]) => (
+              <option key={k} value={k}>{v}</option>
+            ))}
+          </select>
+        </label>
+        <label className={rotuloCampo}>
+          Modelo visual
+          <input name="prod_template" maxLength={20} defaultValue={p?.template || TEMPLATE_PADRAO} className={`${campo} mt-1`} />
+        </label>
+      </div>
+      <label className={rotuloCampo}>
+        Autorização de reutilização (licença, termo, gravação própria)
+        <input name="prod_autorizacao" maxLength={300} defaultValue={p?.autorizacao} placeholder="Ex.: gravação própria; licença LIESA" className={`${campo} mt-1`} />
+      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className={rotuloCampo}>
+          Sigilo (bastidores)
+          <select name="prod_sigilo" defaultValue={p?.sigilo || ''} className={`${campo} mt-1`}>
+            <option value="">Não se aplica</option>
+            {Object.entries(SIGILOS).map(([k, v]) => (
+              <option key={k} value={k}>{v}</option>
+            ))}
+          </select>
+        </label>
+        <label className={rotuloCampo}>
+          Embargado até (Brasília)
+          <input type="datetime-local" name="prod_embargo" defaultValue={embargo} className={`${campo} mt-1`} />
+        </label>
+      </div>
+    </fieldset>
   );
 }

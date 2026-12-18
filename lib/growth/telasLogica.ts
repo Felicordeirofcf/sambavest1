@@ -8,6 +8,7 @@
 // Nada de escudos ou fotos de terceiros: só texto, cores e a logo da loja.
 
 import type { Conteudo, Formato } from './conteudoLogica';
+import { telasDoReel } from './modalidadesLogica.ts';
 
 export type ItemTela = { numero?: string; nome: string; detalhe?: string };
 export type Tela = {
@@ -94,10 +95,19 @@ export function geraTelas(formato: Formato): boolean {
 
 export type PlanoTelas = { telas: Tela[]; fonte?: string; motivo?: string };
 
-type PecaTelas = Pick<Conteudo, 'formato' | 'telas' | 'titulo' | 'fontes'> & Partial<Pick<Conteudo, 'roteiro'>>;
+type PecaTelas = Pick<Conteudo, 'formato' | 'telas' | 'titulo' | 'fontes'> & Partial<Pick<Conteudo, 'roteiro' | 'producao' | 'geracao' | 'publicarComo'>>;
+
+/** Reel que pediu imagem (botão Gerar imagem, ou escolheu sair como imagem). */
+export const reelComImagem = (c: Pick<PecaTelas, 'formato' | 'geracao' | 'publicarComo'>) => c.formato === 'reel' && (!!c.geracao?.imagemEm || c.publicarComo === 'imagem');
 
 /** O que o gerador faria para a peça, ou por que não faz. */
 export function planejarTelas(c: PecaTelas): PlanoTelas {
+  if (c.formato === 'reel') {
+    if (!reelComImagem(c)) return { telas: [], motivo: 'Toque em Gerar imagem para ter a versão em imagem deste Reel.' };
+    const linhas = telasDoReel({ titulo: c.titulo, telas: c.telas, roteiro: c.roteiro ?? [], producao: c.producao }).map((t) => t.trim()).filter(Boolean);
+    if (!linhas.length) return { telas: [], motivo: 'Escreva as Telas ou o roteiro para gerar as imagens.' };
+    return { telas: linhas.slice(0, MAX_TELAS_CARROSSEL).map((l) => interpretarTela(l, c.titulo)), fonte: textoFonte(c.fontes) };
+  }
   if (!geraTelas(c.formato)) return { telas: [], motivo: 'Este formato precisa de vídeo ou foto, que o gerador não cria.' };
   if (c.formato === 'stories') {
     const passos = (c.roteiro ?? []).map((t) => t.trim()).filter(Boolean);

@@ -10,6 +10,7 @@
 // Meta é em Configurações > Integrações comerciais, pelo próprio Felipe.
 import crypto from 'node:crypto';
 import { kvDel, kvGet, kvSet } from '../automacao/kv';
+import { modoTeste } from '../automacao/config';
 import { cifrarCom, decifrarCom, escolherPagina, precisaTrocarToken, type PaginaCandidata } from './metaLogica';
 import { PERMISSOES_SOCIAL } from './socialLogica';
 
@@ -45,6 +46,8 @@ const K = {
 };
 
 export function appMeta(): { id: string; segredo: string; configId?: string } | null {
+  // Ambiente de testes nunca conecta à Meta: nada pode ser publicado daqui.
+  if (modoTeste()) return null;
   const id = (process.env.META_APP_ID || '').trim();
   const segredo = (process.env.META_APP_SECRET || '').trim();
   if (!id || !segredo) return null;

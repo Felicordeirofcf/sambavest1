@@ -241,15 +241,31 @@ export const config = {
   },
 };
 
+/**
+ * Ambiente de testes (cópia do painel num preview da Vercel): PAINEL_TESTE=1.
+ * Os dados do KV ganham o prefixo "teste:" (a produção fica intocada) e tudo o que fala com
+ * fora (Bling, Melhor Envio, WhatsApp, e-mail, Meta, Telegram, gravações no WooCommerce) fica desligado.
+ */
+export function modoTeste(): boolean {
+  return flag('PAINEL_TESTE', false);
+}
+
+/** Erro padrão quando algo que sairia do painel é chamado no ambiente de testes. */
+export function bloqueadoNoTeste(o_que: string): Error {
+  return new Error(`${o_que} fica desligado no ambiente de testes (nada sai daqui).`);
+}
+
+const foraDoTeste = (ligado: boolean) => ligado && !modoTeste();
+
 export const integracoes = {
   woo: () => Boolean(config.woo.key && config.woo.secret),
   kv: () => Boolean(config.kv.url && config.kv.token),
-  bling: () => Boolean(config.bling.clientId && config.bling.clientSecret),
-  melhorEnvio: () => Boolean(config.melhorEnvio.token),
-  whatsapp: () => Boolean(config.whatsapp.token && config.whatsapp.phoneNumberId),
-  evolution: () => Boolean(config.evolution.url && config.evolution.apiKey && config.evolution.webhookToken),
-  email: () => Boolean(config.email.resendKey && config.email.remetente),
-  meta: () => Boolean(config.meta.pixelId && config.meta.capiToken),
-  telegram: () => Boolean(config.alertas.telegramToken),
-  metaAds: () => Boolean(config.metaAds.token && config.metaAds.conta),
+  bling: () => foraDoTeste(Boolean(config.bling.clientId && config.bling.clientSecret)),
+  melhorEnvio: () => foraDoTeste(Boolean(config.melhorEnvio.token)),
+  whatsapp: () => foraDoTeste(Boolean(config.whatsapp.token && config.whatsapp.phoneNumberId)),
+  evolution: () => foraDoTeste(Boolean(config.evolution.url && config.evolution.apiKey && config.evolution.webhookToken)),
+  email: () => foraDoTeste(Boolean(config.email.resendKey && config.email.remetente)),
+  meta: () => foraDoTeste(Boolean(config.meta.pixelId && config.meta.capiToken)),
+  telegram: () => foraDoTeste(Boolean(config.alertas.telegramToken)),
+  metaAds: () => foraDoTeste(Boolean(config.metaAds.token && config.metaAds.conta)),
 };

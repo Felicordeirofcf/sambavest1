@@ -4,7 +4,7 @@
 //
 // Nunca lança erro por falha do WordPress: devolve `ok: false` e a tela cai na página de pagamento de hoje.
 import crypto from 'crypto';
-import { config } from '../automacao/config';
+import { config, modoTeste } from '../automacao/config';
 import { adquirirTrava, liberarTrava } from '../automacao/kv';
 import { registrarFalha } from '../automacao/monitor';
 import { obterPedido, WcPedido } from '../automacao/woocommerce';
@@ -102,6 +102,7 @@ export async function situacaoPix(id: number, chave: string): Promise<DadosPix> 
 
 /** Pede ao WordPress para gerar o Pix (uma vez só por pedido) e devolve o código. */
 export async function gerarPix(id: number, chave: string): Promise<DadosPix> {
+  if (modoTeste()) return { ok: false, motivo: 'ambiente de testes' };
   const { pedido, motivo } = await carregarPedido(id, chave);
   if (!pedido) return { ok: false, motivo };
   const atual = resposta(pedido);

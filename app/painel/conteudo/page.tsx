@@ -28,9 +28,14 @@ import {
   type Plataforma,
   type StatusConteudo,
 } from '../../../lib/growth/conteudoLogica';
-import { importarSemanaAcao } from './actions';
+import { buscarNoticiasAcao, copiarProducaoAcao, criarDemosAcao, importarSemanaAcao } from './actions';
+import { listarRodadas, RODADAS_POR_DIA } from '../../../lib/growth/noticias';
+import { FONTES_NOTICIAS, JANELA_HORAS } from '../../../lib/growth/noticiasLogica';
+import { modoTeste } from '../../../lib/automacao/config';
 
 export const dynamic = 'force-dynamic';
+// A busca automática de notícias (só na cópia de testes) espera a IA, que pode levar uns minutos.
+export const maxDuration = 300;
 
 type Busca = { ok?: string; erro?: string; semana?: string; ver?: string; status?: string; plataforma?: string; formato?: string; pilar?: string; escola?: string };
 const DIA_MS = 86_400_000;
@@ -74,6 +79,9 @@ export default async function Conteudo({ searchParams }: { searchParams: Promise
   const escolas = [...new Set(lista.map((c) => c.escola).filter(Boolean))].sort() as string[];
   const temSemente = lista.some((c) => c.chave?.startsWith('semana-19-25:'));
   const publicacao = await estadoPublicacao();
+  const rodadas = await listarRodadas().catch(() => []);
+  const ultima = rodadas[0];
+  const automaticas = lista.filter((c) => c.chave?.startsWith('noticia:') && c.status !== 'arquivado').slice(0, 8);
   const hoje = diaSP(agora);
   const qs = (extra: Record<string, string>) => {
     const p = new URLSearchParams();
@@ -91,6 +99,7 @@ export default async function Conteudo({ searchParams }: { searchParams: Promise
         sub="Calendário editorial do Instagram, do Facebook e do canal Carnaval na Veia. Nada é publicado sozinho sem a Meta conectada e a publicação no horário ligada."
         acao={
           <div className="flex flex-wrap gap-2">
+            <Link href="/painel/conteudo/escolas" className={botaoSecundario}>Escolas</Link>
             <Link href="/painel/conteudo/links" className={botaoSecundario}>Links e origem</Link>
             <Link href="/painel/conteudo/meta" className={botaoSecundario}>Conectar Meta</Link>
             <Link href="/painel/conteudo/novo" className={botaoPrincipal}>Nova peça</Link>
@@ -99,6 +108,50 @@ export default async function Conteudo({ searchParams }: { searchParams: Promise
       />
       {sp.ok && <Aviso tipo="ok">{sp.ok}</Aviso>}
       {sp.erro && <Aviso tipo="erro">{sp.erro}</Aviso>}
+      {modoTeste() && (
+        <form action={copiarProducaoAcao} className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <span>Cópia de testes: traga as peças reais para testar aqui. A produção não muda.</span>
+          <BotaoEnviando texto="Copiar peças reais para o teste" enviando="Copiando…" className={botaoSecundario} />
+          <button formAction={criarDemosAcao} className={botaoSecundario}>Criar as 4 peças de demonstração</button>
+        </form>
+      )}
+      <Cartao titulo="Notícias automáticas">
+        <form action={buscarNoticiasAcao} className="space-y-3 text-sm text-slate-700">
+          <p>
+            A IA busca notícias de carnaval das últimas {JANELA_HORAS} horas só nestes sites: {FONTES_NOTICIAS.join(', ')}. Cada notícia
+            conferida (link da busca, site da lista, data recente, sem repetir) vira um rascunho com a fonte na legenda e o vídeo na fila do
+            motor. Nada é enviado, aprovado nem publicado sozinho. Até {RODADAS_POR_DIA} buscas por dia.
+          </p>
+          <p className="text-xs font-semibold text-amber-800">
+            Cada busca usa a IA (Claude, com pesquisa na web) e tem custo na conta da Anthropic. A busca só roda quando você aperta o botão; não há busca automática agendada.
+          </p>
+          <BotaoEnviando texto="Buscar notícias agora" enviando="Buscando, pode levar uns minutos…" className={botaoPrincipal} />
+        </form>
+        {ultima && (
+          <div className="mt-3 space-y-1 text-xs text-slate-600">
+            <p>
+              Última busca: {new Date(ultima.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })} ·{' '}
+              {ultima.buscas} {ultima.buscas === 1 ? 'busca' : 'buscas'} na web · {ultima.tokens.entrada.toLocaleString('pt-BR')} tokens lidos e{' '}
+              {ultima.tokens.saida.toLocaleString('pt-BR')} escritos ({ultima.modelo})
+            </p>
+            {ultima.semNoticia && <p>{ultima.semNoticia}</p>}
+            {ultima.erro && <p className="text-red-700">{ultima.erro}</p>}
+            {ultima.descartadas.map((d, i) => (
+              <p key={i}>Ficou de fora: {d.titulo} ({d.motivo})</p>
+            ))}
+          </div>
+        )}
+        {automaticas.length > 0 && (
+          <ul className="mt-3 space-y-1 text-sm">
+            {automaticas.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-2">
+                <SeloStatus s={c.status} />
+                <Link href={`/painel/conteudo/${c.id}`} className="underline">{c.titulo}</Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Cartao>
       {falhou && <Aviso tipo="erro">Não consegui ler o calendário agora. Tente de novo em instantes.</Aviso>}
 
       <div className="flex flex-wrap items-center gap-2 text-xs">

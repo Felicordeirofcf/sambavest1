@@ -3,6 +3,7 @@ import { cotarFrete, freteGratis } from '../../../lib/frete';
 import { lerLimiteFrete } from '../../../lib/configLoja';
 import { dentroDoLimite, ipDe } from '../../../lib/automacao/kv';
 import { metaDadosRastreio, metaOrigem } from '../../../lib/automacao/meta';
+import { modoTeste } from '../../../lib/automacao/config';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -53,6 +54,8 @@ type ProdutoWc = {
 class ErroCheckout extends Error {}
 
 export async function POST(request: Request) {
+  // Ambiente de testes (cópia do painel): nenhum pedido de verdade é criado na loja.
+  if (modoTeste()) return NextResponse.json({ error: 'Checkout desligado no ambiente de testes.' }, { status: 503 });
   try {
     // Até 10 pedidos a cada 15 minutos por IP: cliente real não chega perto; robô criando
     // pedidos falsos (e disparando lembretes de Pix para terceiros) para aqui.

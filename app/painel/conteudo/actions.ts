@@ -3,14 +3,36 @@
 // Ações do calendário editorial. Todas exigem login e ficam no registro de ações.
 // Nada aqui publica, a não ser "Publicar agora", que só funciona com a Meta conectada pelo painel,
 // SOCIAL_PUBLICAR=true na Vercel e numa peça aprovada.
+import { buscarNoticias } from '../../../lib/growth/noticias';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { exigirLogin } from '../../../lib/painel/auth';
 import { auditar } from '../../../lib/painel/registroAcoes';
 import { decidirAprovacao } from '../../../lib/growth/armazem';
+import { modoTeste } from '../../../lib/automacao/config';
+import { lerProdutoDaLoja } from '../../../lib/growth/produtoLoja';
+import { enviarEscudo, salvarEscola } from '../../../lib/growth/escolas';
 import {
+  AUDIOS,
+  ESTILOS_LEGENDA,
+  MODALIDADES,
+  PUBLICAR_COMO,
+  SIGILOS,
+  type Audio,
+  type EstiloLegenda,
+  type Modalidade,
+  type Producao,
+  type PublicarComo,
+  type Sigilo,
+} from '../../../lib/growth/modalidadesLogica';
+import {
+  copiarPecasDaProducao,
+  criarDemosDaEtapa1,
   criarPeca,
   duplicarPeca,
+  pedirImagemDaPeca,
+  pedirVideoDaPeca,
+  publicarComoDaPeca,
   editarPeca,
   enviarParaAprovacao,
   importarSemana,
@@ -71,6 +93,7 @@ function lerCampos(f: FormData): EdicaoConteudo {
   const fontes: Fonte[] = [0, 1, 2].map((i) => ({ nome: txt(f, `fonte_nome_${i}`), url: txt(f, `fonte_url_${i}`) || undefined, data: txt(f, `fonte_data_${i}`) || undefined }));
   const quando = txt(f, 'quando');
   return {
+    ...lerProducao(f),
     titulo: txt(f, 'titulo'),
     formato: formato in FORMATOS ? formato : undefined,
     plataformas: formato === 'canal' ? ['canal'] : plataformas,
@@ -86,6 +109,27 @@ function lerCampos(f: FormData): EdicaoConteudo {
     fontes,
     quando: quando ? msDoCampo(quando) : undefined,
   };
+}
+
+/** Quadro "Produção" do editor. Só entra quando o formulário tem o quadro (campo prod_presente). */
+function lerProducao(f: FormData): Pick<EdicaoConteudo, 'producao' | 'publicarComo'> {
+  if (txt(f, 'prod_presente') !== '1') return {};
+  const escolha = <T extends string>(k: string, opcoes: Record<string, unknown>) => (txt(f, k) in opcoes ? (txt(f, k) as T) : undefined);
+  const embargo = txt(f, 'prod_embargo');
+  const producao: Producao = {
+    modalidade: escolha<Modalidade>('prod_modalidade', MODALIDADES),
+    assunto: txt(f, 'prod_assunto') || undefined,
+    objetivo: txt(f, 'prod_objetivo') || undefined,
+    publico: txt(f, 'prod_publico') || undefined,
+    duracaoSeg: num(f, 'prod_duracao'),
+    template: txt(f, 'prod_template') || undefined,
+    audio: escolha<Audio>('prod_audio', AUDIOS),
+    estiloLegenda: escolha<EstiloLegenda>('prod_legenda', ESTILOS_LEGENDA),
+    autorizacao: txt(f, 'prod_autorizacao') || undefined,
+    sigilo: escolha<Sigilo>('prod_sigilo', SIGILOS),
+    embargoAte: embargo ? msDoCampo(embargo) : undefined,
+  };
+  return { producao, publicarComo: escolha<PublicarComo>('prod_publicar_como', PUBLICAR_COMO) };
 }
 
 export async function novaPecaAcao(f: FormData) {
@@ -145,6 +189,10 @@ export async function salvarPecaAcao(f: FormData) {
   const c = lerCampos(f);
   if (txt(f, 'quando') && c.quando === undefined) voltar(`/painel/conteudo/${id}?editar=1`, 'Horário inválido.', 'erro');
   const antes = await lerConteudo(id);
+  // O produto lido da loja fica guardado enquanto o nome do produto não mudar.
+  if (c.producao && antes?.producao?.produtoLoja && (c.produto || '') === (antes.produto || '')) {
+    c.producao = { ...c.producao, produtoLoja: antes.producao.produtoLoja };
+  }
   const r = await editarPeca(id, c);
   if (!r.ok) voltar(`/painel/conteudo/${id}?editar=1`, r.erro, 'erro');
   await auditar('growthConteudo', `editou: ${r.conteudo.titulo}`);
@@ -261,4 +309,128 @@ export async function membrosCanalAcao(f: FormData) {
   if (erro) voltar('/painel/conteudo/links', erro, 'erro');
   await auditar('growthCanalMembros', String(n));
   voltar('/painel/conteudo/links', 'Número de membros salvo.');
+}
+
+// ---------- Produção: gerar vídeo, gerar imagem, imagem ou vídeo ----------
+
+/** Camisas: lê nome, preço, link, estoque e fotos na loja agora. Erro em texto se não der. */
+async function produtoParaVideo(id: string): Promise<{ produto?: import('../../../lib/growth/modalidadesLogica').ProdutoLoja; erro?: string }> {
+  const c = await lerConteudo(id);
+  if (!c || c.producao?.modalidade !== 'camisas') return {};
+  if (!c.produto) return { erro: 'Escreva no campo Produto o nome da camisa como está na loja.' };
+  const p = await lerProdutoDaLoja(c.produto).catch((e: Error) => ({ erro: `Não consegui ler a loja: ${e.message}` }));
+  if (!p) return { erro: `Não achei "${c.produto}" na loja. Confira o nome do produto.` };
+  if ('erro' in p) return { erro: p.erro };
+  if (!p.disponivel) return { erro: `"${p.nome}" está esgotada ou fora do ar na loja: o vídeo não divulga produto indisponível.` };
+  return { produto: p };
+}
+
+async function pedirVideoOuVoltar(id: string): Promise<void> {
+  const { produto, erro } = await produtoParaVideo(id);
+  if (erro) voltar(`/painel/conteudo/${id}`, erro, 'erro');
+  const r = await pedirVideoDaPeca(id, produto);
+  if (!r.ok) voltar(`/painel/conteudo/${id}`, r.erro, 'erro');
+  await auditar('growthConteudoVideo', `pediu v${r.conteudo.geracao?.video?.versao}: ${r.conteudo.titulo}`);
+}
+
+/** Gerar vídeo e Nova versão: põem a peça na fila do motor. */
+export async function gerarVideoAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  await pedirVideoOuVoltar(id);
+  voltar(`/painel/conteudo/${id}`, 'Pedido na fila do motor. Quando o PC estiver ligado ele gera e o vídeo aparece aqui para você ver antes de aprovar.');
+}
+
+export async function gerarImagemAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  const r = await pedirImagemDaPeca(id);
+  if (!r.ok) voltar(`/painel/conteudo/${id}`, r.erro, 'erro');
+  await auditar('growthConteudoImagem', r.conteudo.titulo);
+  voltar(`/painel/conteudo/${id}#imagens`, 'Imagens geradas a partir do roteiro. Veja abaixo.');
+}
+
+export async function gerarAmbosAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  const r = await pedirImagemDaPeca(id);
+  if (!r.ok) voltar(`/painel/conteudo/${id}`, r.erro, 'erro');
+  await pedirVideoOuVoltar(id);
+  voltar(`/painel/conteudo/${id}`, 'Imagens prontas abaixo e vídeo na fila do motor.');
+}
+
+export async function publicarComoAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  const como = txt(f, 'como');
+  if (!(como in PUBLICAR_COMO)) voltar(`/painel/conteudo/${id}`, 'Escolha imagem ou vídeo.', 'erro');
+  const r = await publicarComoDaPeca(id, como as PublicarComo);
+  if (!r.ok) voltar(`/painel/conteudo/${id}`, r.erro, 'erro');
+  await auditar('growthConteudoPublicarComo', `${como}: ${r.conteudo.titulo}`);
+  voltar(`/painel/conteudo/${id}`, `Vai sair como ${PUBLICAR_COMO[como as PublicarComo].toLowerCase()}.`);
+}
+
+// ---------- Ambiente de testes ----------
+
+export async function copiarProducaoAcao() {
+  await exigirLogin();
+  if (!modoTeste()) voltar('/painel/conteudo', 'Só no ambiente de testes.', 'erro');
+  const r = await copiarPecasDaProducao();
+  await auditar('growthTesteCopiar', `${r.copiadas} peças`);
+  voltar('/painel/conteudo', r.copiadas ? `${r.copiadas} peças reais copiadas para o teste. A produção não mudou.` : 'Todas as peças reais já estavam na cópia.');
+}
+
+export async function criarDemosAcao() {
+  await exigirLogin();
+  if (!modoTeste()) voltar('/painel/conteudo', 'Só no ambiente de testes.', 'erro');
+  const r = await criarDemosDaEtapa1();
+  await auditar('growthTesteDemos', `${r.criadas} novas`);
+  voltar('/painel/conteudo?ver=mes&semana=2026-12-28', r.criadas ? `${r.criadas} peças de demonstração criadas (28 a 31/12), como rascunho.` : 'As peças de demonstração já estavam no calendário.');
+}
+
+export async function buscarNoticiasAcao() {
+  await exigirLogin();
+  const r = await buscarNoticias();
+  if (!r.ok) voltar('/painel/conteudo', r.erro, 'erro');
+  const { criadas, descartadas, semNoticia, erro } = r.rodada;
+  await auditar('growthNoticiasBusca', `${criadas.length} criadas, ${descartadas.length} descartadas`);
+  const partes = [
+    criadas.length ? `${criadas.length === 1 ? '1 notícia virou rascunho' : `${criadas.length} notícias viraram rascunho`}, com vídeo na fila do motor` : 'Nenhuma notícia nova virou peça',
+    descartadas.length ? `${descartadas.length} ficaram de fora (motivo no quadro de notícias)` : '',
+    semNoticia || '',
+    erro || '',
+  ].filter(Boolean);
+  voltar('/painel/conteudo', `${partes.join('. ')}.`);
+}
+
+// ---------- Biblioteca de escolas ----------
+
+export async function salvarEscolaAcao(f: FormData) {
+  await exigirLogin();
+  const slug = txt(f, 'slug');
+  const r = await salvarEscola(slug, {
+    nome: txt(f, 'nome'),
+    apelidos: txt(f, 'apelidos'),
+    grupo: txt(f, 'grupo'),
+    cores: String(f.get('cores') || ''),
+    coresConfirmadas: f.get('cores_confirmadas') === 'on',
+    elementos: String(f.get('elementos') || ''),
+    notas: String(f.get('notas') || ''),
+    escudoAutorizado: f.get('escudo_autorizado') === 'on',
+  });
+  if (!r.ok) voltar(`/painel/conteudo/escolas${slug ? `?escola=${slug}` : ''}`, r.erro, 'erro');
+  await auditar('growthEscola', `salvou: ${r.escola.nome}`);
+  voltar(`/painel/conteudo/escolas?escola=${r.escola.slug}`, 'Escola salva.');
+}
+
+export async function enviarEscudoAcao(f: FormData) {
+  await exigirLogin();
+  const slug = txt(f, 'slug');
+  const arquivo = f.get('escudo');
+  if (!(arquivo instanceof File) || !arquivo.size) voltar(`/painel/conteudo/escolas?escola=${slug}`, 'Escolha o arquivo do escudo.', 'erro');
+  if (f.get('autorizado') !== 'on') voltar(`/painel/conteudo/escolas?escola=${slug}`, 'Marque que o uso deste escudo é autorizado.', 'erro');
+  const r = await enviarEscudo(slug, arquivo, true);
+  if (!r.ok) voltar(`/painel/conteudo/escolas?escola=${slug}`, r.erro, 'erro');
+  await auditar('growthEscola', `escudo: ${r.escola.nome}`);
+  voltar(`/painel/conteudo/escolas?escola=${slug}`, 'Escudo salvo. Ele já aparece nas imagens geradas desta escola.');
 }

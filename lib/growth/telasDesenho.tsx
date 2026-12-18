@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import { TAMANHO_FEED, TAMANHO_STORY, type Adesivo, type Tela } from './telasLogica';
+import { corDestaque, type Identidade } from './escolasLogica';
 
 const COR = {
   fundo: '#0B1B34',
@@ -130,12 +131,16 @@ function Corpo({ tela, capa }: { tela: Tela; capa: boolean }) {
   );
 }
 
-export type OpcoesDesenho = { n: number; total: number; fonte?: string };
+/** identidade: nome e cores da escola (biblioteca); o escudo só aparece se ele subiu e marcou autorização. */
+export type OpcoesDesenho = { n: number; total: number; fonte?: string; identidade?: Identidade };
 
 export async function desenharTela(tela: Tela, op: OpcoesDesenho): Promise<ImageResponse> {
   const { fontes, logo } = await carregar();
   const capa = op.n === 1 && op.total > 1;
   const ultima = op.total > 1 && op.n === op.total;
+  const id = op.identidade;
+  const destaque = (id && corDestaque(id.cores)) || COR.ouro;
+  const faixa = id && id.cores.length > 1 ? `linear-gradient(90deg, ${id.cores.map((h, i) => `${h} ${Math.round((i / id.cores.length) * 100)}%, ${h} ${Math.round(((i + 1) / id.cores.length) * 100)}%`).join(', ')})` : destaque;
   return new ImageResponse(
     (
       <div
@@ -157,7 +162,7 @@ export async function desenharTela(tela: Tela, op: OpcoesDesenho): Promise<Image
             width: 760,
             height: 760,
             borderRadius: 380,
-            border: `14px solid ${COR.ouro}`,
+            border: `14px solid ${destaque}`,
             opacity: 0.13,
             display: 'flex',
           }}
@@ -170,17 +175,27 @@ export async function desenharTela(tela: Tela, op: OpcoesDesenho): Promise<Image
             width: 580,
             height: 580,
             borderRadius: 290,
-            border: `6px solid ${COR.ouro}`,
+            border: `6px solid ${destaque}`,
             opacity: 0.13,
             display: 'flex',
           }}
         />
-        <div style={{ display: 'flex', width: '100%', height: 16, background: COR.ouro }} />
+        <div style={{ display: 'flex', width: '100%', height: 16, background: faixa }} />
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '56px 88px 0' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={logo} width={300} height={141} alt="" />
-          {op.total > 1 ? (
+          {id ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+              {id.escudoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={id.escudoUrl} height={120} alt="" style={{ objectFit: 'contain' }} />
+              ) : null}
+              <div style={{ display: 'flex', borderRadius: 999, padding: '10px 26px', background: destaque, fontFamily: 'Texto', fontWeight: 700, fontSize: 30, color: '#FFFFFF' }}>
+                {id.nome}
+              </div>
+            </div>
+          ) : op.total > 1 ? (
             <div style={{ display: 'flex', fontFamily: 'Texto', fontWeight: 700, fontSize: 34, color: COR.ouroClaro, opacity: 0.85 }}>
               {`${op.n}/${op.total}`}
             </div>
