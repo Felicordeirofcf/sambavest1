@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cotarFrete, freteGratis } from '../../../lib/frete';
+import { lerLimiteFrete } from '../../../lib/configLoja';
 import { dentroDoLimite, ipDe } from '../../../lib/automacao/kv';
 import { metaDadosRastreio, metaOrigem } from '../../../lib/automacao/meta';
 
@@ -253,7 +254,9 @@ export async function POST(request: Request) {
     }
     const pecas = [...quantidades.values()].reduce((s, q) => s + q, 0);
     subtotalMinimoFrete = centavos(subtotalMinimoFrete);
-    const gratis = freteGratis(cotacao, subtotalMinimoFrete, pecas, produtos.map((p) => p.name));
+    // Limite em vigor (aprovado na Central de aprovações); se a leitura falhar, vale o padrão do código.
+    const limiteFrete = await lerLimiteFrete(true);
+    const gratis = freteGratis(cotacao, subtotalMinimoFrete, pecas, produtos.map((p) => p.name), limiteFrete);
     const valorFrete = gratis ? 0 : centavos(cotacao.price);
 
     // O numero da casa tambem vai no endereco padrao do WooCommerce, e nao so no

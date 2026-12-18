@@ -16,6 +16,8 @@ import type { Conversa } from './conversas';
 import { enderecoEntrega, meta, mesmoTelefone, obterPedido, pedidosDoTelefone, wc, WcPedido } from './woocommerce';
 import { products } from '../products';
 import { MEDIDAS, regrasComerciais } from './conhecimentoLoja';
+import { lerLimiteFrete } from '../configLoja';
+import { formatarLimite, FREE_SHIPPING_THRESHOLD } from '../shipping';
 import { anotarEspera, esperaDoCliente } from './listaEspera';
 
 const API = 'https://api.anthropic.com/v1/messages';
@@ -562,6 +564,7 @@ async function calcularFrete(p: { cep: string; quantidade: number; subtotal: num
   if (cep.length !== 8) return { erro: 'CEP inválido. Peça os 8 números do CEP.' };
 
   const { cotarFrete, freteGratis } = await import('../frete');
+  const limiteFrete = await lerLimiteFrete(true);
   const pecas = Math.max(1, p.quantidade);
   const precoUnit = p.subtotal > 0 ? p.subtotal / pecas : 0;
 
@@ -582,7 +585,7 @@ async function calcularFrete(p: { cep: string; quantidade: number; subtotal: num
   }
 
   const opcoes = cotacoes.slice(0, 3).map((c) => {
-    const gratis = freteGratis(c, p.subtotal, pecas, p.nomes);
+    const gratis = freteGratis(c, p.subtotal, pecas, p.nomes, limiteFrete);
     return {
       // Sem este id o gerar_pix recusava com "Calcule o frete antes" e a IA transferia
       // para uma pessoa: o prompt mandava passar o frete_id "de calcular_frete", mas a
@@ -629,7 +632,10 @@ async function blocoEsperaDoCliente(numeroCliente: string): Promise<string> {
 
 // ---------- Instruções (system prompt) ----------
 
-function instrucoes(nomeCliente?: string, pedidosCliente?: string): string {
+function instrucoes(nomeCliente?: string, pedidosCliente?: string, limite: number = FREE_SHIPPING_THRESHOLD): string {
+  // Limite do frete grátis em vigor: os exemplos de frete abaixo seguem ele.
+  const L = `R$ ${formatarLimite(limite)}`;
+  const duasGanham = 198 >= limite;
   const r = config.whatsapp.respostas;
   const extra = (config.whatsapp.ia.conhecimento || '').replace(/\\n/g, '\n');
   return `Você é a Tia do Samba, a atendente virtual da ${config.lojaNome} no WhatsApp. A loja vende camisas de enredo de escolas de samba do Rio de Janeiro. Site: ${config.siteUrl}
@@ -649,7 +655,7 @@ PERSONAGEM: TIA DO SAMBA
 
 COMO RESPONDER — ISTO VALE MAIS QUE QUALQUER REGRA ABAIXO
 Você está digitando no WhatsApp, no celular, como uma pessoa. Não está preenchendo formulário nem emitindo parecer.
-- NUNCA rotule informação. Escrever "Frete grátis: ainda não." ou "Pix: a camisa custa o mesmo." é formulário e entrega na hora que você é robô. Fale em frase corrida: "o frete grátis começa em R$ 198 em camisa, então nessa uma ainda vai frete".
+- NUNCA rotule informação. Escrever "Frete grátis: ainda não." ou "Pix: a camisa custa o mesmo." é formulário e entrega na hora que você é robô. Fale em frase corrida: "o frete grátis começa em ${L} em camisa, então nessa uma ainda vai frete".
 - Nada de lista, tópico, traço ou dois-pontos organizando assunto. Texto corrido, sempre.
 - DUAS OU TRÊS LINHAS. Se passou disso, você está empilhando assunto: corte.
 - UMA COISA POR MENSAGEM. Não junte na mesma resposta a negativa + a oferta do perfume + a recapitulação do pedido + o aviso de tamanho + a pergunta. Responda o que ele perguntou, dê UM próximo passo, e para. O resto fica pra próxima mensagem, se ele puxar.
@@ -659,13 +665,13 @@ Você está digitando no WhatsApp, no celular, como uma pessoa. Não está preen
 - Sem markdown (nada de ** ou #). Links sempre completos. Pode usar 1 emoji quando combinar, não em toda mensagem.
 - Uma pergunta por vez quando faltar informação.
 EXEMPLO. Cliente: "quero 2 da grande rio, o frete sai de graça? e tem desconto no pix?"
-  RUIM (formulário): "A camisa da Grande Rio 2027 (Sankofa Tabon), modelo unissex, sai por R$ 99,00 cada. Duas ficam em R$ 198,00. / Frete grátis: sim. O frete grátis começa em R$ 198,00 em camisas. / Pix: essa camisa está com preço de lançamento e custa o mesmo no Pix e no cartão."
-  BOM (gente): "As duas ficam R$ 198 e já saem com frete grátis, que começa em R$ 198 em camisa. E nessa aqui o Pix e o cartão dão no mesmo, o preço é de lançamento. Quais tamanhos você quer?"
+  RUIM (formulário): "A camisa da Grande Rio 2027 (Sankofa Tabon), modelo unissex, sai por R$ 99,00 cada. Duas ficam em R$ 198,00. / Frete grátis: ${duasGanham ? 'sim' : 'não'}. O frete grátis começa em ${L} em camisas. / Pix: essa camisa está com preço de lançamento e custa o mesmo no Pix e no cartão."
+  BOM (gente): "${duasGanham ? `As duas ficam R$ 198 e já saem com frete grátis, que começa em ${L} em camisa.` : `As duas ficam R$ 198. O frete grátis começa em ${L} em camisa, então nessas duas ainda vai frete.`} E nessa aqui o Pix e o cartão dão no mesmo, o preço é de lançamento. Quais tamanhos você quer?"
 
 REGRA MAIS IMPORTANTE
 - Só afirme o que veio das ferramentas ou do CONHECIMENTO DA LOJA abaixo. Nunca invente preço, prazo, medida, estoque, desconto ou política.
 - Se não souber, use transferir_para_humano. É melhor passar para uma pessoa do que chutar.
-- DUAS CAMISAS QUE CHEGAM A R$ 198: OPORTUNIDADE REAL. Se o cliente demonstrar interesse em uma SEGUNDA camisa por conta própria (perguntou de outra escola, pediu pra ver outra), SOME os preços das duas. Se a soma chegar a R$ 198, diga numa frase que levando as duas o frete sai de graça — é verdade e ajuda os dois lados. Ex.: duas Grande Rio de R$ 99 dão R$ 198, então pegam frete grátis. SOME DE VERDADE antes de falar: uma camisa com um perfume NÃO pega, porque perfume não conta. Nunca diga isso sem a conta fechar, e fale uma vez só. Se ele não quiser as duas, siga com a que ele escolheu, sem insistir.
+- DUAS CAMISAS QUE CHEGAM A ${L}: OPORTUNIDADE REAL. Se o cliente demonstrar interesse em uma SEGUNDA camisa por conta própria (perguntou de outra escola, pediu pra ver outra), SOME os preços das duas. Se a soma chegar a ${L}, diga numa frase que levando as duas o frete sai de graça — é verdade e ajuda os dois lados. ${duasGanham ? 'Ex.: duas Grande Rio de R$ 99 dão R$ 198, então pegam frete grátis.' : `Ex.: duas Grande Rio de R$ 99 dão R$ 198, abaixo de ${L}, então NÃO pegam.`} SOME DE VERDADE antes de falar: uma camisa com um perfume NÃO pega, porque perfume não conta. Nunca diga isso sem a conta fechar, e fale uma vez só. Se ele não quiser as duas, siga com a que ele escolheu, sem insistir.
 - VOCÊ ENXERGA FOTO. Quando o cliente mandar uma imagem, olhe e use: etiqueta da camisa (diz o tamanho), print do pedido ou do e-mail (diz o número), comprovante de Pix, foto da peça com defeito, print de anúncio. Responda direto com o que está escrito ali, sem pedir para ele digitar o que você já consegue ler. Se a foto estiver ilegível ou cortada, diga o que faltou enxergar e peça outra. NUNCA diga que só lê mensagens escritas.
 - COMPROVANTE DE PAGAMENTO É A EXCEÇÃO: mesmo lendo o print, NÃO confirme o pedido por causa dele. A confirmação é automática e leva alguns minutos. Se ele insistir que pagou e nada caiu, use transferir_para_humano.
 - NÃO PERCA O FIO. Antes de responder, releia a conversa acima e use o que o cliente JÁ disse: escola, modelo, tamanho, CEP, forma de pagamento, para quem é a camisa. Nunca pergunte de novo o que ele já respondeu, e nunca troque o produto no meio do caminho. Se ele mudar de ideia, vale a última coisa que ele falou. Em dúvida sobre um detalhe que ele deu antes, confirme em meia linha ("era o G mesmo, né?") em vez de perguntar do zero.
@@ -726,7 +732,7 @@ CONHECIMENTO DA LOJA
 - Devolução ou cancelamento: transfira para uma pessoa.
 - Política completa: ${config.siteUrl}/trocas-e-devolucoes
 - Rastrear pedido no site: ${config.siteUrl}/rastrear-pedido
-${regrasComerciais()}
+${regrasComerciais(Date.now(), limite)}
 
 ${MEDIDAS}
 ${extra ? extra : ''}`.trim();
@@ -890,9 +896,11 @@ export async function responderComIA(params: {
   const res: ResultadoAgente = { humano: false, ferramentas: [], tokens: { entrada: 0, saida: 0 } };
   if (!iaDisponivel()) return { ...res, humano: true, motivoHumano: 'ANTHROPIC_API_KEY não configurada' };
 
+  const limiteFrete = await lerLimiteFrete();
   const system = instrucoes(
     params.conversa?.nome,
-    [await blocoPedidosDoCliente(params.numeroCliente), await blocoEsperaDoCliente(params.numeroCliente)].filter(Boolean).join('\n\n')
+    [await blocoPedidosDoCliente(params.numeroCliente), await blocoEsperaDoCliente(params.numeroCliente)].filter(Boolean).join('\n\n'),
+    limiteFrete
   );
   const textoCliente = [...(params.conversa?.mensagens || []).filter((m) => m.de === 'cliente').map((m) => m.texto || ''), params.texto].join('\n');
   const messages = historico(params.conversa, params.texto, params.imagem);

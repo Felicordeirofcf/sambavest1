@@ -41,14 +41,35 @@ export function subtotalFreteGratis(
  *
  * `pecas` continua no argumento porque as telas ainda passam, e para não quebrar chamada antiga.
  */
-export function ganhaFreteGratis(subtotal: number, _pecas: number, nomes: string[] = []): boolean {
-  return subtotal >= FREE_SHIPPING_THRESHOLD || nomes.some(ehRetro);
+export function ganhaFreteGratis(
+  subtotal: number,
+  _pecas: number,
+  nomes: string[] = [],
+  limite: number = FREE_SHIPPING_THRESHOLD
+): boolean {
+  return subtotal >= limite || nomes.some(ehRetro);
 }
 
 /** Quanto falta para o frete grátis; 0 quando já ganhou. */
-export function faltaParaFreteGratis(subtotal: number, nomes: string[] = []): number {
+export function faltaParaFreteGratis(subtotal: number, nomes: string[] = [], limite: number = FREE_SHIPPING_THRESHOLD): number {
   if (nomes.some(ehRetro)) return 0;
-  return Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
+  return Math.max(0, limite - subtotal);
+}
+
+/**
+ * Limite em vigor pode vir da configuração da loja (aprovada na Central de aprovações,
+ * lib/configLoja.ts). FREE_SHIPPING_THRESHOLD é o valor padrão, usado quando não há
+ * configuração salva ou quando a leitura falha. Fora da faixa abaixo, o valor é ignorado.
+ */
+export const LIMITE_FRETE_MIN = 100;
+export const LIMITE_FRETE_MAX = 400;
+export function limiteFreteValido(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v) && v >= LIMITE_FRETE_MIN && v <= LIMITE_FRETE_MAX;
+}
+export const textoFreteGratis = (limite: number) => `Frete grátis a partir de R$ ${formatarLimite(limite)}`;
+/** R$ 198 ou R$ 198,50 (sem centavos quando é inteiro). */
+export function formatarLimite(v: number): string {
+  return Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ',');
 }
 
 export type ShippingQuote = {

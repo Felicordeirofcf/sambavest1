@@ -1,6 +1,6 @@
 // Central de aprovações: tudo que precisa do sim do dono passa por aqui (publicar, preço, frete,
-// anúncios, custos, mensagens em massa). Decidir registra a decisão e o histórico; nesta etapa
-// nenhuma decisão dispara ação automática.
+// anúncios, custos, mensagens em massa). Decidir registra a decisão e o histórico. Só pedidos com
+// mudança liberada (hoje, o limite do frete grátis) são aplicados ao aprovar, com botão Desfazer.
 import { Aviso, Cartao, brl } from '../../../components/painel/ui';
 import { BotaoEnviando } from '../../../components/painel/BotaoEnviando';
 import { Titulo, botaoPrincipal, botaoSecundario, campo } from '../../../components/growth/partes';
@@ -8,7 +8,10 @@ import { exigirLogin } from '../../../lib/painel/auth';
 import { lerAutonomia, listarAprovacoes } from '../../../lib/growth/armazem';
 import { MODULOS, NIVEIS, STATUS_APROVACAO, TETO_NIVEL, ordenarFila, type Aprovacao, type Modulo, type Nivel } from '../../../lib/growth/aprovacoesLogica';
 import { diaLocal } from '../../../lib/painel/metricas';
-import { decidir, mudarAutonomia, novaAprovacao } from './actions';
+import { aplicarDeNovo, decidir, desfazer, mudarAutonomia, novaAprovacao, pedirMudancaFrete } from './actions';
+import { descreverExecucao, situacaoExecucao } from '../../../lib/growth/execucaoLogica';
+import { lerLimiteFrete } from '../../../lib/configLoja';
+import { FREE_SHIPPING_THRESHOLD, formatarLimite, LIMITE_FRETE_MAX, LIMITE_FRETE_MIN } from '../../../lib/shipping';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +26,7 @@ const COR: Record<Aprovacao['status'], string> = {
   aprovada: 'bg-emerald-50 text-emerald-700',
   recusada: 'bg-rose-50 text-rose-700',
 };
-const ACAO_TEXTO: Record<string, string> = { criada: 'Criado', aprovar: 'Aprovado', recusar: 'Recusado', adiar: 'Adiado', nova_versao: 'Pediu nova versão', editar: 'Editado', reabrir: 'Reaberto' };
+const ACAO_TEXTO: Record<string, string> = { criada: 'Criado', aprovar: 'Aprovado', recusar: 'Recusado', adiar: 'Adiado', nova_versao: 'Pediu nova versão', editar: 'Editado', reabrir: 'Reaberto', aplicada: 'Aplicado na loja', falhou: 'Falhou ao aplicar', desfeita: 'Desfeito' };
 
 export default async function Aprovacoes({ searchParams }: { searchParams: Promise<{ ok?: string; erro?: string; ver?: string }> }) {
   await exigirLogin();
@@ -31,8 +34,9 @@ export default async function Aprovacoes({ searchParams }: { searchParams: Promi
   let erro = '';
   let lista: Aprovacao[] = [];
   let autonomia: Record<Modulo, Nivel> | null = null;
+  let limiteFrete = FREE_SHIPPING_THRESHOLD;
   try {
-    [lista, autonomia] = await Promise.all([listarAprovacoes(), lerAutonomia()]);
+    [lista, autonomia, limiteFrete] = await Promise.all([listarAprovacoes(), lerAutonomia(), lerLimiteFrete(true)]);
   } catch (e) {
     erro = (e as Error).message;
   }
@@ -46,6 +50,27 @@ export default async function Aprovacoes({ searchParams }: { searchParams: Promi
       <Titulo titulo="Aprovações" sub="Publicar, preço, frete, cupom, anúncio, custo e mensagem em massa só andam com o seu sim aqui." />
       {sp.ok && <Aviso tipo="ok">{sp.ok}</Aviso>}
       {(sp.erro || erro) && <Aviso tipo="erro">{sp.erro || erro}</Aviso>}
+
+      <Cartao titulo="Frete grátis">
+        <p className="text-sm text-slate-700">
+          Agora o frete grátis começa em <b>R$ {formatarLimite(limiteFrete)}</b> em camisas (perfume e colônia não contam; a Retrô sempre tem frete grátis).
+          {limiteFrete !== FREE_SHIPPING_THRESHOLD && <> O padrão do código é R$ {formatarLimite(FREE_SHIPPING_THRESHOLD)}.</>}
+        </p>
+        <form action={pedirMudancaFrete} className="mt-3 flex flex-wrap items-end gap-2">
+          <label className="text-sm text-slate-700">
+            Novo valor (R$)
+            <input name="valor" required inputMode="decimal" placeholder={String(limiteFrete)} aria-describedby="faixa-frete" className={`${campo} mt-1 w-32`} />
+          </label>
+          <label className="flex-1 text-sm text-slate-700">
+            Por quê (opcional)
+            <input name="motivo" maxLength={1000} className={`${campo} mt-1`} />
+          </label>
+          <BotaoEnviando texto="Pedir mudança" enviando="Criando…" className={botaoSecundario} />
+        </form>
+        <p id="faixa-frete" className="mt-2 text-xs text-slate-500">
+          Cria um pedido na fila. A mudança só vale quando você aprovar, e pode ser desfeita no próprio pedido. Faixa aceita: R$ {LIMITE_FRETE_MIN} a R$ {LIMITE_FRETE_MAX}.
+        </p>
+      </Cartao>
 
       <section aria-labelledby="fila">
         <h2 id="fila" className="sv-display mb-3 text-lg font-bold text-slate-900">
@@ -76,8 +101,8 @@ export default async function Aprovacoes({ searchParams }: { searchParams: Promi
       {autonomia && (
         <Cartao titulo="Quanto o sistema pode fazer sozinho">
           <p className="mb-4 text-sm text-slate-600">
-            Nesta etapa os níveis ficam registrados e nenhuma ação automática nova foi ligada. Áreas que mexem com dinheiro, preço, publicação ou mensagens em massa têm teto em
-            &quot;Prepara e pede aprovação&quot;.
+            Os níveis ficam registrados e o sistema nunca aplica nada sem o seu Aprovar. Áreas que mexem com dinheiro, preço, publicação ou mensagens em massa têm teto em
+            &quot;Prepara e pede aprovação&quot;. Hoje só o limite do frete grátis é aplicado sozinho ao aprovar.
           </p>
           <ul className="divide-y divide-slate-100">
             {(Object.keys(MODULOS) as Modulo[]).map((m) => (
@@ -147,6 +172,7 @@ export default async function Aprovacoes({ searchParams }: { searchParams: Promi
 
 function PedidoCard({ a, amanha }: { a: Aprovacao; amanha: string }) {
   const decidida = a.status === 'aprovada' || a.status === 'recusada';
+  const situacao = situacaoExecucao(a);
   const oculto = (
     <>
       <input type="hidden" name="id" value={a.id} />
@@ -168,19 +194,35 @@ function PedidoCard({ a, amanha }: { a: Aprovacao; amanha: string }) {
       {a.impacto && <p className="mt-1 whitespace-pre-line text-sm text-slate-600"><span className="font-semibold text-slate-700">Efeito esperado: </span>{a.impacto}</p>}
       {a.risco && <p className="mt-1 text-sm text-slate-600"><span className="font-semibold text-slate-700">Risco: </span>{a.risco}</p>}
       {a.custo !== undefined && <p className="mt-1 text-sm text-slate-600"><span className="font-semibold text-slate-700">Custo: </span>{brl(a.custo)}</p>}
+      {a.execucao && <Execucao a={a} />}
 
       <div className="mt-3 flex flex-wrap items-end gap-2">
         {decidida ? (
-          <form action={decidir}>
-            {oculto}
-            <button name="acao" value="reabrir" className={botaoSecundario}>Reabrir</button>
-          </form>
+          <>
+            {situacao === 'aplicada' ? (
+              <form action={desfazer}>
+                {oculto}
+                <BotaoEnviando texto="Desfazer a mudança" enviando="Desfazendo…" className={botaoSecundario} />
+              </form>
+            ) : (
+              <form action={decidir}>
+                {oculto}
+                <button name="acao" value="reabrir" className={botaoSecundario}>Reabrir</button>
+              </form>
+            )}
+            {(situacao === 'falhou' || situacao === 'nao_aplicada') && (
+              <form action={aplicarDeNovo}>
+                {oculto}
+                <BotaoEnviando texto="Aplicar agora" enviando="Aplicando…" className={botaoPrincipal} />
+              </form>
+            )}
+          </>
         ) : (
           <>
             <form action={decidir} className="flex flex-wrap items-end gap-2">
               {oculto}
               <input name="nota" maxLength={500} placeholder="Observação (obrigatória para nova versão)" aria-label="Observação" className={`${campo} w-72`} />
-              <button name="acao" value="aprovar" className={`${botaoPrincipal} bg-emerald-700 hover:bg-emerald-800`}>Aprovar</button>
+              <button name="acao" value="aprovar" className={`${botaoPrincipal} bg-emerald-700 hover:bg-emerald-800`}>{a.execucao ? 'Aprovar e aplicar' : 'Aprovar'}</button>
               <button name="acao" value="recusar" className={botaoSecundario}>Recusar</button>
               <button name="acao" value="nova_versao" className={botaoSecundario}>Pedir nova versão</button>
             </form>
@@ -222,5 +264,22 @@ function PedidoCard({ a, amanha }: { a: Aprovacao; amanha: string }) {
         </ul>
       </details>
     </li>
+  );
+}
+
+function Execucao({ a }: { a: Aprovacao }) {
+  const s = situacaoExecucao(a);
+  const ap = a.aplicacao;
+  const reais = (v?: number) => (v === undefined ? '' : `R$ ${formatarLimite(v)}`);
+  const caixa =
+    s === 'aplicada' ? 'bg-emerald-50 text-emerald-900 ring-emerald-200' : s === 'falhou' || s === 'nao_aplicada' ? 'bg-rose-50 text-rose-900 ring-rose-200' : 'bg-sky-50 text-sky-900 ring-sky-200';
+  return (
+    <p className={`mt-2 rounded-lg px-3 py-2 text-sm ring-1 ${caixa}`}>
+      {s === 'espera_aprovacao' && <>⚙️ {descreverExecucao(a.execucao!)}</>}
+      {s === 'aplicada' && ap && <>✅ Valendo desde {quando(ap.em)}: o frete grátis foi de {reais(ap.de)} para {reais(ap.para)}. Desfazer volta para {reais(ap.de)}.</>}
+      {s === 'desfeita' && ap && <>↩️ Aplicado em {quando(ap.em)} e desfeito em {quando(ap.desfeitaEm!)} (voltou para {reais(ap.de)}).</>}
+      {s === 'falhou' && ap && <>⚠️ Aprovado, mas não aplicado em {quando(ap.em)}: {ap.detalhe}. Nada mudou na loja.</>}
+      {s === 'nao_aplicada' && <>⚠️ Aprovado, mas a mudança ainda não foi aplicada.</>}
+    </p>
   );
 }

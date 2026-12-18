@@ -1,5 +1,4 @@
 // Junta o estado lido da loja com as regras puras para as telas do Growth.
-import { FREE_SHIPPING_THRESHOLD } from '../shipping';
 import { recomendacoes, type Recomendacao } from './comandoLogica';
 import type { Estado } from './contexto';
 import { METRICAS, progressoDaMeta, type Meta, type PeriodoMeta, type Progresso, type ValoresPeriodo } from './metasLogica';
@@ -32,7 +31,7 @@ export function recomendacoesDoEstado(e: Estado): Recomendacao[] {
     pixParados: e.pixParados,
     anuncios: e.anuncios7d,
     quaseFreteGratis: e.quaseFreteGratis,
-    limiarFrete: FREE_SHIPPING_THRESHOLD,
+    limiarFrete: e.limiteFrete,
     metasAtrasadas: metasComProgresso(e).filter((x) => x.p.situacao === 'atras').map((x) => x.meta.nome),
     campeaAcabando: e.campeaAcabando,
   });

@@ -81,6 +81,26 @@ export async function decidirAprovacao(id: string, acao: AcaoAprovacao, opcoes: 
   });
 }
 
+/**
+ * Muda um pedido sob a trava da fila (usado pela aplicação automática em execucao.ts).
+ * `fn` devolve o pedido novo, ou um erro que deixa tudo como estava.
+ */
+export async function atualizarAprovacao(
+  id: string,
+  fn: (a: Aprovacao) => Promise<Aprovacao | { erro: string }>
+): Promise<{ ok: true; aprovacao: Aprovacao } | { ok: false; erro: string }> {
+  return comTrava(K.aprovacoes, async () => {
+    const lista = (await kvGet<Aprovacao[]>(K.aprovacoes)) || [];
+    const i = lista.findIndex((a) => a.id === id);
+    if (i < 0) return { ok: false as const, erro: 'Pedido não encontrado.' };
+    const r = await fn(lista[i]);
+    if ('erro' in r) return { ok: false as const, erro: r.erro };
+    lista[i] = r;
+    await kvSet(K.aprovacoes, lista);
+    return { ok: true as const, aprovacao: r };
+  });
+}
+
 export async function lerAutonomia(): Promise<Record<Modulo, Nivel>> {
   const salvo = (await kvGet<Partial<Record<Modulo, Nivel>>>(K.autonomia)) || {};
   const r = { ...NIVEL_PADRAO };

@@ -10,7 +10,8 @@ import { marcarEtapa } from '../../../components/analytics/Etapa';
 import Image from 'next/image';
 import { podeOtimizar } from '../../../lib/imagem';
 import { WHATSAPP_NUMBER } from '../../../lib/whatsapp';
-import { ehRetro, FREE_SHIPPING_THRESHOLD, TEXTO_FRETE_GRATIS } from '../../../lib/shipping';
+import { ehRetro } from '../../../lib/shipping';
+import { LimiteFrete, TextoFreteGratis } from '../../../components/frete/LimiteFrete';
 import { ehNova } from '../../../lib/combo';
 import BumpCombo from '../../../components/checkout/BumpCombo';
 import { medidaDoProduto, escadaDaEscola } from '../../../lib/medidasCamisas';
@@ -645,7 +646,7 @@ export default function ProductClient({
                 <span className="flex-1 leading-tight">
                   <span className={`block text-sm font-extrabold ${bk ? 'text-emerald-300' : 'text-emerald-800'}`}>Enviamos para todo o Brasil</span>
                   <span className={`block text-xs ${bk ? 'text-white/70' : 'text-emerald-900/80'}`}>
-                    <u className="underline-offset-2">Calcule o frete com seu CEP</u> · <b>frete grátis a partir de R$ {FREE_SHIPPING_THRESHOLD}</b>
+                    <u className="underline-offset-2">Calcule o frete com seu CEP</u> · <b>frete grátis a partir de R$ <LimiteFrete /></b>
                   </span>
                   {/* Prazo no topo: a dúvida "chega quando?" fazia o cliente sair antes de ver o tamanho. */}
                   <span className={`mt-0.5 block text-xs ${bk ? 'text-white/55' : 'text-emerald-900/70'}`}>
@@ -769,7 +770,7 @@ export default function ProductClient({
               <span>🛒</span> Adicionar e escolher outra camisa
             </button>
             <p className={`mb-4 text-center text-xs font-bold ${bk ? 'text-emerald-300' : 'text-emerald-700'}`}>
-              🚚 {ehRetro(product?.name) ? 'Frete grátis nesta camisa' : TEXTO_FRETE_GRATIS}
+              🚚 {ehRetro(product?.name) ? 'Frete grátis nesta camisa' : <TextoFreteGratis />}
             </p>
 
             {/* Oferta do combo aqui, e não só no checkout: quem desiste antes nunca via. */}

@@ -64,6 +64,9 @@ const NOME_ACAO: Record<string, string> = {
   growthMetaRemover: 'Removeu uma meta',
   growthAprovacaoNova: 'Criou um pedido de aprovação',
   growthAprovacao: 'Decidiu um pedido de aprovação',
+  growthAplicar: 'Aplicou na loja um pedido aprovado',
+  growthAplicarFalhou: 'Falhou ao aplicar um pedido aprovado',
+  growthDesfazer: 'Desfez uma mudança aprovada',
   growthAutonomia: 'Mudou o nível de autonomia',
 };
 
