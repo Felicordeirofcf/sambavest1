@@ -69,18 +69,13 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Promi
 
   let erro = '';
   let pedidos: Awaited<ReturnType<typeof pedidosRecentes>> = [];
-  try {
-    pedidos = await pedidosRecentes(60);
-  } catch (e) {
-    erro = (e as Error).message;
-  }
-  const reserva = dadosDeReserva();
   let estoque: LinhaEstoque[] | null = null;
-  try {
-    estoque = await lerEstoque();
-  } catch {
-    // segue sem estoque
-  }
+  // Pedidos e estoque ao mesmo tempo (antes um esperava o outro)
+  const [lidosPedidos, lidoEstoque] = await Promise.allSettled([pedidosRecentes(60, { rapido: true }), lerEstoque({ rapido: true })]);
+  if (lidosPedidos.status === 'fulfilled') pedidos = lidosPedidos.value;
+  else erro = (lidosPedidos.reason as Error)?.message || String(lidosPedidos.reason);
+  const reserva = dadosDeReserva();
+  if (lidoEstoque.status === 'fulfilled') estoque = lidoEstoque.value; // sem estoque, a tela segue
 
   // ---- Black Friday ----
   const bf = blackFriday(pedidos, estoque, agora);

@@ -25,7 +25,7 @@ export default async function ContatoCrmPage({
 
   const [conversa, pedidos] = await Promise.all([
     obterConversa(contato.numero).catch(() => null),
-    pedidosRecentes(365).catch(() => []),
+    pedidosRecentes(365, { rapido: true }).catch(() => []),
   ]);
   const c = enriquecer(contato, pedidosPorTelefone(pedidos));
   const aqui = `/painel/crm/${chave}`;

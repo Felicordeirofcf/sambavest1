@@ -2,6 +2,7 @@
 // onde o funil perde mais gente, o que fazer agora (com a evidência) e as metas.
 // Faturamento e lucro estimado aparecem sempre separados. Nada aqui muda anúncio ou preço.
 import Link from 'next/link';
+import { after } from 'next/server';
 import { Kpi } from '../../components/painel/Kpi';
 import { Cartao, brl, pct } from '../../components/painel/ui';
 import { BarraMeta, Falhas, SeloPrioridade, Titulo } from '../../components/growth/partes';
@@ -23,13 +24,16 @@ export default async function CentralDeComando({ searchParams }: { searchParams:
 
   const { lerEstado } = await import('../../lib/growth/contexto');
   const e = await lerEstado();
-  // Pedido de aprovação do sistema (frete grátis R$ 198), aberto uma vez só. Se falhar, a tela segue.
-  try {
-    const { abrirPedidosDoSistema } = await import('../../lib/growth/sugestoes');
-    await abrirPedidosDoSistema(e);
-  } catch {
-    /* sem banco: a sugestão aparece na lista abaixo do mesmo jeito */
-  }
+  // Pedido de aprovação do sistema, aberto uma vez só. Roda depois da resposta para não
+  // atrasar a tela; se falhar, a sugestão aparece na lista abaixo do mesmo jeito.
+  after(async () => {
+    try {
+      const { abrirPedidosDoSistema } = await import('../../lib/growth/sugestoes');
+      await abrirPedidosDoSistema(e);
+    } catch {
+      /* sem banco */
+    }
+  });
 
   const recs = recomendacoesDoEstado(e);
   const metas = metasComProgresso(e);

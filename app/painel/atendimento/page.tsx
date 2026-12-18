@@ -113,7 +113,7 @@ export default async function AtendimentoPainel({
     listarConversas(120),
     sp.n ? obterConversa(sp.n) : Promise.resolve(null),
     evolution ? estadoConexao().catch(() => ({ estado: 'erro' as const, detalhe: 'sem resposta' })) : Promise.resolve(null),
-    sp.n ? pedidosRecentes(365).catch(() => []) : Promise.resolve([]),
+    sp.n ? pedidosRecentes(365, { rapido: true }).catch(() => []) : Promise.resolve([]),
     lerRegistroIA(),
     listarEspera().catch(() => []),
   ]);

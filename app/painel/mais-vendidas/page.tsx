@@ -25,7 +25,7 @@ export default async function MaisVendidasPage({ searchParams }: { searchParams:
   const ordem: Ordem = busca.ordem === 'valor' ? 'valor' : 'qtd';
   const { desde, ate } = intervaloDias(periodo, Date.now());
 
-  const lidos = await pedidosRecentes(90).catch(() => null);
+  const lidos = await pedidosRecentes(90, { rapido: true }).catch(() => null);
   const erro = lidos === null;
   const reserva = dadosDeReserva();
   const doPeriodo = (lidos || []).filter((p) => {

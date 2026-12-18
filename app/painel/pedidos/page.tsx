@@ -22,7 +22,7 @@ export default async function Pedidos({
   let erro = '';
   let lista: Awaited<ReturnType<typeof pedidosRecentes>> = [];
   try {
-    lista = await pedidosRecentes(dias);
+    lista = await pedidosRecentes(dias, { rapido: true });
   } catch (e) {
     erro = (e as Error).message;
   }

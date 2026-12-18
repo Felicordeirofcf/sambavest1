@@ -115,7 +115,7 @@ export async function contatosCrm(): Promise<{ contatos: ContatoComPedidos[]; er
   let erroPedidos = '';
   let porTel = new Map<string, PedidoResumo[]>();
   try {
-    porTel = pedidosPorTelefone(await pedidosRecentes(365));
+    porTel = pedidosPorTelefone(await pedidosRecentes(365, { rapido: true }));
     await sincronizarPedidosNoCrm(porTel).catch(() => undefined);
   } catch (e) {
     erroPedidos = (e as Error).message;
