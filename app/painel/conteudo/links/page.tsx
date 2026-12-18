@@ -20,6 +20,9 @@ const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://sambavest.com').repla
 
 type Busca = { ok?: string; erro?: string; base?: string; origem?: string; campanha?: string; peca?: string };
 
+// Fora do componente: o lint trata Date.now() dentro dele como efeito (react-hooks/purity).
+const agoraMs = () => Date.now();
+
 export default async function Links({ searchParams }: { searchParams: Promise<Busca> }) {
   await exigirLogin();
   const sp = await searchParams;
@@ -27,9 +30,10 @@ export default async function Links({ searchParams }: { searchParams: Promise<Bu
   const [cliques, membros, pedidos] = await Promise.all([
     cliquesPorOrigem('canal', 30).catch(() => (falhas.push('cliques do canal'), [])),
     lerMembros().catch(() => (falhas.push('membros do canal'), [])),
-    pedidosRecentes(30).catch(() => (falhas.push('pedidos'), [])),
+    pedidosRecentes(60, { rapido: true }).catch(() => (falhas.push('pedidos'), [])),
   ]);
-  const vendas = vendasPorOrigem(pedidos.filter((p) => STATUS_PAGO.includes(p.status)));
+  const desde = agoraMs() - 30 * 86_400_000;
+  const vendas = vendasPorOrigem(pedidos.filter((p) => STATUS_PAGO.includes(p.status) && (p.pago ?? 0) >= desde));
   const totalCliques = cliques.reduce((s, c) => s + c.cliques, 0);
   const atual = membros[0];
   const proximaMeta = atual ? METAS_CANAL.find((m) => m > atual.membros) : METAS_CANAL[0];

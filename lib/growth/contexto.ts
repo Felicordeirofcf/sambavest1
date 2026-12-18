@@ -84,7 +84,7 @@ export async function lerEstado(agora = Date.now()): Promise<Estado> {
   const dia = diaLocal(agora);
   const dias7 = Array.from({ length: 7 }, (_, i) => diaLocal(agora - i * DIA));
   // Tudo ao mesmo tempo: antes os pedidos vinham primeiro e o resto esperava por eles.
-  const [pedidos, estoque, conversas, carrinhos, espera, aprovacoes, metas, limiteFrete, funilSite, anunciosTotais] = await Promise.all([
+  const [pedidos, estoque, conversas, carrinhos, espera, aprovacoes, metas, limiteFrete, funilSite, anunciosTotais, conteudo] = await Promise.all([
     tentar('Pedidos', falhas, () => pedidosRecentes(60, { rapido: true }), [] as PedidoResumo[]),
     tentar('Estoque', falhas, () => lerEstoque({ rapido: true }), null as LinhaEstoque[] | null),
     tentar('WhatsApp', falhas, () => listarConversas(100), []),
@@ -106,8 +106,8 @@ export async function lerEstado(agora = Date.now()): Promise<Estado> {
           null
         )
       : Promise.resolve(null),
+    tentar('Conteúdo', falhas, () => listarConteudo(), null as Awaited<ReturnType<typeof listarConteudo>> | null),
   ]);
-  const conteudo = await tentar('Conteúdo', falhas, () => listarConteudo(), null as Awaited<ReturnType<typeof listarConteudo>> | null);
 
   const int = (p: PeriodoMeta) => intervaloMeta(p, agora);
   const hojeI = int('dia');
