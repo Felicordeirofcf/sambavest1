@@ -56,6 +56,15 @@ const NOME_ACAO: Record<string, string> = {
   responderAtendimento: 'Respondeu um atendimento',
   gerarAnaliseAnuncios: 'Gerou análise de anúncios',
   decidirSugestaoAnuncio: 'Decidiu sugestão de anúncio',
+  growthPerfil: 'Salvou o perfil da rotina',
+  growthGerarRotina: 'Gerou a rotina de novo',
+  growthTarefa: 'Marcou uma tarefa da rotina',
+  growthMeta: 'Salvou uma meta',
+  growthMetaValor: 'Atualizou o número de uma meta',
+  growthMetaRemover: 'Removeu uma meta',
+  growthAprovacaoNova: 'Criou um pedido de aprovação',
+  growthAprovacao: 'Decidiu um pedido de aprovação',
+  growthAutonomia: 'Mudou o nível de autonomia',
 };
 
 const quandoTexto = (ms: number, agora: number) => {

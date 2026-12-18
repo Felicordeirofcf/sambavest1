@@ -159,7 +159,8 @@ export async function atualizarDados() {
   await auditar('atualizarDados');
   await limparCache();
   revalidatePath('/painel');
-  redirect('/painel');
+  revalidatePath('/painel/vendas');
+  redirect('/painel/vendas');
 }
 
 export async function atualizarFinanceiro() {
@@ -388,7 +389,8 @@ export async function marcarChamadoRecuperar(formData: FormData) {
     await marcarChamado(k);
   }
   revalidatePath('/painel');
-  redirect('/painel#recuperar');
+  revalidatePath('/painel/vendas');
+  redirect('/painel/vendas#recuperar');
 }
 
 // ---------- Atendimento (tela de conversas do WhatsApp) ----------
