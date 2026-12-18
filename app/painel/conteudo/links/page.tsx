@@ -161,12 +161,8 @@ export default async function Links({ searchParams }: { searchParams: Promise<Bu
 
       <Cartao titulo="Central social (comentários e mensagens)">
         <p className="text-sm text-slate-700">
-          <span className="font-semibold">Aguardando integração.</span> Ler e responder comentários e mensagens do Instagram e do Facebook por aqui exige um app da Meta aprovado (App Review) com as permissões{' '}
-          <code className="text-xs">instagram_manage_comments</code>, <code className="text-xs">instagram_manage_messages</code>, <code className="text-xs">pages_messaging</code> e <code className="text-xs">pages_read_engagement</code>, um token de página e um webhook. Publicar direto daqui exige <code className="text-xs">instagram_content_publish</code> e <code className="text-xs">pages_manage_posts</code>.
-        </p>
-        <p className="mt-2 text-sm text-slate-700">
-          Enquanto isso, responda pela{' '}
-          <a href="https://business.facebook.com/latest/inbox" target="_blank" rel="noreferrer" className="underline">caixa de entrada do Business Suite</a>, que junta Instagram e Facebook.
+          Comentários e mensagens do Instagram e da Página ficam em{' '}
+          <Link href="/painel/social" className="underline">Atendimento &gt; Instagram e Facebook</Link>. Cada resposta só sai quando você aperta Enviar.
         </p>
         {!publicacao.ligada && <p className="mt-2 text-xs text-slate-500">Falta configurar: {publicacao.faltando.join(', ')}.</p>}
       </Cartao>

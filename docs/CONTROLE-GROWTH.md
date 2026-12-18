@@ -59,7 +59,7 @@ Cada tela exige login (`exigirLogin`), grava no registro de ações (`auditar`) 
 | Imagens geradas (carrossel e post) | prévia e download na peça | `telasLogica.ts`, `telasDesenho.tsx` (next/og), rota assinada `/api/midia/conteudo/<id>/<n>` | `tests/telas.test.ts` | Pronto (no ar só com o sim dele) |
 | Conectar Meta | `/painel/conteudo/meta` | `metaConexao.ts`, `metaLogica.ts`, `/api/meta/conectar`, `/api/meta/retorno` | `tests/metaAuto.test.ts` | Pronto; espera o app da Meta (META_APP_ID/SECRET) |
 | Publicação no horário | chave na tela Conectar Meta + botão "Publicar agora" | `autoPublicar.ts`, `autoPublicarLogica.ts`, cron `social`, chave `SOCIAL_PUBLICAR` | `tests/metaAuto.test.ts` | Desligada até ele conectar e ligar |
-| Central social (comentários e mensagens) | `/painel/conteudo/links` | nenhum | — | Aguardando integração (alternativa: caixa de entrada do Business Suite) |
+| Central social (comentários e mensagens) | `/painel/social` | Graph API (conexão Conectar Meta) | ao abrir a tela | Comentários: depois das permissões de comentários na configuração do login e de conectar de novo. Mensagens de clientes: depois do Acesso avançado da Meta (alternativa: caixa de entrada do Business Suite) |
 
 ## Indicadores (seção 7)
 

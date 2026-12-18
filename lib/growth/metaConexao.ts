@@ -11,6 +11,7 @@
 import crypto from 'node:crypto';
 import { kvDel, kvGet, kvSet } from '../automacao/kv';
 import { cifrarCom, decifrarCom, escolherPagina, precisaTrocarToken, type PaginaCandidata } from './metaLogica';
+import { PERMISSOES_SOCIAL } from './socialLogica';
 
 export { escolherPagina, type PaginaCandidata };
 
@@ -78,7 +79,7 @@ export async function urlDeLogin(): Promise<string> {
   u.searchParams.set('state', estado);
   u.searchParams.set('response_type', 'code');
   if (app.configId) u.searchParams.set('config_id', app.configId);
-  else u.searchParams.set('scope', PERMISSOES.map((p) => p.escopo).join(','));
+  else u.searchParams.set('scope', [...PERMISSOES, ...PERMISSOES_SOCIAL].map((p) => p.escopo).join(','));
   return u.toString();
 }
 
