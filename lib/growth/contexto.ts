@@ -17,6 +17,8 @@ import { listarAprovacoes, listarMetas } from './armazem';
 import type { Funil, PedidoFrete } from './comandoLogica';
 import { intervaloMeta, type Meta, type PeriodoMeta, type ValoresPeriodo } from './metasLogica';
 import type { Automacao, Contexto } from './rotinaLogica';
+import { listarConteudo } from './conteudo';
+import { resumoDoDia } from './conteudoLogica';
 
 const DIA = 86_400_000;
 
@@ -74,6 +76,7 @@ export type Estado = {
   /** Limite do frete grátis em vigor (configuração aprovada, ou o padrão do código). */
   limiteFrete: number;
   automacoes: Automacao[];
+  conteudoHoje?: Contexto['conteudoHoje'];
 };
 
 export async function lerEstado(agora = Date.now()): Promise<Estado> {
@@ -104,6 +107,7 @@ export async function lerEstado(agora = Date.now()): Promise<Estado> {
         )
       : Promise.resolve(null),
   ]);
+  const conteudo = await tentar('Conteúdo', falhas, () => listarConteudo(), null as Awaited<ReturnType<typeof listarConteudo>> | null);
 
   const int = (p: PeriodoMeta) => intervaloMeta(p, agora);
   const hojeI = int('dia');
@@ -192,6 +196,7 @@ export async function lerEstado(agora = Date.now()): Promise<Estado> {
     quaseFreteGratis,
     limiteFrete,
     automacoes,
+    conteudoHoje: conteudo ? resumoDoDia(conteudo, agora) : undefined,
   };
 }
 
@@ -218,6 +223,7 @@ export function contextoDaRotina(e: Estado): Contexto {
     vendasOntem: { pedidos: e.ontem.pedidos, faturamento: e.ontem.faturamento },
     metaDoDia: metaDia ? { alvo: metaDia.alvo, atual: e.hoje.faturamento } : undefined,
     automacoes: e.automacoes,
+    conteudoHoje: e.conteudoHoje,
   };
 }
 
