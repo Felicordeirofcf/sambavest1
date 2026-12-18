@@ -13,6 +13,7 @@ export type WcLineItem = {
   sku: string;
   total: string;
   price: number;
+  meta_data?: { key: string; value: unknown; display_key?: string; display_value?: unknown }[];
 };
 
 export type WcEndereco = {
