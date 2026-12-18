@@ -187,6 +187,11 @@ export async function publicarComoDaPeca(id: string, como: PublicarComo) {
   return r;
 }
 
+/** Nota no histórico da peça (sem mudar status nem conteúdo). */
+export async function anotarNaPeca(id: string, nota: string) {
+  return alterar(id, (c) => ({ ...c, historico: [...c.historico, { em: Date.now(), acao: 'nota', nota: nota.slice(0, 500) }] }));
+}
+
 /** Fila do motor: peças com vídeo na fila ou gerando, mais antigas primeiro. */
 export async function filaDoMotor(): Promise<Conteudo[]> {
   return (await lerCru())

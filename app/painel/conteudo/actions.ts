@@ -3,6 +3,7 @@
 // Ações do calendário editorial. Todas exigem login e ficam no registro de ações.
 // Nada aqui publica, a não ser "Publicar agora", que só funciona com a Meta conectada pelo painel,
 // SOCIAL_PUBLICAR=true na Vercel e numa peça aprovada.
+import { buscarNoticias } from '../../../lib/growth/noticias';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { exigirLogin } from '../../../lib/painel/auth';
@@ -385,6 +386,22 @@ export async function criarDemosAcao() {
   const r = await criarDemosDaEtapa1();
   await auditar('growthTesteDemos', `${r.criadas} novas`);
   voltar('/painel/conteudo?ver=mes&semana=2026-12-28', r.criadas ? `${r.criadas} peças de demonstração criadas (28 a 31/12), como rascunho.` : 'As peças de demonstração já estavam no calendário.');
+}
+
+export async function buscarNoticiasAcao() {
+  await exigirLogin();
+  if (!modoTeste()) voltar('/painel/conteudo', 'A busca automática de notícias ainda está só na cópia de testes.', 'erro');
+  const r = await buscarNoticias();
+  if (!r.ok) voltar('/painel/conteudo', r.erro, 'erro');
+  const { criadas, descartadas, semNoticia, erro } = r.rodada;
+  await auditar('growthNoticiasBusca', `${criadas.length} criadas, ${descartadas.length} descartadas`);
+  const partes = [
+    criadas.length ? `${criadas.length === 1 ? '1 notícia virou rascunho' : `${criadas.length} notícias viraram rascunho`}, com vídeo na fila do motor` : 'Nenhuma notícia nova virou peça',
+    descartadas.length ? `${descartadas.length} ficaram de fora (motivo no quadro de notícias)` : '',
+    semNoticia || '',
+    erro || '',
+  ].filter(Boolean);
+  voltar('/painel/conteudo', `${partes.join('. ')}.`);
 }
 
 // ---------- Biblioteca de escolas ----------

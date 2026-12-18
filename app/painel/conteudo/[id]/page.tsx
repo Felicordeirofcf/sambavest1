@@ -41,6 +41,7 @@ const quandoLongo = (ms: number) =>
 
 const ROTULO_HISTORICO: Record<string, string> = {
   criado: 'Criada',
+  nota: 'Nota',
   editado: 'Editada',
   enviar: 'Enviada para aprovação',
   aprovado: 'Aprovada',
