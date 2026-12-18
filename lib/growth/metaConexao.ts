@@ -6,11 +6,11 @@
 //
 // Precisa de META_APP_ID e META_APP_SECRET na Vercel (app criado por ele em developers.facebook.com).
 // Opcional: META_CONFIG_ID, quando o app usa "Login do Facebook para Empresas" (configuração no lugar
-// da lista de permissões). Desconectar aqui só apaga o token do painel; tirar o acesso do app na
+// da lista de permissões), com token de usuário ou de usuário do sistema. Desconectar aqui só apaga o token do painel; tirar o acesso do app na
 // Meta é em Configurações > Integrações comerciais, pelo próprio Felipe.
 import crypto from 'node:crypto';
 import { kvDel, kvGet, kvSet } from '../automacao/kv';
-import { cifrarCom, decifrarCom, escolherPagina, type PaginaCandidata } from './metaLogica';
+import { cifrarCom, decifrarCom, escolherPagina, precisaTrocarToken, type PaginaCandidata } from './metaLogica';
 
 export { escolherPagina, type PaginaCandidata };
 
@@ -110,13 +110,22 @@ export async function trocarCodigo(codigo: string): Promise<PaginaCandidata[]> {
     redirect_uri: urlRetorno(),
     code: codigo,
   });
-  const longo = await graphGet<{ access_token: string }>('oauth/access_token', {
-    grant_type: 'fb_exchange_token',
-    client_id: app.id,
-    client_secret: app.segredo,
-    fb_exchange_token: curto.access_token,
-  });
-  // Token de Página tirado de um token de usuário de longa duração não vence sozinho.
+  // Token de usuário do sistema (Login para Empresas) já não vence: usa como veio. Token de usuário comum
+  // é trocado pelo de longa duração.
+  const info = await graphGet<{ data?: { type?: string; expires_at?: number } }>('debug_token', {
+    input_token: curto.access_token,
+    access_token: `${app.id}|${app.segredo}`,
+  }).then((r) => r.data, () => null);
+  const longo = precisaTrocarToken(info)
+    ? await graphGet<{ access_token: string }>('oauth/access_token', {
+        grant_type: 'fb_exchange_token',
+        client_id: app.id,
+        client_secret: app.segredo,
+        fb_exchange_token: curto.access_token,
+      })
+    : curto;
+  // Token de Página tirado de um token de longa duração (ou de usuário do sistema) não vence sozinho.
+  // Para usuário do sistema, "me" é ele mesmo e me/accounts lista as Páginas liberadas na configuração.
   const r = await graphGet<{ data: { id: string; name: string; access_token: string; instagram_business_account?: { id: string; username?: string } }[] }>(
     'me/accounts',
     { fields: 'id,name,access_token,instagram_business_account{id,username}', limit: '50', access_token: longo.access_token },

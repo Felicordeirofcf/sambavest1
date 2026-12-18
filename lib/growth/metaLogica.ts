@@ -24,3 +24,15 @@ export function escolherPagina(lista: PaginaCandidata[]): PaginaCandidata | null
   const samba = lista.filter((p) => /samba/i.test(p.nome));
   return samba.length === 1 ? samba[0] : null;
 }
+
+/**
+ * Login para Empresas com "token de acesso do usuário do sistema": o código já vira um token que não
+ * vence, e a troca por "longa duração" não se aplica. Só troca quando o token é de usuário comum e vence.
+ * Sem informação (a consulta falhou), troca, como antes.
+ */
+export function precisaTrocarToken(info?: { type?: string; expires_at?: number } | null): boolean {
+  if (!info) return true;
+  if ((info.type || '').toUpperCase() === 'SYSTEM_USER') return false;
+  if (info.expires_at === 0) return false;
+  return true;
+}
