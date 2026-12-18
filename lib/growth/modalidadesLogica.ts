@@ -8,6 +8,7 @@
 // Nada aqui publica. Bastidores restritos ou embargados não saem de jeito nenhum; camisa indisponível também não.
 
 import type { Conteudo, Midia, Pilar, Quadro } from './conteudoLogica.ts';
+import { normalizarCorteDaPeca, type CorteDaPeca, type PedidoCortes } from './cortesLogica.ts';
 
 export const MODALIDADES = {
   noticia: { rotulo: 'Notícia de Carnaval', duracao: [20, 45], etapa: 1, pilar: 'noticia', quadro: 'expresso', assinatura: 'Notícia · SambaVest' },
@@ -64,6 +65,10 @@ export type Producao = {
   embargoAte?: number;
   /** Camisas: o que o painel leu da loja na hora de pedir o vídeo. */
   produtoLoja?: ProdutoLoja;
+  /** Peça que nasceu de um corte de entrevista (cortesLogica.ts). */
+  corte?: CorteDaPeca;
+  /** Material enviado pelo celular (página Enviar). */
+  envio?: { em: number; local?: string; gravadoEm?: string };
 };
 
 export type ProdutoLoja = { nome: string; preco?: string; link?: string; disponivel: boolean; fotos: string[]; lidoEm: number };
@@ -83,10 +88,25 @@ export type GeracaoVideo = {
   duracaoSeg?: number;
   erro?: string;
   pendencias?: string[];
+  /** Checagem do motor no vídeo pronto: enquadramento, sincronia, sobreposição de textos, continuidade. */
+  qc?: ItemQcMotor[];
 };
+
+export const ITENS_QC_MOTOR = {
+  enquadramento: 'Enquadramento',
+  sincronizacao: 'Sincronização da legenda',
+  sobreposicao: 'Sobreposição de textos',
+  continuidade: 'Continuidade narrativa',
+  legendas: 'Legendas',
+  identidade: 'Identidade visual',
+} as const;
+export type ItemMotor = keyof typeof ITENS_QC_MOTOR;
+export type ItemQcMotor = { item: ItemMotor; estado: 'ok' | 'aviso' | 'falha'; nota?: string };
 
 export type Geracao = {
   video?: GeracaoVideo;
+  /** Pedido de cortes de uma entrevista longa (cortesLogica.ts). */
+  cortes?: PedidoCortes;
   /** "Gerar imagem": quando foi pedida (as imagens são desenhadas na hora, a partir do texto). */
   imagemEm?: number;
 };
@@ -126,6 +146,9 @@ export function normalizarProducao(p: Partial<Producao> | undefined): Producao |
   if (typeof p.sigilo === 'string' && p.sigilo in SIGILOS) r.sigilo = p.sigilo;
   if (r.sigilo === 'embargado' && typeof p.embargoAte === 'number' && Number.isFinite(p.embargoAte)) r.embargoAte = p.embargoAte;
   if (p.produtoLoja) r.produtoLoja = p.produtoLoja;
+  const corte = normalizarCorteDaPeca(p.corte);
+  if (corte) r.corte = corte;
+  if (p.envio && typeof p.envio.em === 'number') r.envio = { em: p.envio.em, local: limpar(p.envio.local, 120) || undefined, gravadoEm: limpar(p.envio.gravadoEm, 40) || undefined };
   return Object.keys(r).length ? r : undefined;
 }
 
@@ -145,6 +168,8 @@ export function pendenciasDaModalidade(c: Conteudo, agora: number): string[] {
       if (prod?.produtoLoja && !prod.produtoLoja.disponivel) p.push('A camisa está sem estoque na loja: não divulgar produto indisponível.');
     }
   }
+  if ((m === 'entrevista' || m === 'bastidores') && !prod?.autorizacao) p.push(`${MODALIDADES[m].rotulo}: diga de onde vem a autorização para usar o material.`);
+  if (m === 'entrevista' && !prod?.corte && c.formato === 'reel') p.push('Entrevista longa não vai inteira: use Sugerir cortes e crie as peças dos cortes.');
   if (prod?.audio === 'voz_premium') p.push('A voz premium não está contratada. Escolha outro áudio.');
   if (m === 'bastidores' || prod?.sigilo) {
     if (!prod?.sigilo) p.push('Material de bastidores: defina se está liberado, exclusivo, restrito ou embargado.');
@@ -202,7 +227,12 @@ export function pedirVideo(c: Conteudo, agora: number): Mudanca {
   if (c.status === 'publicado' || c.status === 'arquivado') return { erro: 'Peça publicada ou arquivada não gera vídeo novo.' };
   const m = c.producao?.modalidade;
   if (!m) return { erro: 'Escolha a modalidade da peça antes de gerar o vídeo (Editar > Produção).' };
-  if (MODALIDADES[m].etapa > 1) return { erro: `${MODALIDADES[m].rotulo} entra na etapa 2: ainda não gera vídeo.` };
+  if (m === 'entrevista' && !c.producao?.corte) return { erro: 'Entrevista gera vídeo a partir de um corte: use Sugerir cortes e crie as peças dos cortes.' };
+  if ((m === 'entrevista' || m === 'bastidores') && !c.producao?.autorizacao) return { erro: 'Diga de onde vem a autorização para usar o material antes de gerar o vídeo.' };
+  if (m === 'bastidores') {
+    if (!c.producao?.sigilo) return { erro: 'Defina se o material está liberado, exclusivo, restrito ou embargado.' };
+    if (!c.midias.some((x) => x.url && x.direitos !== 'verificar')) return { erro: 'Bastidores precisa das fotos ou vídeos enviados (página Enviar do celular).' };
+  }
   if (!c.roteiro.length) return { erro: 'Escreva o roteiro (um passo por linha) antes de gerar o vídeo.' };
   if (c.producao?.audio === 'voz_premium') return { erro: 'A voz premium não está contratada. Escolha outro áudio.' };
   const sig = bloqueioDeSigilo(c, agora);
@@ -210,7 +240,8 @@ export function pedirVideo(c: Conteudo, agora: number): Mudanca {
   const atual = c.geracao?.video;
   if (atual && (atual.status === 'na_fila' || atual.status === 'gerando')) return { erro: 'Já tem um vídeo desta peça na fila do motor.' };
   const versao = (atual?.versao ?? 0) + 1;
-  const audio = c.producao?.audio ?? audioPadrao(c);
+  // Entrevista e bastidores: áudio original, sem narração artificial por padrão.
+  const audio = m === 'entrevista' ? 'original' : (c.producao?.audio ?? audioPadrao(c));
   return {
     ...c,
     geracao: { ...c.geracao, video: { status: 'na_fila', versao, pedidoEm: agora, audio } },
@@ -244,6 +275,7 @@ export function escolherPublicarComo(c: Conteudo, como: PublicarComo, agora: num
 
 /** Pedido que o motor recebe na fila. Só peças com vídeo na fila ou gerando. */
 export type PedidoMotor = {
+  tipo: 'video';
   id: string;
   versao: number;
   status: StatusGeracao;
@@ -267,13 +299,20 @@ export type PedidoMotor = {
   produto?: ProdutoLoja;
   plataformas: Conteudo['plataformas'];
   sigilo?: Sigilo;
+  /** Entrevista: trecho exato da fonte e onde está a pessoa para o reenquadramento 9:16. */
+  corte?: { fonteUrl: string; inicioSeg: number; fimSeg: number; citacao: string; falante?: string };
+  reenquadrar?: { formato: '9:16'; foco: 'rosto' | { x: number; y: number } };
+  /** Itens que o motor confere e devolve em qcItens. */
+  qcItens: ItemMotor[];
 };
 
 export function pedidoDoMotor(c: Conteudo, identidade?: PedidoMotor['identidade']): PedidoMotor | null {
   const g = c.geracao?.video;
   const m = c.producao?.modalidade;
   if (!g || !m || (g.status !== 'na_fila' && g.status !== 'gerando')) return null;
+  const corte = c.producao?.corte;
   return {
+    tipo: 'video',
     id: c.id,
     versao: g.versao,
     status: g.status,
@@ -298,6 +337,9 @@ export function pedidoDoMotor(c: Conteudo, identidade?: PedidoMotor['identidade'
     produto: m === 'camisas' ? c.producao?.produtoLoja : undefined,
     plataformas: c.plataformas,
     sigilo: c.producao?.sigilo,
+    corte: corte ? { fonteUrl: corte.fonteUrl, inicioSeg: corte.inicioSeg, fimSeg: corte.fimSeg, citacao: corte.citacao, falante: corte.falante } : undefined,
+    reenquadrar: corte ? { formato: '9:16', foco: corte.foco ?? 'rosto' } : undefined,
+    qcItens: Object.keys(ITENS_QC_MOTOR) as ItemMotor[],
   };
 }
 
@@ -311,6 +353,7 @@ export type RespostaPronto = {
   pendencias: string[];
   creditos: string[];
   qc: 'pass';
+  qcItens: ItemQcMotor[];
 };
 
 /** Confere o "pronto" do motor. `urlOk` diz se o endereço é do Blob do painel. */
@@ -327,6 +370,8 @@ export function lerPronto(body: Record<string, unknown>, urlOk: (u: string) => b
   const altura = Number(body.altura);
   if (!(largura > 0 && altura > 0) || Math.abs(largura / altura - 9 / 16) > 0.02) return { erro: 'O vídeo precisa ser vertical 9:16.' };
   const lista = (v: unknown, n: number) => (Array.isArray(v) ? v.map((x) => limpar(x, 300)).filter(Boolean).slice(0, n) : []);
+  const qcItens = lerQcItens(body.qcItens);
+  if (qcItens.some((i) => i.estado === 'falha')) return { erro: 'O próprio motor reprovou um item da checagem: o vídeo não entra.' };
   return {
     versao,
     videoUrl,
@@ -337,7 +382,25 @@ export function lerPronto(body: Record<string, unknown>, urlOk: (u: string) => b
     pendencias: lista(body.pendencias, 15),
     creditos: lista(body.creditos, 8),
     qc: 'pass',
+    qcItens,
   };
+}
+
+/** Itens da checagem que o motor manda junto do vídeo: { enquadramento: 'ok', ... } ou [{ item, estado, nota }]. */
+export function lerQcItens(v: unknown): ItemQcMotor[] {
+  const estados = new Set(['ok', 'aviso', 'falha']);
+  const saida: ItemQcMotor[] = [];
+  const pares: [string, unknown, unknown][] = Array.isArray(v)
+    ? v.map((x) => [String((x as Record<string, unknown>)?.item ?? ''), (x as Record<string, unknown>)?.estado, (x as Record<string, unknown>)?.nota])
+    : v && typeof v === 'object'
+      ? Object.entries(v as Record<string, unknown>).map(([k, x]) => (x && typeof x === 'object' ? [k, (x as Record<string, unknown>).estado, (x as Record<string, unknown>).nota] : [k, x, undefined]))
+      : [];
+  for (const [item, estado, nota] of pares) {
+    if (!(item in ITENS_QC_MOTOR) || typeof estado !== 'string' || !estados.has(estado)) continue;
+    if (saida.some((s) => s.item === item)) continue;
+    saida.push({ item: item as ItemMotor, estado: estado as ItemQcMotor['estado'], nota: limpar(nota, 200) || undefined });
+  }
+  return saida;
 }
 
 /** Motor avisa: pegou, terminou ou falhou. Responde sempre sobre a versão que pegou. */
@@ -362,7 +425,7 @@ export function respostaDoMotor(
   }
   const p = dados.pronto;
   if (!p) return { erro: 'Faltam os dados do vídeo.' };
-  const video: GeracaoVideo = { ...g, status: 'pronto', prontoEm: agora, url: p.videoUrl, duracaoSeg: p.duracaoSeg, pendencias: p.pendencias, erro: undefined };
+  const video: GeracaoVideo = { ...g, status: 'pronto', prontoEm: agora, url: p.videoUrl, duracaoSeg: p.duracaoSeg, pendencias: p.pendencias, qc: p.qcItens?.length ? p.qcItens : undefined, erro: undefined };
   // Crédito que a licença exige entra no fim da legenda, uma vez só.
   const faltaCredito = p.creditos.filter((cr) => !c.legenda.includes(cr));
   const legenda = faltaCredito.length ? `${c.legenda}${c.legenda ? '\n\n' : ''}${faltaCredito.join('\n')}` : c.legenda;
