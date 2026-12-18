@@ -74,9 +74,10 @@ test('validação: canal só com mensagem do canal', () => {
   assert.equal(validarNovo({ titulo: 'ok', formato: 'reel', pilar: 'noticia', plataformas: ['instagram'] }), null);
 });
 
-test('notícia sem fonte e mídia a verificar não vão para aprovação', () => {
+test('mídia a verificar não vai para aprovação; notícia sem fonte vira aviso', () => {
   assert.deepEqual(pendenciasParaRevisao(reel(), AGORA), []);
-  assert.ok(pendenciasParaRevisao(reel({ fontes: [] }), AGORA).some((p) => p.includes('fonte')));
+  assert.deepEqual(pendenciasParaRevisao(reel({ fontes: [] }), AGORA), []);
+  assert.ok(avisos(reel({ fontes: [] })).some((a) => a.includes('sem fonte')));
   assert.ok(pendenciasParaRevisao(reel({ midias: [{ descricao: 'trecho de TV', direitos: 'verificar' }] }), AGORA).some((p) => p.includes('a verificar')));
   assert.ok(pendenciasParaRevisao(reel({ quando: undefined }), AGORA).some((p) => p.includes('horário')));
   assert.ok(pendenciasParaRevisao(reel({ quando: AGORA - 5 * 3_600_000 }), AGORA).some((p) => p.includes('já passou')));

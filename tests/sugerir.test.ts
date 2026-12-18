@@ -64,7 +64,7 @@ test('horário sugerido: só no futuro e dentro de 8 dias', () => {
   assert.equal(horarioValido('amanhã', AGORA), undefined);
 });
 
-test('paraValores limpa a resposta e avisa notícia sem fonte', () => {
+test('paraValores limpa a resposta, tira mídia que precisaria de autorização e avisa notícia sem fonte', () => {
   const { valores, avisos } = paraValores(resposta(), pedido({ escola: 'Mangueira' }), AGORA);
   assert.equal(valores.formato, 'carrossel');
   assert.deepEqual(valores.plataformas, ['instagram', 'facebook']);
@@ -72,10 +72,11 @@ test('paraValores limpa a resposta e avisa notícia sem fonte', () => {
   assert.deepEqual(valores.telas, ['Carnaval 2027: as baianas', 'Quem é a sua baiana favorita? Comenta aqui']);
   assert.deepEqual(valores.roteiro, []);
   assert.deepEqual(valores.hashtags, ['#Mangueira', '#Carnaval2027']);
-  assert.equal(valores.midias?.[0].direitos, 'verificar');
+  assert.deepEqual(valores.midias, []);
+  assert.ok(avisos.some((a) => a.startsWith('Tirei a ideia de mídia "Gravação da ala no ensaio"')));
   assert.equal(valores.quando, msDoCampo('2026-12-19T18:30'));
   assert.equal(valores.escola, 'Mangueira');
-  assert.ok(avisos.some((a) => a.includes('precisam de fonte')));
+  assert.ok(avisos.some((a) => a.includes('Sem fonte conferida')));
 });
 
 test('pilar escolhido pelo dono vence o da IA; canal fica sem hashtags e telas', () => {
@@ -166,4 +167,11 @@ test('direitoDaIdeia: áudio ou letra de samba-enredo segue a verificar', () => 
   assert.equal(direitoDaIdeia('Áudio do samba-enredo 2027 de fundo'), 'verificar');
   assert.equal(direitoDaIdeia('Gravação própria cantando a letra do samba'), 'verificar');
   assert.equal(direitoDaIdeia('Gravação própria da quadra'), 'propria');
+});
+
+test('direitoDaIdeia: arte, card ou fundo feitos pela loja são arte própria', () => {
+  assert.equal(direitoDaIdeia('Arte de fundo simples nas cores da escola para a enquete e a caixinha'), 'propria');
+  assert.equal(direitoDaIdeia('Card com o nome do carnavalesco'), 'propria');
+  assert.equal(direitoDaIdeia('Foto de fundo da quadra'), 'verificar');
+  assert.equal(direitoDaIdeia('Arte com print da reportagem'), 'verificar');
 });
