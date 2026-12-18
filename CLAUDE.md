@@ -20,5 +20,5 @@ Controle do Growth: `docs/CONTROLE-GROWTH.md`. Automação e variáveis: `AUTOMA
 - Leitura da loja para as telas: `lib/growth/contexto.ts` (`lerEstado`). Falha de fonte entra em `falhas` e a tela avisa.
 - Minha rotina: gerada 1x por dia pelo cron (`tarefa=rotina`, depois das 6h de São Paulo, idempotente); fecha a análise do dia anterior. Comando manual: `.claude/commands/rotina.md`.
 - Central de aprovações: pedidos com aprovar, recusar, editar, adiar e nova versão, com histórico. Autonomia por módulo tem teto 2 (rotina 3) e hoje só é registrada; nenhuma ação automática foi ligada.
-- O sistema abre um pedido único `frete-gratis-198` com a simulação do frete; o limite de R$ 200 em `lib/shipping` não muda sem o sim.
+- Frete grátis a partir de R$ 198 (`FREE_SHIPPING_THRESHOLD` em `lib/shipping.ts`), aprovado pelo Felipe em 18/12/2026; era R$ 200. Textos da loja e do atendimento usam a constante ou `TEXTO_FRETE_GRATIS`. Mudar de novo só com o sim dele.
 - Novas ações de auditoria precisam de rótulo em `app/painel/configuracoes/page.tsx`.

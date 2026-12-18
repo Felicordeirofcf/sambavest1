@@ -64,7 +64,7 @@ Cada tela exige login (`exigirLogin`), grava no registro de ações (`auditar`) 
 ## Decisões que exigem autorização do Felipe
 
 1. **Publicar a Sprint 1 em produção** (merge na main → Vercel).
-2. **Frete grátis para 2 camisas (R$ 198):** a Central de aprovações abre um pedido com a simulação; o limite de R$ 200 só muda com o sim dele, em outra entrega.
+2. **Frete grátis para 2 camisas (R$ 198):** aprovado pelo Felipe em 18/12 ("Pode trocar para 198") e publicado.
 3. **Níveis de autonomia:** a tela guarda o nível escolhido por módulo (teto 2, rotina até 3), mas nenhuma ação automática nova foi ligada. Ligar qualquer execução automática é uma entrega futura com autorização.
 4. Nada desta sprint altera preço, cupom, anúncio, campanha, orçamento ou envio em massa.
 

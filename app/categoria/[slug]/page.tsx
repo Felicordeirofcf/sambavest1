@@ -9,6 +9,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import ProductCard from '../../../components/product/ProductCard';
 import { mapaLimitado } from '../../../lib/limite';
+import { FREE_SHIPPING_THRESHOLD } from '../../../lib/shipping';
 
 // 🛍️ Função ULTRA-RÁPIDA: Sincroniza e busca produtos e variações em paralelo
 async function getProdutosWooCommercePorCategoria(categorySlug: string) {
@@ -120,12 +121,12 @@ const SEO: Record<string, { titulo: string; descricao: string }> = {
   todos: {
     titulo: 'Todas as Camisas de Enredo',
     descricao:
-      'Todas as camisas oficiais de enredo da Samba Vest: Grande Rio, Beija-Flor, Viradouro e Salgueiro. Do P ao XGG, frete gratis acima de R$ 200.',
+      `Todas as camisas oficiais de enredo da Samba Vest: Grande Rio, Beija-Flor, Viradouro e Salgueiro. Do P ao XGG, frete gratis a partir de R$ ${FREE_SHIPPING_THRESHOLD}.`,
   },
   'carnaval-2027': {
     titulo: 'Camisas de Enredo Carnaval 2027',
     descricao:
-      'Camisas oficiais dos enredos do Carnaval 2027: Grande Rio (Sankofa Tabon), Beija-Flor (Zeneida) e Viradouro (Grio). Produto licenciado, tecido leve, frete gratis acima de R$ 200.',
+      `Camisas oficiais dos enredos do Carnaval 2027: Grande Rio (Sankofa Tabon), Beija-Flor (Zeneida) e Viradouro (Grio). Produto licenciado, tecido leve, frete gratis a partir de R$ ${FREE_SHIPPING_THRESHOLD}.`,
   },
   'camisas-de-escola-de-samba': {
     titulo: 'Camisas Oficiais de Escola de Samba',
@@ -145,7 +146,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const dados = SEO[chave] ?? {
     titulo: chave.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
     descricao:
-      'Camisas oficiais de enredo das escolas de samba. Tecido leve, do P ao XGG, frete gratis acima de R$ 200.',
+      `Camisas oficiais de enredo das escolas de samba. Tecido leve, do P ao XGG, frete gratis a partir de R$ ${FREE_SHIPPING_THRESHOLD}.`,
   };
   const url = `https://sambavest.com/categoria/${chave}`;
   return {
