@@ -10,6 +10,10 @@ import { validarResposta } from '../../../lib/growth/socialLogica';
 import { lerPedidoDaTela } from '../../../lib/growth/respostaLogica';
 import { sugerirResposta } from '../../../lib/growth/respostaIA';
 
+/** Sugestões preparadas por abertura da tela (cada uma é uma chamada à IA). */
+const MAX_POR_VEZ = 15;
+const EM_PARALELO = 5;
+
 function voltar(aba: string, msg: string, tipo: 'ok' | 'erro' = 'ok'): never {
   revalidatePath('/painel/social');
   redirect(`/painel/social?aba=${aba}&${tipo}=${encodeURIComponent(msg)}`);
@@ -62,4 +66,23 @@ export async function sugerirRespostaAcao(pedido: unknown): Promise<{ ok: true; 
   } catch {
     return { ok: false, erro: 'A IA falhou agora. Tente de novo.' };
   }
+}
+
+/**
+ * Prepara a sugestão da IA nos comentários sem resposta que ainda não têm uma (a tela chama sozinha
+ * ao abrir). Só grava a sugestão para a caixa de texto: nenhuma resposta é enviada.
+ */
+export async function prepararSugestoesAcao(pedidos: unknown): Promise<{ prontas: number; falhas: number }> {
+  await exigirLogin();
+  const lista = (Array.isArray(pedidos) ? pedidos : []).map(lerPedidoDaTela).filter((c) => c !== null).slice(0, MAX_POR_VEZ);
+  let prontas = 0;
+  let falhas = 0;
+  for (let i = 0; i < lista.length; i += EM_PARALELO) {
+    const lote = await Promise.allSettled(lista.slice(i, i + EM_PARALELO).map((c) => sugerirResposta(c)));
+    for (const r of lote) {
+      if (r.status === 'fulfilled' && r.value.ok) prontas++;
+      else falhas++;
+    }
+  }
+  return { prontas, falhas };
 }
