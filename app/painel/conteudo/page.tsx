@@ -28,10 +28,13 @@ import {
   type Plataforma,
   type StatusConteudo,
 } from '../../../lib/growth/conteudoLogica';
-import { buscarNoticiasAcao, copiarProducaoAcao, criarDemosAcao, importarSemanaAcao } from './actions';
+import { buscarNoticiasAcao, copiarProducaoAcao, criarDemosAcao, importarSemanaAcao, salvarMixAcao } from './actions';
 import { listarRodadas, RODADAS_POR_DIA } from '../../../lib/growth/noticias';
 import { FONTES_NOTICIAS, JANELA_HORAS, custoDaRodada } from '../../../lib/growth/noticiasLogica';
 import { modoTeste } from '../../../lib/automacao/config';
+import { lerMix } from '../../../lib/growth/distribuicao';
+import { compararMix, maisAtrasada, sugerirAjuste, ORDEM_MODALIDADES, MAX_CAMISAS, MIN_POR_MODALIDADE } from '../../../lib/growth/distribuicaoLogica';
+import { MODALIDADES } from '../../../lib/growth/modalidadesLogica';
 
 export const dynamic = 'force-dynamic';
 // A busca automática de notícias (só na cópia de testes) espera a IA, que pode levar uns minutos.
@@ -83,6 +86,10 @@ export default async function Conteudo({ searchParams }: { searchParams: Promise
   const ultima = rodadas[0];
   const automaticas = lista.filter((c) => c.chave?.startsWith('noticia:') && c.status !== 'arquivado').slice(0, 8);
   const hoje = diaSP(agora);
+  const teste = modoTeste();
+  const divisao = teste ? await lerMix() : null;
+  const comparacao = divisao ? compararMix(lista, divisao, inicio, inicio + dias * DIA_MS) : null;
+  const ajuste = divisao ? sugerirAjuste(lista, divisao) : null;
   const qs = (extra: Record<string, string>) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...sp, ok: '', erro: '', ...extra })) if (v) p.set(k, String(v));
@@ -99,6 +106,7 @@ export default async function Conteudo({ searchParams }: { searchParams: Promise
         sub="Calendário editorial do Instagram, do Facebook e do canal Carnaval na Veia. Nada é publicado sozinho sem a Meta conectada e a publicação no horário ligada."
         acao={
           <div className="flex flex-wrap gap-2">
+            {teste && <Link href="/painel/conteudo/enviar" className={botaoSecundario}>Enviar do celular</Link>}
             <Link href="/painel/conteudo/escolas" className={botaoSecundario}>Escolas</Link>
             <Link href="/painel/conteudo/links" className={botaoSecundario}>Links e origem</Link>
             <Link href="/painel/conteudo/meta" className={botaoSecundario}>Conectar Meta</Link>
@@ -108,7 +116,7 @@ export default async function Conteudo({ searchParams }: { searchParams: Promise
       />
       {sp.ok && <Aviso tipo="ok">{sp.ok}</Aviso>}
       {sp.erro && <Aviso tipo="erro">{sp.erro}</Aviso>}
-      {modoTeste() && (
+      {teste && (
         <form action={copiarProducaoAcao} className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           <span>Cópia de testes: traga as peças reais para testar aqui. A produção não muda.</span>
           <BotaoEnviando texto="Copiar peças reais para o teste" enviando="Copiando…" className={botaoSecundario} />
@@ -271,6 +279,60 @@ export default async function Conteudo({ searchParams }: { searchParams: Promise
           </div>
         )}
       </Cartao>
+
+      {divisao && comparacao && ajuste && (
+        <div id="divisao">
+          <Cartao titulo="Divisão por modalidade">
+            <div className="space-y-4 text-sm text-slate-700">
+              {comparacao.total === 0 ? (
+                <p className="text-slate-500">Nenhuma peça com modalidade neste período.</p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {comparacao.linhas.map((l) => (
+                    <li key={l.modalidade} className="flex items-center justify-between gap-3">
+                      <span>{l.rotulo}</span>
+                      <span className="tabular-nums text-slate-500">
+                        {l.quantidade} · {l.real}% <span className="text-slate-400">(alvo {l.alvo}%)</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {comparacao.total > 0 && (
+                <p>
+                  Próxima pauta sugerida: <span className="font-semibold">{MODALIDADES[maisAtrasada(comparacao.linhas)].rotulo}</span>, a mais atrás da divisão neste período.
+                  {comparacao.semModalidade > 0 && ` ${comparacao.semModalidade} peça(s) do período não têm modalidade e ficaram fora da conta.`}
+                </p>
+              )}
+              {'semAjuste' in ajuste ? (
+                <p className="text-xs text-slate-500">Ajuste pelos resultados: {ajuste.semAjuste}</p>
+              ) : (
+                <form action={salvarMixAcao} className="space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-3">
+                  <p>
+                    Sugestão pelos resultados: passar {ajuste.pontos} pontos de {MODALIDADES[ajuste.de].rotulo} para {MODALIDADES[ajuste.para].rotulo}. {ajuste.motivo}
+                  </p>
+                  {ORDEM_MODALIDADES.map((m) => (
+                    <input key={m} type="hidden" name={`mix_${m}`} value={ajuste.novo[m]} />
+                  ))}
+                  <BotaoEnviando texto="Aplicar a sugestão" enviando="Salvando…" className={botaoSecundario} />
+                </form>
+              )}
+              <form action={salvarMixAcao} className="space-y-3">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {ORDEM_MODALIDADES.map((m) => (
+                    <label key={m} className="block space-y-1">
+                      <span className="text-xs font-semibold">{MODALIDADES[m].rotulo} (%)</span>
+                      <input name={`mix_${m}`} type="number" min={0} max={m === 'camisas' ? MAX_CAMISAS : 100} defaultValue={divisao[m]} className={campo} />
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-slate-500">A soma precisa dar 100. Camisas fica em no máximo {MAX_CAMISAS}% para a página não virar só propaganda. A sugestão pelos resultados nunca deixa uma modalidade abaixo de {MIN_POR_MODALIDADE}%.</p>
+                <BotaoEnviando texto="Salvar divisão" enviando="Salvando…" className={botaoSecundario} />
+              </form>
+            </div>
+          </Cartao>
+        </div>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         <Cartao titulo="Mistura do período">
