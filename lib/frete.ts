@@ -96,6 +96,12 @@ export async function cotarFreteDetalhado(
  * Mesma regra da calculadora: a opção de frete MAIS BARATA sai grátis quando os produtos
  * chegam ao mínimo FREE_SHIPPING_THRESHOLD, ou com camisa Retrô (ganhaFreteGratis em lib/shipping.ts).
  */
-export function freteGratis(cotacao: CotacaoFrete, subtotalProdutos: number, pecas: number, nomes: string[] = []): boolean {
-  return ganhaFreteGratis(subtotalProdutos, pecas, nomes) && Boolean(cotacao.maisBarato);
+export function freteGratis(
+  cotacao: CotacaoFrete,
+  subtotalProdutos: number,
+  pecas: number,
+  nomes: string[] = [],
+  limite: number = FREE_SHIPPING_THRESHOLD
+): boolean {
+  return ganhaFreteGratis(subtotalProdutos, pecas, nomes, limite) && Boolean(cotacao.maisBarato);
 }

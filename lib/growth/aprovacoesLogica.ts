@@ -2,7 +2,10 @@
 //
 // Um pedido de aprovação é qualquer ação que só o dono decide (seção 3 do Projeto Master):
 // publicar em produção, mudar preço ou frete, gastar, publicar conteúdo, envio em massa etc.
-// Nesta etapa a central REGISTRA a decisão. Nenhuma ação é executada sozinha a partir dela.
+// A central registra a decisão. Só os tipos de mudança liberados em execucaoLogica.ts (hoje, o
+// limite do frete grátis) são aplicados sozinhos ao aprovar, com registro e botão Desfazer.
+// Todo o resto (preço, cupom, anúncio, custo, envio em massa) continua só registrando.
+import { execucaoValida, type Aplicacao, type Execucao } from './execucaoLogica.ts';
 
 export const STATUS_APROVACAO = {
   pendente: 'Aguardando você',
@@ -28,7 +31,7 @@ export const MODULOS = {
 } as const;
 export type Modulo = keyof typeof MODULOS;
 
-export type Evento = { em: number; acao: AcaoAprovacao | 'criada'; nota?: string };
+export type Evento = { em: number; acao: AcaoAprovacao | 'criada' | 'aplicada' | 'falhou' | 'desfeita'; nota?: string };
 
 export type Aprovacao = {
   id: string;
@@ -50,10 +53,14 @@ export type Aprovacao = {
   /** Quem criou: o sistema (regra automática) ou o próprio dono pelo painel. */
   origem: 'sistema' | 'painel';
   historico: Evento[];
+  /** Mudança que o pedido aplica sozinho ao ser aprovado (só tipos liberados, ver execucaoLogica.ts). */
+  execucao?: Execucao;
+  /** Resultado da aplicação, com o valor anterior para desfazer. */
+  aplicacao?: Aplicacao;
 };
 
 export type NovaAprovacao = Pick<Aprovacao, 'titulo' | 'modulo' | 'descricao' | 'motivo'> &
-  Partial<Pick<Aprovacao, 'chave' | 'impacto' | 'risco' | 'custo' | 'origem'>>;
+  Partial<Pick<Aprovacao, 'chave' | 'impacto' | 'risco' | 'custo' | 'origem' | 'execucao'>>;
 
 const limpar = (t: unknown, max: number) => (typeof t === 'string' ? t.replace(/[<>]/g, '').trim().slice(0, max) : '');
 
@@ -62,6 +69,7 @@ export function validarNova(n: NovaAprovacao): string | null {
   if (!(n.modulo in MODULOS)) return 'Escolha a área do pedido.';
   if (!limpar(n.descricao, 2000)) return 'Descreva o que será feito.';
   if (n.custo !== undefined && (!Number.isFinite(n.custo) || n.custo < 0)) return 'O custo precisa ser um valor em reais.';
+  if (n.execucao !== undefined && !execucaoValida(n.execucao)) return 'A mudança automática deste pedido não é válida.';
   return null;
 }
 
@@ -81,6 +89,7 @@ export function criarAprovacao(n: NovaAprovacao, id: string, agora: number): Apr
     atualizadaEm: agora,
     origem: n.origem || 'painel',
     historico: [{ em: agora, acao: 'criada' }],
+    ...(n.execucao ? { execucao: { tipo: n.execucao.tipo, para: n.execucao.para } } : {}),
   };
 }
 
@@ -136,8 +145,11 @@ export function aplicarDecisao(
     }
     case 'reabrir':
       if (a.status === 'pendente') return { erro: 'Este pedido já está aberto.' };
+      if (a.aplicacao?.ok && !a.aplicacao.desfeitaEm) return { erro: 'Esta mudança está valendo na loja. Desfaça antes de reabrir.' };
       novo.status = 'pendente';
       novo.adiadaAte = undefined;
+      // Aprovar de novo aplica de novo, guardando o valor que estiver valendo nessa hora.
+      novo.aplicacao = undefined;
       break;
     default:
       return { erro: 'Ação desconhecida.' };

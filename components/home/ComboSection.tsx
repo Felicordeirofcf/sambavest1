@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { PRECO_COMBO_ANTIGA } from '../../lib/combo';
-import { FREE_SHIPPING_THRESHOLD, TEXTO_FRETE_GRATIS } from '../../lib/shipping';
+import { LimiteFrete, TextoFreteGratis } from '../frete/LimiteFrete';
 
 /**
  * Combos "camisa 2027 + camisa antiga".
@@ -92,7 +92,7 @@ export default async function ComboSection() {
           <p className="mx-auto mt-3 max-w-2xl text-sm text-white/70 md:text-base">
             Levando uma camisa do Carnaval 2027, a camisa antiga sai por{' '}
             <strong className="text-[#F4A024]">R$ {reais(PRECO_COMBO_ANTIGA)}</strong>. O desconto entra
-            sozinho na sacola, sem cupom, e o frete é grátis a partir de R$ {FREE_SHIPPING_THRESHOLD}.
+            sozinho na sacola, sem cupom, e o frete é grátis a partir de R$ <LimiteFrete />.
           </p>
         </div>
 
@@ -145,7 +145,7 @@ export default async function ComboSection() {
                 </div>
 
                 <p className="mt-2 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-                  🚚 {TEXTO_FRETE_GRATIS}
+                  🚚 <TextoFreteGratis />
                 </p>
 
                 <div className="mt-4 grid grid-cols-2 gap-2">

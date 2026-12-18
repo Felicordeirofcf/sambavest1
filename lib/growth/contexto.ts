@@ -11,7 +11,8 @@ import { somaFunil } from '../painel/funil';
 import { calcularLucro } from '../painel/lucro';
 import { ehPedidoInterno, lucroDoPedido } from '../painel/margem';
 import { diaLocal, pago, pendencias } from '../painel/metricas';
-import { contaParaMinimoFrete, FREE_SHIPPING_THRESHOLD } from '../shipping';
+import { contaParaMinimoFrete } from '../shipping';
+import { lerLimiteFrete } from '../configLoja';
 import { listarAprovacoes, listarMetas } from './armazem';
 import type { Funil, PedidoFrete } from './comandoLogica';
 import { intervaloMeta, type Meta, type PeriodoMeta, type ValoresPeriodo } from './metasLogica';
@@ -70,6 +71,8 @@ export type Estado = {
   anuncios7d: { gasto: number; noPrejuizo: boolean; roas: number | null; roasEquilibrio: number | null; lucroDepoisDosAnuncios: number } | null;
   freteParaSimular: { pagos: PedidoFrete[]; carrinhos: number[] };
   quaseFreteGratis: { pedidos: number; carrinhos: number };
+  /** Limite do frete grátis em vigor (configuração aprovada, ou o padrão do código). */
+  limiteFrete: number;
   automacoes: Automacao[];
 };
 
@@ -77,13 +80,14 @@ export async function lerEstado(agora = Date.now()): Promise<Estado> {
   const falhas: string[] = [];
   const dia = diaLocal(agora);
   const pedidos = await tentar('Pedidos', falhas, () => pedidosRecentes(60), [] as PedidoResumo[]);
-  const [estoque, conversas, carrinhos, espera, aprovacoes, metas] = await Promise.all([
+  const [estoque, conversas, carrinhos, espera, aprovacoes, metas, limiteFrete] = await Promise.all([
     tentar('Estoque', falhas, () => lerEstoque(), null as LinhaEstoque[] | null),
     tentar('WhatsApp', falhas, () => listarConversas(100), []),
     tentar('Carrinhos', falhas, () => listarAbandonos(24 * 30), [] as Abandono[]),
     tentar('Lista de espera', falhas, () => listarEspera(), []),
     tentar('Aprovações', falhas, () => listarAprovacoes(), []),
     tentar('Metas', falhas, () => listarMetas(), [] as Meta[]),
+    lerLimiteFrete(true),
   ]);
 
   const int = (p: PeriodoMeta) => intervaloMeta(p, agora);
@@ -149,7 +153,7 @@ export async function lerEstado(agora = Date.now()): Promise<Estado> {
     pagos: pagos30.map((p) => ({ base: baseFrete(p), fretePago: p.frete })),
     carrinhos: carrinhos.filter((a) => !a.convertido).map(baseCarrinho),
   };
-  const quase = (v: number) => v >= FREE_SHIPPING_THRESHOLD - 15 && v < FREE_SHIPPING_THRESHOLD;
+  const quase = (v: number) => v >= limiteFrete - 15 && v < limiteFrete;
   const quaseFreteGratis = {
     pedidos: freteParaSimular.pagos.filter((p) => quase(p.base) && p.fretePago > 0).length,
     carrinhos: freteParaSimular.carrinhos.filter(quase).length,
@@ -189,6 +193,7 @@ export async function lerEstado(agora = Date.now()): Promise<Estado> {
     anuncios7d,
     freteParaSimular,
     quaseFreteGratis,
+    limiteFrete,
     automacoes,
   };
 }

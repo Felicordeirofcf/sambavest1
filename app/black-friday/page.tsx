@@ -6,7 +6,7 @@ import BarraCompra from '../../components/blackfriday/BarraCompra';
 import Duelo from '../../components/blackfriday/Duelo';
 import MedirBF from '../../components/blackfriday/MedirBF';
 import { BF, brl, faseBF, placarDuelo, produtosBF, ProdutoBF } from '../../lib/blackfriday';
-import { FREE_SHIPPING_THRESHOLD, TEXTO_FRETE_GRATIS } from '../../lib/shipping';
+import { LimiteFrete, TextoFreteGratis } from '../../components/frete/LimiteFrete';
 
 export const revalidate = 60;
 
@@ -140,7 +140,7 @@ function Cartao({ p, fase, destaque }: { p: ProdutoBF; fase: ReturnType<typeof f
               Economize {brl(de - preco)}
             </p>
           )}
-          <p className="mt-1 text-xs text-white/50"><b className="text-emerald-300">{apelido(p) === 'retro' ? 'Frete grátis' : TEXTO_FRETE_GRATIS}</b> · {p.modelos?.length ? `${p.modelos.join(' e ')}, ` : ''}{tamanhos}</p>
+          <p className="mt-1 text-xs text-white/50"><b className="text-emerald-300">{apelido(p) === 'retro' ? 'Frete grátis' : <TextoFreteGratis />}</b> · {p.modelos?.length ? `${p.modelos.join(' e ')}, ` : ''}{tamanhos}</p>
         </div>
 
         {fase === 'durante' && !href ? (
@@ -215,7 +215,7 @@ export default async function BlackFridayPage() {
             <CamisaTopo p={viradouro} fase={fase} />
           </div>
           <p className="mt-3 text-xs text-white/80 sm:text-sm">
-            <b className="text-emerald-300">🚚 Frete GRÁTIS a partir de R$ {FREE_SHIPPING_THRESHOLD}</b> · 💳 Pix ou cartão · 📏 P ao EXG
+            <b className="text-emerald-300">🚚 Frete GRÁTIS a partir de R$ <LimiteFrete /></b> · 💳 Pix ou cartão · 📏 P ao EXG
           </p>
           <div className="mt-4">
             {fase === 'antes' && <Contagem alvo={BF.inicio.toISOString()} rotulo="A avenida abre em" />}
@@ -258,10 +258,10 @@ export default async function BlackFridayPage() {
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-12 sm:grid-cols-3">
           {[
             ['💳', 'Pix ou cartão', 'Pague no Pix (aprovação na hora) ou no cartão de crédito. Preço da Black já com desconto.'],
-            ['🚚', 'Frete para todo o Brasil', `A partir de R$ ${FREE_SHIPPING_THRESHOLD} em produtos, o frete mais barato é GRÁTIS. Abaixo disso, o frete é calculado no carrinho.`],
+            ['🚚', 'Frete para todo o Brasil', <>A partir de R$ <LimiteFrete /> em produtos, o frete mais barato é GRÁTIS. Abaixo disso, o frete é calculado no carrinho.</>],
             ['📏', 'Do P ao EXG', 'Confira a tabela de medidas na página de cada camisa antes de escolher.'],
           ].map(([icone, titulo, texto]) => (
-            <div key={titulo} className="rounded-2xl border border-white/10 p-5">
+            <div key={String(titulo)} className="rounded-2xl border border-white/10 p-5">
               <span className="text-2xl">{icone}</span>
               <h3 className="mt-2 font-black uppercase">{titulo}</h3>
               <p className="mt-1 text-sm text-white/60">{texto}</p>

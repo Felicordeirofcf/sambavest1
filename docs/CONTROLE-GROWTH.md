@@ -38,6 +38,7 @@ Achados da auditoria:
 | Minha rotina | `/painel/rotina` | `rotinaLogica.ts`, `rotina.ts`, cron `rotina` | `tests/rotina.test.ts` | Pronto |
 | Metas | `/painel/metas` | `metasLogica.ts`, KV `growth:metas` | `tests/metas.test.ts` | Pronto |
 | Central de aprovações | `/painel/aprovacoes` | `aprovacoesLogica.ts`, KV `growth:aprovacoes`, `growth:autonomia` | `tests/aprovacoes.test.ts` | Pronto |
+| Aprovar aplica a mudança (frete grátis) | `/painel/aprovacoes` (cartão Frete grátis, Aprovar e aplicar, Desfazer) | `execucaoLogica.ts`, `execucao.ts`, `lib/configLoja.ts`, KV `growth:config:loja`, `/api/frete-config` | `tests/execucao.test.ts` | Na prévia, esperando o sim para produção |
 | Gargalos de conversão | Central de comando + Aprovações | `comandoLogica.ts` (`gargaloPrincipal`, `simularLimiarFrete`), `sugestoes.ts` | `tests/comando.test.ts` | Pronto (decisão do frete é do Felipe) |
 
 Cada tela exige login (`exigirLogin`), grava no registro de ações (`auditar`) e mostra um aviso quando uma fonte falha, sem inventar número.
@@ -65,6 +66,7 @@ Cada tela exige login (`exigirLogin`), grava no registro de ações (`auditar`) 
 
 1. **Publicar a Sprint 1 em produção** (merge na main → Vercel).
 2. **Frete grátis para 2 camisas (R$ 198):** aprovado pelo Felipe em 18/12 ("Pode trocar para 198") e publicado.
+3. **Aprovar aplica a mudança:** pedido do Felipe em 18/12 ("quero que faca com que ele mude automatico"). Só o limite do frete grátis; publicar depende de um novo sim dele.
 3. **Níveis de autonomia:** a tela guarda o nível escolhido por módulo (teto 2, rotina até 3), mas nenhuma ação automática nova foi ligada. Ligar qualquer execução automática é uma entrega futura com autorização.
 4. Nada desta sprint altera preço, cupom, anúncio, campanha, orçamento ou envio em massa.
 
@@ -77,7 +79,7 @@ Cada tela exige login (`exigirLogin`), grava no registro de ações (`auditar`) 
 
 ## Testes e evidências
 
-- `npm test`: testes das regras de aprovações, metas, rotina e comando.
+- `npm test`: testes das regras de aprovações, execução automática, frete, metas, rotina e comando.
 - `npx tsc --noEmit`: sem erros.
 - `npx eslint` nos arquivos novos: sem erros.
 - `npm run build`: ver o PR.

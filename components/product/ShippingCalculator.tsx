@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useCartStore } from '../../store/cartStore';
-import { FREE_SHIPPING_THRESHOLD, ganhaFreteGratis, subtotalFreteGratis, type ShippingQuote } from '../../lib/shipping';
+import { formatarLimite, ganhaFreteGratis, subtotalFreteGratis, type ShippingQuote } from '../../lib/shipping';
+import { useLimiteFrete } from '../frete/LimiteFrete';
 
 export type { ShippingQuote };
 
@@ -41,10 +42,12 @@ export default function ShippingCalculator({ subtotal, onQuote, productContext, 
   const ultimaCotacao = useRef(0);
   // Camisas consideradas: as da sacola; com a sacola vazia (página do produto), 1 camisa
   const pecas = items.length > 0 ? items.reduce((s, i) => s + i.quantity, 0) : 1;
+  const limiteFrete = useLimiteFrete();
   const gratis = ganhaFreteGratis(
     items.length > 0 ? subtotalFreteGratis(items) : subtotal,
     pecas,
-    items.length > 0 ? items.map((i) => i.name) : [productContext?.name || '']
+    items.length > 0 ? items.map((i) => i.name) : [productContext?.name || ''],
+    limiteFrete
   );
 
   const handleCalculate = async (cepInformado?: string) => {
@@ -225,7 +228,7 @@ export default function ShippingCalculator({ subtotal, onQuote, productContext, 
           ))}
           {!gratis && (
             <p className="mt-1 text-xs font-semibold text-emerald-700">
-              🎁 A partir de R$ {FREE_SHIPPING_THRESHOLD} em produtos, a opção mais barata sai GRÁTIS.
+              🎁 A partir de R$ {formatarLimite(limiteFrete)} em produtos, a opção mais barata sai GRÁTIS.
             </p>
           )}
         </div>

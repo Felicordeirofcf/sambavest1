@@ -5,6 +5,7 @@ import { useCartStore } from '../../store/cartStore';
 import { documentoValido } from '../../lib/documento';
 import ShippingCalculator from '../../components/product/ShippingCalculator';
 import { ganhaFreteGratis, contaParaMinimoFrete, type ShippingQuote } from '../../lib/shipping';
+import { useLimiteFrete } from '../../components/frete/LimiteFrete';
 import Link from 'next/link';
 import Image from 'next/image';
 import { podeOtimizar } from '../../lib/imagem';
@@ -22,6 +23,7 @@ function novoEventId(): string {
 }
 
 export default function CheckoutPage() {
+  const limiteFrete = useLimiteFrete();
   const { items, removeItem, clearCart, alterarQuantidade } = useCartStore();
   const [isMounted, setIsMounted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -327,7 +329,8 @@ export default function CheckoutPage() {
       ganhaFreteGratis(
         subtotalMinimoFrete,
         activeItems.reduce((acc: number, item: any) => acc + item.quantity, 0),
-        activeItems.map((item: any) => item.name)
+        activeItems.map((item: any) => item.name),
+        limiteFrete
       )
   );
   // Sacola vazia não tem frete (antes o último frete cotado ficava no total)
