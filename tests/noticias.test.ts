@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { conferirNoticia, cobertasDe, chaveDaNoticia, dataDaMateria, msDaIdade, siteAceito, montarMensagemNoticias, type NoticiaIA } from '../lib/growth/noticiasLogica.ts';
+import { conferirNoticia, cobertasDe, cortarNaFrase, custoDaRodada, ignoradasConferidas, chaveDaNoticia, dataDaMateria, msDaIdade, siteAceito, montarMensagemNoticias, type NoticiaIA } from '../lib/growth/noticiasLogica.ts';
 import { ESCOLAS_INICIAIS } from '../lib/growth/escolasLogica.ts';
 
 const agora = Date.parse('2026-12-18T14:00:00-03:00');
@@ -69,4 +69,32 @@ test('apoio: site aceito, datas e notícias já cobertas', () => {
   assert.ok(cob.has('noticia:abc'));
   assert.ok(conferirNoticia(base, ctx({ jaCobertas: cob })).ok === false);
   assert.match(montarMensagemNoticias(agora, []), /sites_aceitos/);
+});
+
+test('motivo longo é cortado no fim de uma frase, nunca no meio da palavra', () => {
+  const t = 'Nas buscas não apareceu matéria nova. A única matéria recente fala dos ensaios técnicos da Série Ouro e da ordem dos desfiles.';
+  assert.equal(cortarNaFrase(t, 60), 'Nas buscas não apareceu matéria nova.');
+  const semPonto = 'palavra '.repeat(20);
+  const r = cortarNaFrase(semPonto, 30);
+  assert.ok(r.endsWith('…'));
+  assert.ok(!/palav…$/.test(r));
+  assert.equal(cortarNaFrase('curto.', 600), 'curto.');
+});
+
+test('custo da busca de 18/12: 30.530 tokens lidos, 649 escritos e 4 buscas no Opus 5.5 dá cerca de US$ 0,18', () => {
+  const c = custoDaRodada({ modelo: 'claude-opus-5-5', tokens: { entrada: 30530, saida: 649 }, buscas: 4 });
+  assert.ok(c !== undefined && Math.abs(c - 0.1751) < 0.001);
+  assert.equal(custoDaRodada({ modelo: 'outro', tokens: { entrada: 1, saida: 1 }, buscas: 0 }), undefined);
+});
+
+test('matéria deixada de fora pela IA só ganha link se veio da busca e de site aceito', () => {
+  const r = ignoradasConferidas(
+    [
+      { titulo: 'Ensaios técnicos', url, veiculo: 'G1', motivo: 'sem data' },
+      { titulo: 'Outra', url: 'https://exemplo.com/x', veiculo: 'X', motivo: 'fora' },
+    ],
+    [{ url }]
+  );
+  assert.equal(r[0].url, url);
+  assert.equal(r[1].url, undefined);
 });

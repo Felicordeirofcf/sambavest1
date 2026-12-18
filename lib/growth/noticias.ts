@@ -15,11 +15,18 @@ import {
   SISTEMA_NOTICIAS,
   cobertasDe,
   conferirNoticia,
+  cortarNaFrase,
+  ignoradasConferidas,
   montarMensagemNoticias,
   type PaginaBusca,
   type RodadaNoticias,
 } from './noticiasLogica';
 import { modeloSugestao } from './sugerirIA';
+
+/** Modelo da busca de notícias. NOTICIAS_IA_MODELO troca só esta busca; sem ela, segue o das sugestões. */
+export const modeloNoticias = () => process.env.NOTICIAS_IA_MODELO?.trim() || modeloSugestao();
+/** O Haiku não tem troca automática de modelo quando recusa; os outros têm. */
+const temFallback = (m: string) => !m.startsWith('claude-haiku');
 
 const K_RODADAS = 'growth:noticias:rodadas';
 const K_TRAVA = 'growth:noticias:trava';
@@ -73,7 +80,7 @@ export async function buscarNoticias(agora = Date.now()): Promise<ResultadoBusca
   if (!(await dentroDoLimite(K_LIMITE, RODADAS_POR_DIA, 24 * 3600))) return { ok: false, erro: `Limite de ${RODADAS_POR_DIA} buscas por dia. Tente amanhã.` };
   if (!(await adquirirTrava(K_TRAVA, 300))) return { ok: false, erro: 'Já tem uma busca rodando. Espere uns minutos.' };
 
-  const modelo = modeloSugestao();
+  const modelo = modeloNoticias();
   const rodada: RodadaNoticias = { em: agora, modelo, tokens: { entrada: 0, saida: 0 }, buscas: 0, criadas: [], descartadas: [] };
   try {
     const [pecas, escolas] = await Promise.all([listarConteudo(), listarEscolas()]);
@@ -97,8 +104,7 @@ export async function buscarNoticias(agora = Date.now()): Promise<ResultadoBusca
       const r = await client.beta.messages.create({
         model: modelo,
         max_tokens: 16000,
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
+        ...(temFallback(modelo) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
         system: SISTEMA_NOTICIAS,
         tools,
         tool_choice: { type: 'auto' },
@@ -125,7 +131,8 @@ export async function buscarNoticias(agora = Date.now()): Promise<ResultadoBusca
 
     const lida = NoticiasIA.safeParse(entregue);
     if (!lida.success) throw new Error('A resposta da IA veio incompleta.');
-    if (!lida.data.noticias.length) rodada.semNoticia = lida.data.sem_noticia_motivo?.slice(0, 300) || 'A IA não achou notícia recente e confiável.';
+    rodada.ignoradas = ignoradasConferidas(lida.data.ignoradas, paginas);
+    if (!lida.data.noticias.length) rodada.semNoticia = cortarNaFrase(lida.data.sem_noticia_motivo || '', 600) || 'A IA não achou notícia recente e confiável.';
 
     const jaCobertas = cobertasDe(pecas);
     for (const n of lida.data.noticias.slice(0, 3)) {

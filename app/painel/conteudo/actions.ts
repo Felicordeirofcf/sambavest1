@@ -392,14 +392,16 @@ export async function buscarNoticiasAcao() {
   await exigirLogin();
   const r = await buscarNoticias();
   if (!r.ok) voltar('/painel/conteudo', r.erro, 'erro');
-  const { criadas, descartadas, semNoticia, erro } = r.rodada;
+  const { criadas, descartadas, ignoradas = [], semNoticia, erro } = r.rodada;
   await auditar('growthNoticiasBusca', `${criadas.length} criadas, ${descartadas.length} descartadas`);
   const partes = [
     criadas.length ? `${criadas.length === 1 ? '1 notícia virou rascunho' : `${criadas.length} notícias viraram rascunho`}, com vídeo na fila do motor` : 'Nenhuma notícia nova virou peça',
-    descartadas.length ? `${descartadas.length} ficaram de fora (motivo no quadro de notícias)` : '',
+    descartadas.length + ignoradas.length ? `${descartadas.length + ignoradas.length} ficaram de fora (motivo de cada uma no quadro de notícias)` : '',
     semNoticia || '',
     erro || '',
-  ].filter(Boolean);
+  ]
+    .filter(Boolean)
+    .map((p) => p.replace(/[.\s]+$/, ''));
   voltar('/painel/conteudo', `${partes.join('. ')}.`);
 }
 

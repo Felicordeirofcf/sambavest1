@@ -54,7 +54,17 @@ export const NoticiasIA = z.object({
       })
     )
     .describe(`até ${MAX_POR_RODADA} notícias, as mais relevantes; vazio se não achou nada confiável e recente`),
-  sem_noticia_motivo: z.string().nullable().describe('se veio vazio, por quê; senão null'),
+  ignoradas: z
+    .array(
+      z.object({
+        titulo: z.string().describe('título da matéria, curto'),
+        url: z.string().describe('link exatamente como veio na busca'),
+        veiculo: z.string().describe('nome do veículo'),
+        motivo: z.string().describe('por que ficou de fora, em uma frase curta'),
+      })
+    )
+    .describe('até 5 matérias recentes da busca que você deixou de fora, com o motivo; vazio se nenhuma'),
+  sem_noticia_motivo: z.string().nullable().describe('se veio vazio, por quê, em no máximo 2 frases curtas; senão null'),
 });
 export type NoticiasIA = z.infer<typeof NoticiasIA>;
 export type NoticiaIA = NoticiasIA['noticias'][number];
@@ -71,6 +81,8 @@ Cobertura: todas as escolas do Grupo Especial, da Série Ouro e da Estrada Inten
 Regras de verdade (as mais importantes):
 - Use só o que está na matéria que a busca devolveu. Nunca invente fato, fala, número, data, nome ou resultado. Nada de completar com o que você acha que sabe.
 - Só matéria com data visível e publicada nas últimas ${JANELA_HORAS} horas. Se não tiver certeza da data, deixe a notícia de fora.
+- Ensaio técnico de escola do Rio é notícia: anúncio de data, ordem dos desfiles, ensaio realizado, mudança de horário. Notícia de agenda e de bastidor também vale, desde que esteja na matéria.
+- Toda matéria recente que você deixar de fora vai em "ignoradas", com o motivo em uma frase.
 - Copie o link e o nome do veículo exatamente como vieram. Escreva tudo com suas palavras; nunca copie frases da matéria.
 - Fofoca, briga, polícia, tragédia, morte e assunto político ficam de fora.
 - Não pule uma notícia que já está em "ja_cobertas".
@@ -229,6 +241,48 @@ export function cobertasDe(pecas: Conteudo[]): Set<string> {
   return s;
 }
 
+/** Corta um texto no fim de uma frase, sem deixar palavra pela metade. */
+export function cortarNaFrase(t: string, max: number): string {
+  const s = t.replace(/\s+/g, ' ').trim();
+  if (s.length <= max) return s;
+  const pedaco = s.slice(0, max);
+  const fim = Math.max(pedaco.lastIndexOf('. '), pedaco.lastIndexOf('! '), pedaco.lastIndexOf('? '));
+  if (fim >= max * 0.5) return pedaco.slice(0, fim + 1);
+  const espaco = pedaco.lastIndexOf(' ');
+  return `${pedaco.slice(0, espaco > 0 ? espaco : max).replace(/[,;:\s]+$/, '')}…`;
+}
+
+/** Matéria que a IA viu e deixou de fora, com o motivo dela. Link só se veio da busca e do site aceito. */
+export type Ignorada = { titulo: string; veiculo: string; motivo: string; url?: string };
+
+export function ignoradasConferidas(xs: NoticiasIA['ignoradas'], paginas: PaginaBusca[]): Ignorada[] {
+  return (xs || []).slice(0, 5).map((x) => {
+    const url = x.url.trim();
+    const veio = siteAceito(url) && paginas.some((p) => linkComparavel(p.url) === linkComparavel(url));
+    return {
+      titulo: cortarNaFrase(x.titulo, 120) || 'Matéria',
+      veiculo: cortarNaFrase(x.veiculo, 60),
+      motivo: cortarNaFrase(x.motivo, 240),
+      ...(veio ? { url } : {}),
+    };
+  });
+}
+
+/** Preço público por milhão de tokens (US$) e por busca na web. Conferido em 18/12/2026. */
+export const PRECOS_IA: Record<string, { entrada: number; saida: number }> = {
+  'claude-opus-5-5': { entrada: 4, saida: 20 },
+  'claude-sonnet-5-5': { entrada: 2, saida: 10 },
+  'claude-haiku-5-5': { entrada: 0.1, saida: 0.5 },
+};
+export const PRECO_BUSCA_WEB = 0.01;
+
+/** Custo estimado da rodada em US$, pelo preço público. Undefined se o modelo não está na tabela. */
+export function custoDaRodada(r: Pick<RodadaNoticias, 'modelo' | 'tokens' | 'buscas'>): number | undefined {
+  const p = PRECOS_IA[r.modelo];
+  if (!p) return undefined;
+  return (r.tokens.entrada * p.entrada + r.tokens.saida * p.saida) / 1e6 + r.buscas * PRECO_BUSCA_WEB;
+}
+
 /** Registro de uma rodada (para o relatório de custo). */
 export type RodadaNoticias = {
   em: number;
@@ -237,6 +291,7 @@ export type RodadaNoticias = {
   buscas: number;
   criadas: { id: string; titulo: string }[];
   descartadas: { titulo: string; motivo: string }[];
+  ignoradas?: Ignorada[];
   semNoticia?: string;
   erro?: string;
 };
