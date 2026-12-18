@@ -56,7 +56,9 @@ export type Comentario = {
   /** Já tem resposta da loja. */
   respondido: boolean;
   respostas: { autor: string; texto: string; em: number; daLoja: boolean }[];
-  post: { id: string; resumo: string; link?: string };
+  /** A Meta não mandou o @ ou o nome de quem comentou. */
+  semAutor?: boolean;
+  post: { id: string; resumo: string; link?: string; legenda?: string; imagem?: string };
 };
 
 export type MensagemSocial = { id: string; texto: string; em: number; daLoja: boolean };
@@ -84,30 +86,62 @@ const resumir = (t?: string, n = 80) => {
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;
 };
 
-type IgResposta = { id: string; text?: string; username?: string; timestamp?: string };
+/** Quando a Meta não manda quem comentou (falta de permissão ou falha dela). */
+export const SEM_AUTOR = 'Perfil não informado pela Meta';
+
+/** Legenda do post para a IA ler (corta para não pesar a página). */
+const legendaParaIA = (t?: string) => (t || '').trim().slice(0, 1200) || undefined;
+
+/** Só endereço https de imagem entra na tela. */
+const imagemSegura = (u?: string) => (u && /^https:\/\//.test(u) ? u : undefined);
+
+type IgPerfil = { id?: string; username?: string };
+type IgResposta = { id: string; text?: string; username?: string; from?: IgPerfil; timestamp?: string };
 type IgComentario = IgResposta & { hidden?: boolean; replies?: { data?: IgResposta[] } };
-export type IgMidia = { id: string; caption?: string; permalink?: string; timestamp?: string; comments_count?: number; comments?: { data?: IgComentario[] } };
+export type IgMidia = {
+  id: string;
+  caption?: string;
+  permalink?: string;
+  timestamp?: string;
+  media_type?: string;
+  media_url?: string;
+  thumbnail_url?: string;
+  comments_count?: number;
+  comments?: { data?: IgComentario[] };
+};
+
+/** @ de quem comentou no Instagram: o campo username, ou o from{username} quando só ele vem. */
+export function usuarioIg(c: { username?: string; from?: IgPerfil }): string | undefined {
+  const u = (c.username || c.from?.username || '').trim().replace(/^@/, '');
+  return u || undefined;
+}
 
 /** Comentários do Instagram (do mais novo para o mais velho). `loja` é o @ da conta, para marcar as respostas dela. */
 export function comentariosDoInstagram(midias: IgMidia[], loja?: string): Comentario[] {
   const daLoja = (u?: string) => !!loja && !!u && u.toLowerCase() === loja.toLowerCase();
   const out: Comentario[] = [];
   for (const m of midias) {
+    const imagem = imagemSegura(m.media_type === 'VIDEO' ? m.thumbnail_url : m.media_url || m.thumbnail_url);
     for (const c of m.comments?.data ?? []) {
-      if (daLoja(c.username)) continue;
+      const quem = usuarioIg(c);
+      if (daLoja(quem)) continue;
       const respostas = (c.replies?.data ?? [])
-        .map((r) => ({ autor: r.username ? `@${r.username}` : 'alguém', texto: r.text || '', em: ms(r.timestamp), daLoja: daLoja(r.username) }))
+        .map((r) => {
+          const u = usuarioIg(r);
+          return { autor: u ? `@${u}` : SEM_AUTOR, texto: r.text || '', em: ms(r.timestamp), daLoja: daLoja(u) };
+        })
         .sort((a, b) => a.em - b.em);
       out.push({
         id: c.id,
         rede: 'instagram',
-        autor: c.username ? `@${c.username}` : 'alguém',
+        autor: quem ? `@${quem}` : SEM_AUTOR,
+        semAutor: quem ? undefined : true,
         texto: c.text || '',
         em: ms(c.timestamp),
         oculto: c.hidden || undefined,
         respondido: respostas.some((r) => r.daLoja),
         respostas,
-        post: { id: m.id, resumo: resumir(m.caption), link: m.permalink },
+        post: { id: m.id, resumo: resumir(m.caption), link: m.permalink, legenda: legendaParaIA(m.caption), imagem },
       });
     }
   }
@@ -117,13 +151,13 @@ export function comentariosDoInstagram(midias: IgMidia[], loja?: string): Coment
 type FbAutor = { id?: string; name?: string };
 type FbResposta = { id: string; message?: string; from?: FbAutor; created_time?: string };
 type FbComentario = FbResposta & { comments?: { data?: FbResposta[] } };
-export type FbPost = { id: string; message?: string; permalink_url?: string; created_time?: string; comments?: { data?: FbComentario[] } };
+export type FbPost = { id: string; message?: string; permalink_url?: string; created_time?: string; full_picture?: string; comments?: { data?: FbComentario[] } };
 
 /** Comentários da Página. `paginaId` marca as respostas da própria Página. */
 export function comentariosDoFacebook(posts: FbPost[], paginaId?: string): Comentario[] {
   const daLoja = (a?: FbAutor) => !!paginaId && a?.id === paginaId;
   // Sem pages_read_user_content (ou em modo de desenvolvimento) a Meta pode esconder o autor.
-  const nome = (a?: FbAutor) => a?.name || 'alguém';
+  const nome = (a?: FbAutor) => a?.name || SEM_AUTOR;
   const out: Comentario[] = [];
   for (const p of posts) {
     for (const c of p.comments?.data ?? []) {
@@ -135,11 +169,12 @@ export function comentariosDoFacebook(posts: FbPost[], paginaId?: string): Comen
         id: c.id,
         rede: 'facebook',
         autor: nome(c.from),
+        semAutor: c.from?.name ? undefined : true,
         texto: c.message || '',
         em: ms(c.created_time),
         respondido: respostas.some((r) => r.daLoja),
         respostas,
-        post: { id: p.id, resumo: resumir(p.message), link: p.permalink_url },
+        post: { id: p.id, resumo: resumir(p.message), link: p.permalink_url, legenda: legendaParaIA(p.message), imagem: imagemSegura(p.full_picture) },
       });
     }
   }

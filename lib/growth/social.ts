@@ -78,9 +78,9 @@ export async function estadoSocial(): Promise<EstadoSocial> {
 export type Leitura<T> = { itens: T[]; erro?: string };
 
 const CAMPOS_IG =
-  'id,caption,permalink,timestamp,comments_count,comments.limit(30){id,text,username,timestamp,hidden,replies.limit(10){id,text,username,timestamp}}';
+  'id,caption,permalink,timestamp,media_type,media_url,thumbnail_url,comments_count,comments.limit(30){id,text,username,from,timestamp,hidden,replies.limit(10){id,text,username,from,timestamp}}';
 const CAMPOS_FB =
-  'id,message,permalink_url,created_time,comments.limit(30).filter(toplevel).order(reverse_chronological){id,message,from,created_time,comments.limit(10){id,message,from,created_time}}';
+  'id,message,permalink_url,created_time,full_picture,comments.limit(30).filter(toplevel).order(reverse_chronological){id,message,from,created_time,comments.limit(10){id,message,from,created_time}}';
 const CAMPOS_CONVERSA = 'id,updated_time,participants,messages.limit(10){id,message,created_time,from}';
 
 /** Comentários dos 12 posts mais novos de cada rede. */
