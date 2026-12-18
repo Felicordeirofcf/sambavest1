@@ -81,6 +81,7 @@ const NOME_ACAO: Record<string, string> = {
   growthMetaConectar: 'Conectou o painel à Meta',
   growthMetaDesconectar: 'Desconectou o painel da Meta',
   growthSocialAuto: 'Ligou ou desligou a publicação no horário',
+  growthSocialResponder: 'Respondeu um comentário ou mensagem pela Central social',
   growthCanalMembros: 'Atualizou os membros do canal',
 };
 

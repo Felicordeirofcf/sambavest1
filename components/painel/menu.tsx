@@ -31,6 +31,7 @@ const ICONES: Record<string, ReactNode> = {
   integracoes: ic(<><path d="M9 7V4M15 7V4M7 7h10v4a5 5 0 0 1-10 0V7ZM12 16v4" /></>),
   alertas: ic(<><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z" /><path d="M10 20a2 2 0 0 0 4 0" /></>),
   anuncios: ic(<><path d="M4 10v4h3l6 4V6l-6 4H4Z" /><path d="M17 9a4 4 0 0 1 0 6" /></>),
+  social: ic(<><path d="M4 5h16v11H9l-5 4V5Z" /><path d="M8 9h8M8 12h5" /></>),
   conteudo: ic(<><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4M16 3v4M4 10h16" /></>),
   fotos: ic(<><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.8" /><path d="m21 16-5-5-8 8" /></>),
   ranking: ic(<><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" /><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" /></>),
@@ -61,7 +62,13 @@ const GRUPOS: Grupo[] = [
       { href: '/painel/mais-vendidas', rotulo: 'Ranking', icone: 'ranking' },
     ],
   },
-  { titulo: 'Atendimento', itens: [{ href: '/painel/crm', rotulo: 'WhatsApp', icone: 'crm' }] },
+  {
+    titulo: 'Atendimento',
+    itens: [
+      { href: '/painel/crm', rotulo: 'WhatsApp', icone: 'crm' },
+      { href: '/painel/social', rotulo: 'Instagram e Facebook', icone: 'social' },
+    ],
+  },
   {
     titulo: 'Marketing',
     itens: [

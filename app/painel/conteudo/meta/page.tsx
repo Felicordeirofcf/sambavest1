@@ -7,6 +7,7 @@ import { BotaoEnviando } from '../../../../components/painel/BotaoEnviando';
 import { BotaoCopiar } from '../../../../components/growth/BotaoCopiar';
 import { Titulo, botaoPrincipal, botaoSecundario } from '../../../../components/growth/partes';
 import { exigirLogin } from '../../../../lib/painel/auth';
+import { PERMISSOES_SOCIAL } from '../../../../lib/growth/socialLogica';
 import { PERMISSOES, appMeta, autoLigado, lerCandidatas, resumoConexao, urlRetorno } from '../../../../lib/growth/metaConexao';
 import { listarConteudo } from '../../../../lib/growth/conteudo';
 import { FORMATOS } from '../../../../lib/growth/conteudoLogica';
@@ -91,7 +92,13 @@ export default async function MetaConexao({ searchParams }: { searchParams: Prom
             <li key={p.escopo}><code className="text-xs text-slate-500">{p.escopo}</code>: {p.libera}</li>
           ))}
         </ul>
-        <p className="mt-3 text-xs text-slate-500">Não pede acesso a anúncios, mensagens, pagamentos nem ao Gerenciador de Negócios. As campanhas ficam como estão.</p>
+        <p className="mt-3 text-sm font-semibold text-slate-700">Para a <Link href="/painel/social" className="underline">Central social</Link></p>
+        <ul className="mt-1 space-y-1.5 text-sm text-slate-700">
+          {PERMISSOES_SOCIAL.map((p) => (
+            <li key={p.escopo}><code className="text-xs text-slate-500">{p.escopo}</code>: {p.libera}</li>
+          ))}
+        </ul>
+        <p className="mt-3 text-xs text-slate-500">Com a configuração do login para empresas, quem decide as permissões é a configuração do app na Meta. Não pede acesso a anúncios, pagamentos nem ao Gerenciador de Negócios. As campanhas ficam como estão.</p>
       </Cartao>
 
       <Cartao titulo="Publicar no horário">
