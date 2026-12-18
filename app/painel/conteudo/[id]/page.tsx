@@ -1,0 +1,284 @@
+// Uma peça do calendário: prévia, texto pronto para colar, aprovação, status e métricas.
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { Aviso, Cartao, dataHora } from '../../../../components/painel/ui';
+import { BotaoEnviando } from '../../../../components/painel/BotaoEnviando';
+import { BotaoCopiar } from '../../../../components/growth/BotaoCopiar';
+import { EditorPeca, SeloStatus } from '../../../../components/growth/conteudo';
+import { Titulo, botaoPrincipal, botaoSecundario, campo } from '../../../../components/growth/partes';
+import { exigirLogin } from '../../../../lib/painel/auth';
+import { lerConteudo } from '../../../../lib/growth/conteudo';
+import { estadoPublicacao, podePublicarPelaApi } from '../../../../lib/growth/metaPublicar';
+import { DIREITOS, FORMATOS, PILARES, PLATAFORMAS, QUADROS, avisos, pendenciasParaRevisao, sugerirHashtags, textoParaCopiar } from '../../../../lib/growth/conteudoLogica';
+import { decidirPecaAcao, duplicarPecaAcao, enviarPecaAcao, metricasPecaAcao, publicarAgoraAcao, salvarPecaAcao, statusPecaAcao } from '../actions';
+
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+const quandoLongo = (ms: number) =>
+  new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
+
+const ROTULO_HISTORICO: Record<string, string> = {
+  criado: 'Criada',
+  editado: 'Editada',
+  enviar: 'Enviada para aprovação',
+  aprovado: 'Aprovada',
+  recusado: 'Recusada',
+  nova_versao: 'Pediu ajuste',
+  sem_pedido: 'Pedido de aprovação sumiu',
+  programar: 'Programada',
+  publicado: 'Publicada',
+  falhou: 'Falhou',
+  arquivar: 'Arquivada',
+  restaurar: 'Restaurada',
+  voltar_rascunho: 'Voltou para rascunho',
+  metricas: 'Métricas atualizadas',
+};
+
+function BotaoStatus({ id, acao, texto, principal }: { id: string; acao: string; texto: string; principal?: boolean }) {
+  return (
+    <form action={statusPecaAcao}>
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="acao" value={acao} />
+      <BotaoEnviando texto={texto} enviando="Salvando…" className={principal ? botaoPrincipal : botaoSecundario} />
+    </form>
+  );
+}
+
+// Fora do componente: o lint trata Date.now() dentro dele como efeito (react-hooks/purity).
+const agoraMs = () => Date.now();
+
+export default async function Peca({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; erro?: string; editar?: string }> }) {
+  await exigirLogin();
+  const { id } = await params;
+  const sp = await searchParams;
+  const c = await lerConteudo(id);
+  if (!c) notFound();
+  const agora = agoraMs();
+  const texto = textoParaCopiar(c);
+  const falta = c.status === 'rascunho' ? pendenciasParaRevisao(c, agora) : [];
+  const alertas = avisos(c);
+  const editando = sp.editar === '1' && c.status !== 'publicado' && c.status !== 'arquivado';
+  const publicacao = estadoPublicacao();
+  const bloqueioApi = podePublicarPelaApi(c);
+  const sugestoes = sugerirHashtags(c).filter((h) => !texto.toLowerCase().includes(h.toLowerCase()));
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <Link href="/painel/conteudo" className="text-sm text-slate-500 hover:text-slate-800">← Calendário</Link>
+      <Titulo
+        titulo={c.titulo}
+        sub={
+          <span className="flex flex-wrap items-center gap-2">
+            <SeloStatus s={c.status} />
+            <span>{FORMATOS[c.formato]} · {c.plataformas.map((p) => PLATAFORMAS[p]).join(' + ')}</span>
+            <span>· {c.quando ? quandoLongo(c.quando) : 'sem horário'}</span>
+          </span>
+        }
+        acao={
+          !editando && c.status !== 'publicado' && c.status !== 'arquivado' ? (
+            <Link href={`/painel/conteudo/${c.id}?editar=1`} className={botaoSecundario}>Editar</Link>
+          ) : undefined
+        }
+      />
+      {sp.ok && <Aviso tipo="ok">{sp.ok}</Aviso>}
+      {sp.erro && <Aviso tipo="erro">{sp.erro}</Aviso>}
+      {c.notaRevisao && c.status === 'rascunho' && <Aviso tipo="erro">Na revisão: {c.notaRevisao}</Aviso>}
+
+      {editando ? (
+        <Cartao titulo="Editar">
+          {(c.status === 'revisao' || c.status === 'aprovado' || c.status === 'programado') && (
+            <p className="mb-3 text-sm text-amber-800">Esta peça já foi enviada. Salvar uma mudança faz ela voltar para rascunho e precisar de nova aprovação.</p>
+          )}
+          <EditorPeca c={c} acao={salvarPecaAcao} textoBotao="Salvar" />
+        </Cartao>
+      ) : (
+        <>
+          <Cartao titulo="O que fazer agora">
+            {c.status === 'rascunho' && (
+              <div className="space-y-3">
+                {falta.length > 0 ? (
+                  <>
+                    <p className="text-sm text-slate-700">Antes de enviar para aprovação:</p>
+                    <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
+                      {falta.map((f) => (
+                        <li key={f}>{f}</li>
+                      ))}
+                    </ul>
+                    <Link href={`/painel/conteudo/${c.id}?editar=1`} className={botaoPrincipal}>Completar a peça</Link>
+                  </>
+                ) : (
+                  <form action={enviarPecaAcao}>
+                    <input type="hidden" name="id" value={c.id} />
+                    <BotaoEnviando texto="Enviar para aprovação" enviando="Enviando…" className={botaoPrincipal} />
+                  </form>
+                )}
+              </div>
+            )}
+            {c.status === 'revisao' && (
+              <div className="space-y-3">
+                <p className="text-sm text-slate-700">Esperando a sua aprovação. Aprovar libera a peça para você agendar; nada é publicado sozinho.</p>
+                <div className="flex flex-wrap items-end gap-2">
+                  <form action={decidirPecaAcao}>
+                    <input type="hidden" name="id" value={c.id} />
+                    <input type="hidden" name="acao" value="aprovar" />
+                    <BotaoEnviando texto="Aprovar" enviando="Aprovando…" className={botaoPrincipal} />
+                  </form>
+                  <form action={decidirPecaAcao} className="flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="id" value={c.id} />
+                    <input type="hidden" name="acao" value="nova_versao" />
+                    <input name="nota" placeholder="O que precisa mudar" aria-label="O que precisa mudar" className={`${campo} w-64`} />
+                    <button className={botaoSecundario}>Pedir ajuste</button>
+                  </form>
+                  <Link href="/painel/aprovacoes" className="text-sm text-slate-500 underline">Ver na Central de aprovações</Link>
+                </div>
+              </div>
+            )}
+            {(c.status === 'aprovado' || c.status === 'falha') && (
+              <div className="space-y-3">
+                <p className="text-sm text-slate-700">
+                  {c.formato === 'canal'
+                    ? 'Aprovada. O canal do WhatsApp não tem agendamento: copie a mensagem e envie pelo celular no horário, depois marque como publicada.'
+                    : 'Aprovada. Copie o texto abaixo, agende no Planner do Business Suite e marque como programada.'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {c.formato !== 'canal' && <BotaoStatus id={c.id} acao="programar" texto="Já agendei no Business Suite" principal />}
+                  {c.formato !== 'canal' && (
+                    <a href="https://business.facebook.com/latest/content_calendar" target="_blank" rel="noreferrer" className={botaoSecundario}>Abrir o Planner</a>
+                  )}
+                </div>
+              </div>
+            )}
+            {c.status === 'programado' && <p className="text-sm text-slate-700">Agendada no Business Suite. Depois que sair, marque como publicada e cole o link do post.</p>}
+            {c.status === 'publicado' && (
+              <p className="text-sm text-slate-700">
+                Publicada{c.link ? (
+                  <>
+                    {': '}
+                    <a href={c.link} target="_blank" rel="noreferrer" className="underline">abrir o post</a>
+                  </>
+                ) : ''}
+                . Atualize as métricas quando o Instagram mostrar os números.
+              </p>
+            )}
+            {c.status === 'arquivado' && <BotaoStatus id={c.id} acao="restaurar" texto="Restaurar como rascunho" />}
+
+            {(c.status === 'aprovado' || c.status === 'programado' || c.status === 'falha') && (
+              <form action={statusPecaAcao} className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-4">
+                <input type="hidden" name="id" value={c.id} />
+                <input type="hidden" name="acao" value="publicado" />
+                <input name="link" placeholder="Link do post (opcional)" aria-label="Link do post" className={`${campo} w-72`} />
+                <BotaoEnviando texto="Marcar como publicada" enviando="Salvando…" className={botaoSecundario} />
+              </form>
+            )}
+            {(c.status === 'aprovado' || c.status === 'programado' || c.status === 'falha') && c.formato !== 'canal' && (
+              <div className="mt-4 border-t border-slate-100 pt-4 text-sm">
+                {publicacao.ligada && !bloqueioApi ? (
+                  <form action={publicarAgoraAcao}>
+                    <input type="hidden" name="id" value={c.id} />
+                    <BotaoEnviando texto="Publicar agora pela Meta" enviando="Publicando…" className={botaoPrincipal} />
+                  </form>
+                ) : (
+                  <p className="text-slate-500">
+                    Publicar direto daqui: {publicacao.ligada ? bloqueioApi : 'aguardando integração com a Meta (precisa do app e das permissões de publicação).'}
+                  </p>
+                )}
+              </div>
+            )}
+          </Cartao>
+
+          <Cartao titulo={c.formato === 'canal' ? 'Mensagem do canal' : 'Texto para colar'} acao={texto ? <BotaoCopiar texto={texto} className={botaoSecundario} /> : undefined}>
+            {texto ? <p className="whitespace-pre-line text-sm text-slate-800">{texto}</p> : <p className="text-sm text-slate-500">Sem texto ainda.</p>}
+            {alertas.length > 0 && (
+              <ul className="mt-3 space-y-1 text-xs text-amber-800">
+                {alertas.map((a) => (
+                  <li key={a}>• {a}</li>
+                ))}
+              </ul>
+            )}
+            {c.formato !== 'canal' && sugestoes.length > 0 && c.status === 'rascunho' && <p className="mt-3 text-xs text-slate-500">Hashtags que podem entrar: {sugestoes.join(' ')}</p>}
+            {c.formato !== 'canal' && <p className="mt-3 text-xs text-slate-400">{texto.length} de 2.200 caracteres do Instagram</p>}
+          </Cartao>
+
+          {(c.roteiro.length > 0 || c.telas.length > 0) && (
+            <Cartao titulo={c.formato === 'carrossel' ? 'Telas' : c.formato === 'stories' ? 'Sequência dos stories' : 'Roteiro'}>
+              <ol className="list-decimal space-y-1.5 pl-5 text-sm text-slate-800">
+                {(c.formato === 'carrossel' ? c.telas : c.roteiro.length ? c.roteiro : c.telas).map((l, i) => (
+                  <li key={i}>{l}</li>
+                ))}
+              </ol>
+            </Cartao>
+          )}
+
+          <Cartao titulo="Detalhes">
+            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              <div><dt className="text-xs text-slate-500">Pilar</dt><dd className="text-slate-800">{PILARES[c.pilar]}</dd></div>
+              <div><dt className="text-xs text-slate-500">Quadro</dt><dd className="text-slate-800">{c.quadro ? QUADROS[c.quadro] : '—'}</dd></div>
+              <div><dt className="text-xs text-slate-500">Escola</dt><dd className="text-slate-800">{c.escola || '—'}</dd></div>
+              <div><dt className="text-xs text-slate-500">Produto relacionado</dt><dd className="text-slate-800">{c.produto || '—'}</dd></div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-slate-500">Mídias</dt>
+                <dd className="text-slate-800">
+                  {c.midias.length
+                    ? c.midias.map((m, i) => (
+                        <p key={i}>
+                          {m.url ? <a href={m.url} target="_blank" rel="noreferrer" className="underline">{m.descricao || m.url}</a> : m.descricao}{' '}
+                          <span className={m.direitos === 'verificar' ? 'text-rose-700' : 'text-slate-500'}>({DIREITOS[m.direitos]})</span>
+                        </p>
+                      ))
+                    : '—'}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-slate-500">Fontes</dt>
+                <dd className="text-slate-800">
+                  {c.fontes.length
+                    ? c.fontes.map((f, i) => (
+                        <p key={i}>
+                          {f.url ? <a href={f.url} target="_blank" rel="noreferrer" className="underline">{f.nome}</a> : f.nome}
+                          {f.data ? ` · ${f.data}` : ''}
+                        </p>
+                      ))
+                    : '—'}
+                </dd>
+              </div>
+            </dl>
+          </Cartao>
+
+          {c.status === 'publicado' && (
+            <Cartao titulo="Métricas (você digita o que o Instagram mostra)">
+              <form action={metricasPecaAcao} className="grid gap-2 sm:grid-cols-5">
+                <input type="hidden" name="id" value={c.id} />
+                <input name="visualizacoes" inputMode="numeric" defaultValue={c.metricas?.visualizacoes ?? ''} placeholder="Visualizações" aria-label="Visualizações" className={campo} />
+                <input name="interacoes" inputMode="numeric" defaultValue={c.metricas?.interacoes ?? ''} placeholder="Interações" aria-label="Interações" className={campo} />
+                <input name="seguidores" inputMode="numeric" defaultValue={c.metricas?.seguidores ?? ''} placeholder="Seguidores ganhos" aria-label="Seguidores ganhos" className={campo} />
+                <input name="cliques" inputMode="numeric" defaultValue={c.metricas?.cliques ?? ''} placeholder="Cliques no link" aria-label="Cliques no link" className={campo} />
+                <BotaoEnviando texto="Salvar" enviando="Salvando…" className={botaoSecundario} />
+              </form>
+              {c.metricas && <p className="mt-2 text-xs text-slate-500">Atualizado em {dataHora(c.metricas.atualizadoEm)}.</p>}
+            </Cartao>
+          )}
+
+          <Cartao titulo="Histórico">
+            <ul className="space-y-1 text-sm text-slate-700">
+              {[...c.historico].reverse().map((h, i) => (
+                <li key={i}>
+                  <span className="tabular-nums text-slate-500">{dataHora(h.em)}</span> · {ROTULO_HISTORICO[h.acao] || h.acao}
+                  {h.nota ? <span className="text-slate-500">: {h.nota}</span> : null}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+              <form action={duplicarPecaAcao}>
+                <input type="hidden" name="id" value={c.id} />
+                <button className={botaoSecundario}>Duplicar</button>
+              </form>
+              {(c.status === 'revisao' || c.status === 'aprovado' || c.status === 'programado' || c.status === 'falha') && <BotaoStatus id={c.id} acao="voltar_rascunho" texto="Voltar para rascunho" />}
+              {c.status !== 'publicado' && c.status !== 'arquivado' && <BotaoStatus id={c.id} acao="arquivar" texto="Arquivar" />}
+            </div>
+          </Cartao>
+        </>
+      )}
+    </div>
+  );
+}
