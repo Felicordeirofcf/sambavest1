@@ -41,6 +41,8 @@ import {
 } from '../../../lib/growth/conteudoLogica';
 import { estadoPublicacao, publicarAgora } from '../../../lib/growth/metaPublicar';
 import { autoLigado } from '../../../lib/growth/metaConexao';
+import { lerPedido } from '../../../lib/growth/sugerirLogica';
+import { sugerirPeca } from '../../../lib/growth/sugerirIA';
 
 const txt = (f: FormData, k: string) => String(f.get(k) || '').trim();
 const num = (f: FormData, k: string) => {
@@ -94,6 +96,47 @@ export async function novaPecaAcao(f: FormData) {
   if (!r.ok) voltar('/painel/conteudo/novo', r.erro, 'erro');
   await auditar('growthConteudo', `criou: ${r.conteudo.titulo}`);
   voltar(`/painel/conteudo/${r.conteudo.id}`, 'Rascunho criado. Quando estiver pronto, envie para aprovação.');
+}
+
+/**
+ * "Sugerir com IA": preenche o formulário para o dono revisar. Na Nova peça, ou num rascunho que já existe
+ * ("Completar com IA", campo ia_peca). Não grava no calendário nem publica: o dono clica em Criar rascunho ou Salvar.
+ */
+export async function sugerirPecaAcao(f: FormData) {
+  await exigirLogin();
+  const idPeca = txt(f, 'ia_peca');
+  const peca = idPeca ? await lerConteudo(idPeca) : null;
+  if (idPeca && !peca) voltar('/painel/conteudo', 'Peça não encontrada.', 'erro');
+  const origem = peca ? `/painel/conteudo/${peca.id}` : '/painel/conteudo/novo';
+  if (peca && peca.status !== 'rascunho') voltar(origem, 'A IA só completa peça em rascunho.', 'erro');
+  const p = lerPedido({
+    formato: txt(f, 'ia_formato'),
+    pilar: txt(f, 'ia_pilar'),
+    escola: txt(f, 'ia_escola'),
+    produto: txt(f, 'ia_produto'),
+    ideia: String(f.get('ia_ideia') || ''),
+    fato: String(f.get('ia_fato') || ''),
+    buscar: txt(f, 'ia_buscar'),
+  });
+  if (typeof p === 'string') voltar(origem, p, 'erro');
+  if (peca) {
+    p.rascunho = {
+      id: peca.id,
+      titulo: peca.titulo,
+      quadro: peca.quadro,
+      plataformas: peca.plataformas,
+      quando: peca.quando,
+      legenda: peca.legenda || '',
+      roteiro: peca.roteiro || [],
+      telas: peca.telas || [],
+      fontes: peca.fontes || [],
+    };
+  }
+  const r = await sugerirPeca(p);
+  if (!r.ok) voltar(origem, r.erro, 'erro');
+  await auditar('growthConteudoIA', peca ? `completou: ${peca.titulo}` : r.titulo);
+  if (peca) voltar(`${origem}?editar=1&sugestao=${r.id}`, 'A IA completou a peça abaixo. Revise tudo e clique em "Salvar": nada foi salvo nem publicado ainda.');
+  voltar(`/painel/conteudo/novo?sugestao=${r.id}`, 'Sugestão pronta. Revise tudo e clique em "Criar rascunho": nada foi salvo nem publicado.');
 }
 
 export async function salvarPecaAcao(f: FormData) {

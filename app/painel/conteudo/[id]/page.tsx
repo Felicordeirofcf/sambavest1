@@ -5,6 +5,8 @@ import { Aviso, Cartao, dataHora } from '../../../../components/painel/ui';
 import { BotaoEnviando } from '../../../../components/painel/BotaoEnviando';
 import { BotaoCopiar } from '../../../../components/growth/BotaoCopiar';
 import { EditorPeca, SeloStatus } from '../../../../components/growth/conteudo';
+import { SugerirIA } from '../../../../components/growth/SugerirIA';
+import { iaSugestaoDisponivel, lerSugestao } from '../../../../lib/growth/sugerirIA';
 import { Titulo, botaoPrincipal, botaoSecundario, campo } from '../../../../components/growth/partes';
 import { exigirLogin } from '../../../../lib/painel/auth';
 import { lerConteudo } from '../../../../lib/growth/conteudo';
@@ -12,10 +14,11 @@ import { telasDaPeca } from '../../../../lib/growth/telas';
 import { geraTelas } from '../../../../lib/growth/telasLogica';
 import { estadoPublicacao, podePublicarPelaApi } from '../../../../lib/growth/metaPublicar';
 import { DIREITOS, FORMATOS, PILARES, PLATAFORMAS, QUADROS, avisos, pendenciasParaRevisao, sugerirHashtags, textoParaCopiar } from '../../../../lib/growth/conteudoLogica';
-import { decidirPecaAcao, duplicarPecaAcao, enviarPecaAcao, metricasPecaAcao, publicarAgoraAcao, salvarPecaAcao, statusPecaAcao } from '../actions';
+import { decidirPecaAcao, duplicarPecaAcao, enviarPecaAcao, metricasPecaAcao, publicarAgoraAcao, salvarPecaAcao, statusPecaAcao, sugerirPecaAcao } from '../actions';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+// "Completar com IA" roda nesta página e pode pesquisar na web.
+export const maxDuration = 120;
 
 const quandoLongo = (ms: number) =>
   new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
@@ -50,7 +53,7 @@ function BotaoStatus({ id, acao, texto, principal }: { id: string; acao: string;
 // Fora do componente: o lint trata Date.now() dentro dele como efeito (react-hooks/purity).
 const agoraMs = () => Date.now();
 
-export default async function Peca({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; erro?: string; editar?: string }> }) {
+export default async function Peca({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; erro?: string; editar?: string; sugestao?: string }> }) {
   await exigirLogin();
   const { id } = await params;
   const sp = await searchParams;
@@ -62,6 +65,10 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
   const alertas = avisos(c);
   const geradas = telasDaPeca(c);
   const editando = sp.editar === '1' && c.status !== 'publicado' && c.status !== 'arquivado';
+  const lida = editando && sp.sugestao ? await lerSugestao(sp.sugestao) : null;
+  // Só vale a sugestão feita para esta peça, e só enquanto ela for rascunho.
+  const sugestao = lida && lida.peca === c.id && c.status === 'rascunho' ? lida : null;
+  const iaPronta = iaSugestaoDisponivel();
   const publicacao = await estadoPublicacao();
   const bloqueioApi = podePublicarPelaApi(c);
   const sugestoes = sugerirHashtags(c).filter((h) => !texto.toLowerCase().includes(h.toLowerCase()));
@@ -84,7 +91,18 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
           ) : undefined
         }
       />
-      {sp.ok && <Aviso tipo="ok">{sp.ok}</Aviso>}
+      {sp.ok && (!sp.sugestao || sugestao) && <Aviso tipo="ok">{sp.ok}</Aviso>}
+      {sp.sugestao && editando && !sugestao && <Aviso tipo="erro">Essa sugestão expirou (vale 1 dia). Peça outra.</Aviso>}
+      {sugestao && sugestao.avisos.length > 0 && (
+        <Aviso>
+          <p className="font-semibold">Confira antes de aprovar</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {sugestao.avisos.map((a, i) => (
+              <li key={i}>{a}</li>
+            ))}
+          </ul>
+        </Aviso>
+      )}
       {sp.erro && <Aviso tipo="erro">{sp.erro}</Aviso>}
       {c.notaRevisao && c.status === 'rascunho' && <Aviso tipo="erro">Na revisão: {c.notaRevisao}</Aviso>}
 
@@ -93,7 +111,12 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
           {(c.status === 'revisao' || c.status === 'aprovado' || c.status === 'programado') && (
             <p className="mb-3 text-sm text-amber-800">Esta peça já foi enviada. Salvar uma mudança faz ela voltar para rascunho e precisar de nova aprovação.</p>
           )}
-          <EditorPeca c={c} acao={salvarPecaAcao} textoBotao="Salvar" />
+          {c.status === 'rascunho' && (
+            <div className="mb-4">
+              <SugerirIA acao={sugerirPecaAcao} disponivel={iaPronta} aberto={false} peca={c} />
+            </div>
+          )}
+          <EditorPeca key={sp.sugestao || 'salva'} c={c} inicial={sugestao?.valores} acao={salvarPecaAcao} textoBotao="Salvar" />
         </Cartao>
       ) : (
         <>
@@ -108,7 +131,8 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                         <li key={f}>{f}</li>
                       ))}
                     </ul>
-                    <Link href={`/painel/conteudo/${c.id}?editar=1`} className={botaoPrincipal}>Completar a peça</Link>
+                    <Link href={`/painel/conteudo/${c.id}?editar=1`} className={botaoSecundario}>Completar eu mesmo</Link>
+                    <SugerirIA acao={sugerirPecaAcao} disponivel={iaPronta} aberto peca={c} />
                   </>
                 ) : (
                   <form action={enviarPecaAcao}>
