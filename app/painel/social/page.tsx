@@ -16,7 +16,9 @@ import {
   type Comentario,
   type Conversa,
 } from '../../../lib/growth/socialLogica';
-import { responderComentarioAcao, responderMensagemAcao } from './actions';
+import { responderMensagemAcao } from './actions';
+import { RespostaComentario } from './RespostaComentario';
+import { iaRespostaDisponivel, sugestoesSalvas, type SugestaoResposta } from '../../../lib/growth/respostaIA';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -38,41 +40,91 @@ function Faltam({ lista, parte }: { lista: string[] | null; parte: string }) {
   );
 }
 
-function ItemComentario({ c, podeResponder }: { c: Comentario; podeResponder: boolean }) {
+const iniciais = (autor: string) => (autor.replace(/^@/, '').match(/[a-z0-9]/i)?.[0] || '?').toUpperCase();
+
+function haQuanto(em: number, agora: number): string {
+  if (!em) return '';
+  const min = Math.max(0, Math.round((agora - em) / 60_000));
+  if (min < 60) return min <= 1 ? 'agora' : `há ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `há ${h} h`;
+  const d = Math.round(h / 24);
+  return d < 8 ? `há ${d} ${d === 1 ? 'dia' : 'dias'}` : dataHora(em);
+}
+
+function linkPerfil(c: Comentario): string | undefined {
+  if (c.rede !== 'instagram' || c.semAutor) return undefined;
+  const u = c.autor.replace(/^@/, '');
+  return /^[a-z0-9._]{1,30}$/i.test(u) ? `https://www.instagram.com/${u}/` : undefined;
+}
+
+function ItemComentario({ c, podeResponder, iaLigada, sugestao, agora }: { c: Comentario; podeResponder: boolean; iaLigada: boolean; sugestao?: SugestaoResposta; agora: number }) {
+  const perfil = linkPerfil(c);
   return (
-    <li className="space-y-2 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-        <span>
-          <span className="font-semibold text-slate-800">{c.autor}</span> · {REDE[c.rede]} · {c.em ? dataHora(c.em) : ''}
-          {c.oculto && <span className="ml-1 text-amber-700">(oculto)</span>}
-        </span>
-        {c.respondido ? <Chip ok>respondido</Chip> : <Chip ok={false}>sem resposta da loja</Chip>}
-      </div>
-      <p className="whitespace-pre-wrap text-sm text-slate-800">{c.texto || '(sem texto)'}</p>
-      <p className="text-xs text-slate-500">
-        No post: {c.post.link ? <a href={c.post.link} target="_blank" rel="noreferrer" className="underline">{c.post.resumo}</a> : c.post.resumo}
-      </p>
-      {c.respostas.length > 0 && (
-        <ul className="ml-3 space-y-1 border-l border-slate-200 pl-3 text-xs text-slate-600">
-          {c.respostas.map((r, i) => (
-            <li key={i}>
-              <span className={r.daLoja ? 'font-semibold text-emerald-700' : 'font-semibold'}>{r.daLoja ? 'Samba Vest' : r.autor}</span>: {r.texto}
-            </li>
-          ))}
-        </ul>
-      )}
-      {podeResponder && (
-        <details className="rounded-lg border border-slate-200 p-2">
-          <summary className="cursor-pointer text-sm text-slate-700">Responder</summary>
-          <form action={responderComentarioAcao} className="mt-2 space-y-2">
-            <input type="hidden" name="rede" value={c.rede} />
-            <input type="hidden" name="id" value={c.id} />
-            <input type="hidden" name="autor" value={c.autor} />
-            <textarea name="texto" rows={3} maxLength={LIMITE_RESPOSTA.comentario} required className={campo} placeholder="Escreva a resposta. Ela sai pública, como a Samba Vest, quando você apertar Enviar." />
-            <BotaoEnviando texto="Enviar resposta" enviando="Enviando…" className={botaoPrincipal} />
-          </form>
-        </details>
-      )}
+    <li className="py-3">
+      <article className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <header className="flex items-start gap-3">
+          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${c.rede === 'instagram' ? 'bg-rose-100 text-rose-700' : 'bg-sky-100 text-sky-900'}`}>
+            {c.semAutor ? '?' : iniciais(c.autor)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-slate-900">
+              {perfil ? <a href={perfil} target="_blank" rel="noreferrer" className="hover:underline">{c.autor}</a> : c.autor}
+            </p>
+            <p className="text-xs text-slate-500">
+              {REDE[c.rede]} · {haQuanto(c.em, agora)}
+              {c.oculto && <span className="ml-1 text-amber-700">· oculto</span>}
+            </p>
+          </div>
+          {c.respondido ? <Chip ok>respondido</Chip> : <Chip ok={false}>sem resposta</Chip>}
+        </header>
+
+        <p className="whitespace-pre-wrap rounded-xl bg-slate-50 px-3 py-2 text-[15px] leading-relaxed text-slate-900">{c.texto || '(sem texto)'}</p>
+
+        <div className="flex items-center gap-3 rounded-xl border border-slate-200 p-2">
+          {c.post.imagem ? (
+            // Miniatura vinda da própria Meta.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={c.post.imagem} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" loading="lazy" referrerPolicy="no-referrer" />
+          ) : (
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs text-slate-500">post</span>
+          )}
+          <p className="min-w-0 text-xs text-slate-600">
+            <span className="block text-slate-500">No post</span>
+            {c.post.link ? <a href={c.post.link} target="_blank" rel="noreferrer" className="line-clamp-2 underline">{c.post.resumo}</a> : <span className="line-clamp-2">{c.post.resumo}</span>}
+          </p>
+        </div>
+
+        {c.respostas.length > 0 && (
+          <ul className="ml-3 space-y-1 border-l border-slate-200 pl-3 text-xs text-slate-600">
+            {c.respostas.map((r, i) => (
+              <li key={i}>
+                <span className={r.daLoja ? 'font-semibold text-emerald-700' : 'font-semibold'}>{r.daLoja ? 'Samba Vest' : r.autor}</span>: {r.texto}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {!c.respondido || sugestao ? (
+          <RespostaComentario
+            comentario={{ id: c.id, rede: c.rede, autor: c.autor, texto: c.texto, legenda: c.post.legenda, respostas: c.respostas.map(({ autor, texto, daLoja }) => ({ autor, texto, daLoja })) }}
+            inicial={sugestao ? { resposta: sugestao.resposta, avisos: sugestao.avisos } : undefined}
+            podeResponder={podeResponder}
+            iaLigada={iaLigada}
+          />
+        ) : (
+          <details className="text-sm text-slate-600">
+            <summary className="cursor-pointer">Responder de novo</summary>
+            <div className="mt-2">
+              <RespostaComentario
+                comentario={{ id: c.id, rede: c.rede, autor: c.autor, texto: c.texto, legenda: c.post.legenda, respostas: c.respostas.map(({ autor, texto, daLoja }) => ({ autor, texto, daLoja })) }}
+                podeResponder={podeResponder}
+                iaLigada={iaLigada}
+              />
+            </div>
+          </details>
+        )}
+      </article>
     </li>
   );
 }
@@ -139,6 +191,10 @@ export default async function Social({ searchParams }: { searchParams: Promise<B
   const comentarios = estado.conectada && aba === 'comentarios' ? await lerComentarios() : null;
   const conversas = estado.conectada && aba === 'mensagens' ? await lerConversas() : null;
   const filtrar = (l: Leitura<Comentario>): Leitura<Comentario> => (todos ? l : { ...l, itens: l.itens.filter((c) => !c.respondido) });
+  const iaLigada = iaRespostaDisponivel();
+  const sugestoes = comentarios ? await sugestoesSalvas([...comentarios.instagram.itens, ...comentarios.facebook.itens].map((c) => c.id)) : {};
+  const semAutor = comentarios ? [...comentarios.instagram.itens, ...comentarios.facebook.itens].filter((c) => c.semAutor).length : 0;
+  const itemComentario = (c: Comentario) => <ItemComentario key={c.id} c={c} podeResponder={podeResponder} iaLigada={iaLigada} sugestao={sugestoes[c.id]} agora={agora} />;
 
   const abaLink = (a: string, rotulo: string) => (
     <Link href={`/painel/social?aba=${a}`} className={a === aba ? botaoPrincipal : botaoSecundario}>{rotulo}</Link>
@@ -185,8 +241,13 @@ export default async function Social({ searchParams }: { searchParams: Promise<B
             Comentários dos 12 posts mais novos de cada rede.{' '}
             <Link href={`/painel/social?aba=comentarios${todos ? '' : '&todos=1'}`} className="underline">{todos ? 'Mostrar só os sem resposta' : 'Mostrar também os já respondidos'}</Link>
           </p>
-          <Lista titulo="Instagram" leitura={filtrar(comentarios.instagram)} vazio={todos ? 'Nenhum comentário nos posts recentes.' : 'Nenhum comentário esperando resposta.'} item={(c) => <ItemComentario key={c.id} c={c} podeResponder={podeResponder} />} />
-          <Lista titulo="Facebook" leitura={filtrar(comentarios.facebook)} vazio={todos ? 'Nenhum comentário nos posts recentes.' : 'Nenhum comentário esperando resposta.'} item={(c) => <ItemComentario key={c.id} c={c} podeResponder={podeResponder} />} />
+          {semAutor > 0 && (
+            <p className="text-xs text-amber-800">
+              Em {semAutor} {semAutor === 1 ? 'comentário' : 'comentários'} a Meta não mandou quem comentou. No Instagram isso acontece quando o login do app não tem a permissão <code>instagram_manage_comments</code>; no Facebook, sem <code>pages_read_user_content</code>. Depois de adicionar, toque em Conectar de novo em Conectar Meta.
+            </p>
+          )}
+          <Lista titulo="Instagram" leitura={filtrar(comentarios.instagram)} vazio={todos ? 'Nenhum comentário nos posts recentes.' : 'Nenhum comentário esperando resposta.'} item={itemComentario} />
+          <Lista titulo="Facebook" leitura={filtrar(comentarios.facebook)} vazio={todos ? 'Nenhum comentário nos posts recentes.' : 'Nenhum comentário esperando resposta.'} item={itemComentario} />
         </>
       )}
 
