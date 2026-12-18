@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Fontes e logo das telas geradas no painel (lib/growth/telasDesenho.tsx), lidas do disco na função.
+  outputFileTracingIncludes: {
+    '/api/midia/**': ['./assets/**/*'],
+  },
   images: {
     // 🚀 MÁGICA AQUI: Otimização extrema ativada (Imagens até 50% mais leves no mobile)
     // Só WebP: AVIF demora para gerar na primeira visita e gasta o dobro da cota de imagens da Vercel.

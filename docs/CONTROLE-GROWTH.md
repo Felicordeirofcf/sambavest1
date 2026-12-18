@@ -56,6 +56,7 @@ Cada tela exige login (`exigirLogin`), grava no registro de ações (`auditar`) 
 | Canal do WhatsApp | `/painel/conteudo/links` | membros manuais `growth:canal:membros`, cliques `/ir/canal` em `growth:cliques:*` | idem | Pronto (envio manual) |
 | Rastreamento de origem | `/painel/conteudo/links` | links com UTM, vendas pagas por origem (pedidos do WooCommerce) | idem | Pronto |
 | Conteúdo de hoje na Minha Rotina | `/painel/rotina` | `resumoDoDia`, regra `conteudo-hoje` | `tests/rotina.test.ts` | Pronto |
+| Imagens geradas (carrossel e post) | prévia e download na peça | `telasLogica.ts`, `telasDesenho.tsx` (next/og), rota assinada `/api/midia/conteudo/<id>/<n>` | `tests/telas.test.ts` | Pronto (no ar só com o sim dele) |
 | Publicação automática | botão "Publicar agora" na peça aprovada | `metaPublicar.ts`, chave `SOCIAL_PUBLICAR` | tsc | Desligada: aguardando app da Meta |
 | Central social (comentários e mensagens) | `/painel/conteudo/links` | nenhum | — | Aguardando integração (alternativa: caixa de entrada do Business Suite) |
 
