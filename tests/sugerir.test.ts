@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { msDoCampo, type Conteudo } from '../lib/growth/conteudoLogica.ts';
-import { SISTEMA, direitoDaIdeia, ehAdesivoInstagram, filtrarFontes, horarioValido, lerPedido, montarMensagem, paraValores, type PedidoSugestao, type SugestaoIA } from '../lib/growth/sugerirLogica.ts';
+import { SISTEMA, direitoDaIdeia, ehAdesivoInstagram, figurinhaNaSemana, filtrarFontes, horarioValido, lerPedido, montarMensagem, paraValores, type PedidoSugestao, type SugestaoIA } from '../lib/growth/sugerirLogica.ts';
 
 const AGORA = msDoCampo('2026-12-18T11:00')!;
 
@@ -174,4 +174,40 @@ test('direitoDaIdeia: arte, card ou fundo feitos pela loja são arte própria', 
   assert.equal(direitoDaIdeia('Card com o nome do carnavalesco'), 'propria');
   assert.equal(direitoDaIdeia('Foto de fundo da quadra'), 'verificar');
   assert.equal(direitoDaIdeia('Arte com print da reportagem'), 'verificar');
+});
+
+test('stories saem sem figurinha por padrão no prompt', () => {
+  assert.match(SISTEMA, /100% automáticos/);
+  assert.match(SISTEMA, /Responde no direct/);
+  assert.match(SISTEMA, /no máximo uma vez por semana/);
+});
+
+test('figurinhaNaSemana olha só stories com figurinha a até 7 dias', () => {
+  const st = (id: string, quando: number, roteiro: string[], status = 'aprovado', formato = 'stories') => ({ id, quando, roteiro, status, formato }) as unknown as Conteudo;
+  const DIA = 86_400_000;
+  assert.equal(figurinhaNaSemana([st('a', AGORA + 2 * DIA, ['Abertura', 'Enquete: qual escola?'])], AGORA), true);
+  assert.equal(figurinhaNaSemana([st('a', AGORA + 2 * DIA, ['Abertura', 'Comenta no post de hoje'])], AGORA), false);
+  assert.equal(figurinhaNaSemana([st('a', AGORA + 9 * DIA, ['Enquete: qual escola?'])], AGORA), false);
+  assert.equal(figurinhaNaSemana([st('a', AGORA, ['Enquete: qual escola?'], 'arquivado')], AGORA), false);
+  assert.equal(figurinhaNaSemana([st('a', AGORA, ['Enquete: qual escola?'])], AGORA, 'a'), false);
+  assert.equal(figurinhaNaSemana([st('a', AGORA, ['Enquete: qual escola?'], 'aprovado', 'reel')], AGORA), false);
+});
+
+test('stories com figurinha: tira se a semana já tem uma, senão marca "Precisa de você"', () => {
+  const s = resposta({ roteiro: ['Abertura com o escudo', 'Responde no direct: qual escola você defende?', 'Enquete: Portela ou Mangueira?'], telas: [] });
+  const tirou = paraValores(s, pedido({ formato: 'stories' }), AGORA, [], true);
+  assert.deepEqual(tirou.valores.roteiro, ['Abertura com o escudo', 'Responde no direct: qual escola você defende?']);
+  assert.ok(tirou.avisos.some((a) => /Tirei a tela com figurinha/.test(a)));
+  assert.ok(!tirou.avisos.some((a) => /Precisa de você/.test(a)));
+
+  const ficou = paraValores(s, pedido({ formato: 'stories' }), AGORA, [], false);
+  assert.equal(ficou.valores.roteiro?.length, 3);
+  assert.ok(ficou.avisos.some((a) => /Precisa de você: a tela 3 tem figurinha/.test(a)));
+
+  const pediu = paraValores(s, pedido({ formato: 'stories', ideia: 'stories com enquete do desfile' }), AGORA, [], true);
+  assert.equal(pediu.valores.roteiro?.length, 3);
+  assert.ok(pediu.avisos.some((a) => /Precisa de você/.test(a)));
+
+  const limpo = paraValores(resposta({ roteiro: ['Abertura', 'Comenta no post de hoje'], telas: [] }), pedido({ formato: 'stories' }), AGORA, [], true);
+  assert.ok(!limpo.avisos.some((a) => /figurinha/.test(a)));
 });

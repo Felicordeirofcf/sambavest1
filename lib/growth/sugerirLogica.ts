@@ -27,7 +27,7 @@ import {
   type Plataforma,
   type Quadro,
 } from './conteudoLogica.ts';
-import { MAX_TELAS_CARROSSEL } from './telasLogica.ts';
+import { MAX_TELAS_CARROSSEL, telasComFigurinha } from './telasLogica.ts';
 
 // ---------- Formato da resposta (o modelo é obrigado a seguir) ----------
 
@@ -134,7 +134,7 @@ Por formato:
 - Carrossel: 4 a 8 telas, uma linha curta cada. "Chamada: Título" destaca uma chamada acima do título; "Pergunta? frase de apoio" divide em título e apoio; " · " separa os itens de uma lista. Sem emojis nas telas.
 - Post: 1 tela (a arte), no mesmo padrão.
 - Reel e stories: 4 a 8 passos de roteiro, um por item, dizendo o que aparece e o que se fala; telas vazio.
-- Stories: enquete, caixinha, link ou outra figurinha do Instagram vão só nos últimos passos da sequência, nunca no meio (o painel publica sozinho os anteriores e essas ele posta à mão, depois).
+- Stories: por padrão 100% automáticos, sem nenhuma figurinha do Instagram (enquete, caixinha, quiz, link, música, contagem). O painel publica sozinho só telas sem figurinha. O engajamento vem por chamada em texto na própria tela, como "Responde no direct: qual escola você defende?" ou "Comenta no post de hoje". Figurinha só se o pedido pedir, ou no máximo uma vez por semana quando fizer muito sentido e "figurinha_nos_stories_desta_semana" for "não"; nesse caso ela vai só no último passo e você diz em "avisos" que essa tela precisa do dono para postar pelo Instagram.
 - Mensagem do canal (WhatsApp): só a legenda, curta; hashtags, telas e roteiro vazios.
 
 Horário: sugira dia e hora em Brasília nos próximos 7 dias, depois de "agora", sem repetir um horário já ocupado em "ja_no_calendario". Horários que costumam funcionar: 12:00, 18:30 e 20:00.
@@ -146,6 +146,22 @@ Entregue a peça chamando a ferramenta entregar_peca uma única vez, sem texto f
 // ---------- Contexto enviado junto com o pedido ----------
 
 const DIA_MS = 86_400_000;
+
+/** Já há stories com figurinha (enquete, caixinha...) de 7 dias atrás a 7 dias à frente: limite de uma por semana. */
+export function figurinhaNaSemana(pecas: Conteudo[], agora: number, ignorarId?: string): boolean {
+  return pecas.some(
+    (c) =>
+      c.id !== ignorarId &&
+      c.status !== 'arquivado' &&
+      c.formato === 'stories' &&
+      !!c.quando &&
+      Math.abs(c.quando - agora) <= 7 * DIA_MS &&
+      telasComFigurinha(c.roteiro).length > 0
+  );
+}
+
+/** O pedido pede figurinha com todas as letras. */
+export const pediuFigurinha = (p: Pick<PedidoSugestao, 'ideia' | 'fato'>) => /enquete|caixinha|caixa de pergunta|quiz|figurinha/i.test(`${p.ideia} ${p.fato}`);
 
 /** Monta a mensagem do usuário: pedido + o que já está no calendário (sem dados de clientes). */
 export function montarMensagem(p: PedidoSugestao, agora: number, pecas: Conteudo[]): string {
@@ -178,6 +194,7 @@ export function montarMensagem(p: PedidoSugestao, agora: number, pecas: Conteudo
         }
       : undefined,
     mix_ultimos_14_dias_e_proximos_7: mix,
+    figurinha_nos_stories_desta_semana: figurinhaNaSemana(ativas, agora) ? 'sim' : 'não',
     ja_no_calendario: recentes.slice(-30).map((c) => ({
       quando: campoDoMs(c.quando!),
       titulo: c.titulo,
@@ -278,7 +295,7 @@ export function horarioValido(campo: string, agora: number): number | undefined 
   return ms;
 }
 
-export function paraValores(s: SugestaoIA, p: PedidoSugestao, agora: number, paginasBusca: string[] = []): SugestaoPronta {
+export function paraValores(s: SugestaoIA, p: PedidoSugestao, agora: number, paginasBusca: string[] = [], jaTemFigurinhaNaSemana = false): SugestaoPronta {
   const avisos = linhas(s.avisos, 8);
   const visual = p.formato === 'carrossel' || p.formato === 'post';
   const comRoteiro = p.formato === 'reel' || p.formato === 'stories';
@@ -311,6 +328,20 @@ export function paraValores(s: SugestaoIA, p: PedidoSugestao, agora: number, pag
     telas = telas.length ? telas : [];
   }
 
+  // Stories sem figurinha por padrão: com figurinha não publica sozinho. Uma por semana no máximo, só se fizer sentido.
+  let roteiro = comRoteiro ? linhas(s.roteiro, 12) : [];
+  if (p.formato === 'stories') {
+    let fig = telasComFigurinha(roteiro);
+    if (fig.length && jaTemFigurinhaNaSemana && !pediuFigurinha(p)) {
+      roteiro = roteiro.filter((_, i) => !fig.includes(i + 1));
+      avisos.push('Tirei a tela com figurinha do Instagram: já tem uma nesta semana, e assim os stories saem todos sozinhos.');
+      fig = [];
+    }
+    if (fig.length) avisos.push(fig.length > 1
+      ? `Precisa de você: as telas ${fig.join(' e ')} têm figurinha do Instagram e você posta pelo Instagram, depois das outras.`
+      : `Precisa de você: a tela ${fig[0]} tem figurinha do Instagram e você posta pelo Instagram, depois das outras.`);
+  }
+
   // Só entra mídia que já pode ser usada (própria ou licenciada). A que precisaria de autorização sai e vira aviso,
   // para a peça ficar pronta para enviar sem nada "a verificar" travando o botão.
   const midias: Midia[] = [];
@@ -331,7 +362,7 @@ export function paraValores(s: SugestaoIA, p: PedidoSugestao, agora: number, pag
       produto: p.produto || undefined,
       legenda,
       hashtags: canal ? [] : normalizarHashtags(s.hashtags).slice(0, 10),
-      roteiro: comRoteiro ? linhas(s.roteiro, 12) : [],
+      roteiro,
       telas,
       midias,
       fontes,

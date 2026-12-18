@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { config } from '../automacao/config';
 import { kvGet, kvSet } from '../automacao/kv';
 import { listarConteudo } from './conteudo';
-import { SISTEMA, SugestaoIA, montarMensagem, paraValores, type PedidoSugestao, type SugestaoPronta } from './sugerirLogica';
+import { SISTEMA, SugestaoIA, figurinhaNaSemana, montarMensagem, paraValores, type PedidoSugestao, type SugestaoPronta } from './sugerirLogica';
 
 /** Modelo da sugestão. Troque por SOCIAL_IA_MODELO na Vercel (ex.: claude-haiku-5-5, mais barato). */
 export const modeloSugestao = () => process.env.SOCIAL_IA_MODELO?.trim() || 'claude-opus-5-5';
@@ -123,7 +123,7 @@ export async function sugerirPeca(p: PedidoSugestao, agora = Date.now()): Promis
   const lida = SugestaoIA.safeParse(entregue);
   if (!lida.success) return { ok: false, erro: 'A resposta da IA veio incompleta. Tente de novo.' };
 
-  const pronta = paraValores(lida.data, p, agora, paginas);
+  const pronta = paraValores(lida.data, p, agora, paginas, figurinhaNaSemana(pecas, agora, p.rascunho?.id));
   const id = randomBytes(6).toString('hex');
   const salva: SugestaoSalva = { ...pronta, em: agora, modelo, tokens: { entrada, saida }, buscas, peca: p.rascunho?.id };
   await kvSet(CHAVE(id), salva, VALIDADE_S);

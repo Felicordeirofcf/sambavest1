@@ -74,6 +74,8 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
   const publicacao = await estadoPublicacao();
   const bloqueioApi = podePublicarPelaApi(c);
   const avisoStories = avisoStoriesManuais(c);
+  // Stories com figurinha não sai inteiro sozinho: fica marcado antes de enviar e de aprovar.
+  const alertasPeca = c.formato === 'stories' && avisoStories ? [...alertas, `Precisa de você: ${avisoStories}`] : alertas;
   // As três travas ligadas e formato que a API publica: depois de aprovada, a peça sai sozinha no horário.
   const sozinho = publicacao.ligada && entraNoAutomatico(c) && (await autoLigado().catch(() => false));
   // Aprovada e na fila da publicação automática: nada de Planner nem botão que tire a peça da fila.
@@ -143,9 +145,9 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                   </>
                 ) : (
                   <>
-                    {alertas.length > 0 && (
+                    {alertasPeca.length > 0 && (
                       <ul className="space-y-1 text-sm text-amber-800">
-                        {alertas.map((a) => (
+                        {alertasPeca.map((a) => (
                           <li key={a}>• {a}</li>
                         ))}
                       </ul>
@@ -165,9 +167,9 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                     ? `Esperando a sua aprovação. Ao aprovar, o painel publica sozinho em ${quandoLongo(c.quando)}.`
                     : 'Esperando a sua aprovação. Aprovar libera a peça para você agendar; nada é publicado sozinho.'}
                 </p>
-                {alertas.length > 0 && (
+                {alertasPeca.length > 0 && (
                   <ul className="space-y-1 text-sm text-amber-800">
-                    {alertas.map((a) => (
+                    {alertasPeca.map((a) => (
                       <li key={a}>• {a}</li>
                     ))}
                   </ul>

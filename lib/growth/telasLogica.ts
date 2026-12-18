@@ -219,6 +219,15 @@ export function ordemStories(telas: Pick<Tela, 'adesivo'>[]): OrdemStories {
 }
 
 /** "6", "6 e 7", "5, 6 e 7". */
+/** Passos da sequência dos stories que têm figurinha do Instagram (contados a partir de 1). */
+export function telasComFigurinha(roteiro: string[]): number[] {
+  const r: number[] = [];
+  roteiro.forEach((l, i) => {
+    if (interpretarStory(l).adesivo) r.push(i + 1);
+  });
+  return r;
+}
+
 export function listaTelas(ns: number[]): string {
   return ns.length <= 1 ? ns.join('') : `${ns.slice(0, -1).join(', ')} e ${ns[ns.length - 1]}`;
 }
