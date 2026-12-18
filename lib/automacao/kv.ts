@@ -134,6 +134,20 @@ export async function kvIncr(chave: string): Promise<number> {
   return n;
 }
 
+/** Soma 1 num contador que some sozinho depois de `segundos` (INCR + EXPIRE no primeiro). */
+export async function kvIncrComValidade(chave: string, segundos: number): Promise<number> {
+  if (integracoes.kv()) {
+    const n = Number(await redis(['INCR', chave]));
+    if (n === 1) await redis(['EXPIRE', chave, segundos]);
+    return n;
+  }
+  const atual = memoria.get(chave);
+  const valido = atual && (!atual.expiraEm || atual.expiraEm > Date.now());
+  const n = (valido ? Number(atual!.valor) || 0 : 0) + 1;
+  memoria.set(chave, { valor: String(n), expiraEm: valido ? atual!.expiraEm : Date.now() + segundos * 1000 });
+  return n;
+}
+
 // ---------- Limite de requisições ----------
 
 /**
