@@ -8,6 +8,7 @@
 // Nada aqui publica. Publicar pela API da Meta fica em metaPublicar.ts, atrás de uma chave desligada.
 
 import { normalizarProducao, pendenciasDaModalidade, PUBLICAR_COMO, type Geracao, type Producao, type PublicarComo } from './modalidadesLogica.ts';
+import { bloqueiosDeQualidade } from './qualidadeLogica.ts';
 
 export const FORMATOS = {
   reel: 'Reel',
@@ -315,6 +316,7 @@ export function pendenciasParaRevisao(c: Conteudo, agora: number): string[] {
   // Direitos de imagem e música: nada "a verificar" vai para aprovação.
   if (c.midias.some((m) => m.direitos === 'verificar')) p.push('Há mídia com direitos "a verificar". Confirme a autorização ou troque por gravação própria.');
   p.push(...pendenciasDaModalidade(c, agora));
+  p.push(...bloqueiosDeQualidade(c, agora));
   return p;
 }
 

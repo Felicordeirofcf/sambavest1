@@ -3,7 +3,8 @@
 import { NextResponse } from 'next/server';
 import { growthLigado } from '@/lib/growth/flag';
 import { motorAutorizado } from '@/lib/growth/motorVideo';
-import { filaDoMotor } from '@/lib/growth/conteudo';
+import { filaDeCortes, filaDoMotor } from '@/lib/growth/conteudo';
+import { pedidoDeCortes } from '@/lib/growth/cortesLogica';
 import { identidadeDaEscola } from '@/lib/growth/escolas';
 import { pedidoDoMotor } from '@/lib/growth/modalidadesLogica';
 
@@ -18,5 +19,7 @@ export async function GET(req: Request) {
   const pedidos = await Promise.all(
     fila.map(async (c) => pedidoDoMotor(c, await identidadeDaEscola(c.escola).catch(() => undefined)))
   );
-  return NextResponse.json({ pedidos: pedidos.filter(Boolean) });
+  // Cortes de entrevista: o motor transcreve, sugere os trechos e responde com tipo "cortes".
+  const cortes = (await filaDeCortes()).map(pedidoDeCortes).filter(Boolean);
+  return NextResponse.json({ pedidos: pedidos.filter(Boolean), cortes });
 }

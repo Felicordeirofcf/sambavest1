@@ -25,7 +25,15 @@ import {
   type PublicarComo,
   type Sigilo,
 } from '../../../lib/growth/modalidadesLogica';
+import { salvarMix } from '../../../lib/growth/distribuicao';
+import { registrarEnvio } from '../../../lib/growth/envios';
+import type { FormEnvio } from '../../../lib/growth/enviosLogica';
 import {
+  criarPecaDoCanal,
+  criarPecasDosCortes,
+  escolherCortesDaPeca,
+  pedirCortesDaPeca,
+  usarModalidadeSugerida,
   copiarPecasDaProducao,
   criarDemosDaEtapa1,
   criarPeca,
@@ -435,4 +443,75 @@ export async function enviarEscudoAcao(f: FormData) {
   if (!r.ok) voltar(`/painel/conteudo/escolas?escola=${slug}`, r.erro, 'erro');
   await auditar('growthEscola', `escudo: ${r.escola.nome}`);
   voltar(`/painel/conteudo/escolas?escola=${slug}`, 'Escudo salvo. Ele já aparece nas imagens geradas desta escola.');
+}
+
+// ---------- Etapas 2 e 3 (por enquanto só na cópia de testes) ----------
+
+function soNoTeste(caminho: string) {
+  if (!modoTeste()) voltar(caminho, 'Isso ainda está só na cópia de testes.', 'erro');
+}
+
+export async function pedirCortesAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  soNoTeste(`/painel/conteudo/${id}`);
+  const r = await pedirCortesDaPeca(id);
+  if (!r.ok) voltar(`/painel/conteudo/${id}#cortes`, r.erro, 'erro');
+  await auditar('growthCortesPedido', r.conteudo.titulo);
+  voltar(`/painel/conteudo/${id}#cortes`, 'Entrevista na fila do motor. Quando o PC estiver ligado, ele transcreve e os cortes sugeridos aparecem aqui, cada um com o motivo.');
+}
+
+export async function escolherCortesAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  soNoTeste(`/painel/conteudo/${id}`);
+  const ids = f.getAll('corte').map(String);
+  const r = await escolherCortesDaPeca(id, ids);
+  if (!r.ok) voltar(`/painel/conteudo/${id}#cortes`, r.erro, 'erro');
+  if (txt(f, 'criar') === '1') {
+    const c = await criarPecasDosCortes(id);
+    if (!c.ok) voltar(`/painel/conteudo/${id}#cortes`, c.erro, 'erro');
+    await auditar('growthCortesPecas', `${c.criadas} novas: ${r.conteudo.titulo}`);
+    voltar(`/painel/conteudo/${id}#cortes`, c.criadas ? `${c.criadas === 1 ? '1 corte virou rascunho' : `${c.criadas} cortes viraram rascunho`}. Abra cada um para gerar o vídeo.` : 'Esses cortes já tinham virado peça.');
+  }
+  voltar(`/painel/conteudo/${id}#cortes`, `Escolha salva (${ids.length} corte${ids.length === 1 ? '' : 's'}).`);
+}
+
+export async function criarPecaDoCanalAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  soNoTeste(`/painel/conteudo/${id}`);
+  const r = await criarPecaDoCanal(id);
+  if (!r.ok) voltar(`/painel/conteudo/${id}#formatos`, r.erro, 'erro');
+  await auditar('growthCanalRascunho', r.conteudo.titulo);
+  voltar(`/painel/conteudo/${r.conteudo.id}`, r.jaExistia ? 'A mensagem do canal desta peça já existia.' : 'Mensagem do canal criada como rascunho. Nada foi enviado.');
+}
+
+export async function usarModalidadeAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  soNoTeste(`/painel/conteudo/${id}`);
+  const r = await usarModalidadeSugerida(id);
+  if (!r.ok) voltar(`/painel/conteudo/${id}`, r.erro, 'erro');
+  await auditar('growthModalidadeSugerida', `${r.conteudo.producao?.modalidade}: ${r.conteudo.titulo}`);
+  voltar(`/painel/conteudo/${id}`, `Modalidade trocada para ${MODALIDADES[r.conteudo.producao!.modalidade!].rotulo}.`);
+}
+
+export async function salvarMixAcao(f: FormData) {
+  await exigirLogin();
+  const bruto = Object.fromEntries(Object.keys(MODALIDADES).map((m) => [m, num(f, `mix_${m}`)]));
+  const r = await salvarMix(bruto);
+  if (!r.ok) voltar('/painel/conteudo#divisao', r.erro, 'erro');
+  await auditar('growthMix', Object.entries(r.mix).map(([k, v]) => `${k} ${v}`).join(', '));
+  voltar('/painel/conteudo#divisao', 'Divisão salva.');
+}
+
+/** Chamada pela página Enviar do celular depois que os arquivos subiram. Não publica nada. */
+export async function registrarEnvioAcao(dados: FormEnvio): Promise<{ ok: true; id: string } | { ok: false; erro: string }> {
+  await exigirLogin();
+  const r = await registrarEnvio(dados);
+  if (!r.ok) return { ok: false, erro: r.erro };
+  await auditar('growthEnvioCelular', `${dados.arquivos.length} arquivo(s): ${r.conteudo.titulo}`);
+  revalidatePath('/painel/conteudo');
+  return { ok: true, id: r.conteudo.id };
 }

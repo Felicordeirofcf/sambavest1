@@ -25,6 +25,9 @@ import {
   type OrigemLink,
 } from './conteudoLogica';
 import { SEMANA_19_A_25 } from './conteudoSemente';
+import { escolherCortes, marcarCorteComPeca, pecasDosCortes, pedirCortes, respostaDeCortes, type RespostaCortes } from './cortesLogica';
+import { pecaDoCanal } from './formatosLogica';
+import { escolherModalidade, pautaDaPeca } from './distribuicaoLogica';
 import { DEMOS_ETAPA_1 } from './demoSemente';
 
 const K = {
@@ -203,6 +206,65 @@ export async function respostaDoMotorNaPeca(id: string, acao: 'pegar' | 'pronto'
   const antes = (await lerCru()).find((c) => c.id === id);
   const r = await alterar(id, (c) => respostaDoMotor(c, acao, dados, Date.now()));
   if (r.ok) await fecharPedidoSeSaiu(antes, r.conteudo, 'Chegou vídeo novo do motor: a versão nova precisa de outro pedido.');
+  return r;
+}
+
+// ---------- Etapas 2 e 3: cortes de entrevista, canal e modalidade sugerida ----------
+
+/** "Sugerir cortes": a entrevista vai para a fila do motor, que transcreve e sugere os trechos. */
+export async function pedirCortesDaPeca(id: string) {
+  return alterar(id, (c) => pedirCortes(c, Date.now()));
+}
+
+export async function escolherCortesDaPeca(id: string, ids: string[]) {
+  return alterar(id, (c) => escolherCortes(c, ids, Date.now()));
+}
+
+/** Um rascunho por corte escolhido. Repetir não duplica (chave corte:<peça>:<corte>). */
+export async function criarPecasDosCortes(id: string): Promise<Resultado<{ criadas: number; jaTinha: number }>> {
+  const c = (await lerCru()).find((x) => x.id === id);
+  if (!c) return { ok: false, erro: 'Peça não encontrada.' };
+  const novas = pecasDosCortes(c);
+  if (!novas.length) return { ok: false, erro: 'Marque ao menos um corte que ainda não virou peça e salve a escolha.' };
+  let criadas = 0;
+  let jaTinha = 0;
+  for (const { corteId, nova } of novas) {
+    const r = await criarPecaUnica(nova);
+    if (!r.ok) return { ok: false, erro: r.erro };
+    if (r.jaExistia) jaTinha++;
+    else criadas++;
+    await alterar(id, (x) => marcarCorteComPeca(x, corteId, r.conteudo.id, Date.now()));
+  }
+  return { ok: true, criadas, jaTinha };
+}
+
+/** Fila de cortes do motor: entrevistas na fila ou sendo transcritas, mais antigas primeiro. */
+export async function filaDeCortes(): Promise<Conteudo[]> {
+  return (await lerCru())
+    .filter((c) => c.geracao?.cortes && (c.geracao.cortes.status === 'na_fila' || c.geracao.cortes.status === 'gerando'))
+    .sort((a, b) => a.geracao!.cortes!.pedidoEm - b.geracao!.cortes!.pedidoEm);
+}
+
+export async function respostaDeCortesNaPeca(id: string, acao: 'pegar' | 'pronto' | 'falhou', dados: { versao: number; pronto?: RespostaCortes; erro?: string }) {
+  return alterar(id, (c) => respostaDeCortes(c, acao, dados, Date.now()));
+}
+
+/** Rascunho da mensagem do canal do WhatsApp a partir da peça (não envia nada). */
+export async function criarPecaDoCanal(id: string) {
+  const c = (await lerCru()).find((x) => x.id === id);
+  if (!c) return { ok: false as const, erro: 'Peça não encontrada.' };
+  if (c.formato === 'canal') return { ok: false as const, erro: 'Esta peça já é do canal.' };
+  return criarPecaUnica(pecaDoCanal(c, c.quando));
+}
+
+/** Aplica a modalidade que o painel sugere para a pauta. */
+export async function usarModalidadeSugerida(id: string) {
+  const antes = (await lerCru()).find((c) => c.id === id);
+  const r = await alterar(id, (c) => {
+    const e = escolherModalidade(pautaDaPeca(c), Date.now());
+    return editarConteudo(c, { producao: { ...c.producao, modalidade: e.modalidade } }, Date.now());
+  });
+  if (r.ok) await fecharPedidoSeSaiu(antes, r.conteudo, 'A modalidade mudou depois de enviada.');
   return r;
 }
 

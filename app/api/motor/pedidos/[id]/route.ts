@@ -4,7 +4,9 @@ import { NextResponse } from 'next/server';
 import { auditar } from '@/lib/painel/registroAcoes';
 import { growthLigado } from '@/lib/growth/flag';
 import { motorAutorizado } from '@/lib/growth/motorVideo';
-import { respostaDoMotorNaPeca } from '@/lib/growth/conteudo';
+import { respostaDeCortesNaPeca, respostaDoMotorNaPeca } from '@/lib/growth/conteudo';
+import { lerCortes } from '@/lib/growth/cortesLogica';
+import { urlDeTranscricao } from '@/lib/growth/enviosLogica';
 import { lerPronto } from '@/lib/growth/modalidadesLogica';
 import { urlDoBlob } from '@/lib/growth/motorVideoLogica';
 
@@ -21,6 +23,29 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (acao !== 'pegar' && acao !== 'pronto' && acao !== 'falhou') return NextResponse.json({ erro: 'acao: pegar, pronto ou falhou.' }, { status: 400 });
   const versao = Number(body.versao);
   if (!Number.isInteger(versao) || versao < 1) return NextResponse.json({ erro: 'versao inválida.' }, { status: 400 });
+
+  // Resposta de cortes (tipo "cortes"): sugestões de trechos da entrevista, nunca publica nada.
+  if (body.tipo === 'cortes') {
+    let rc;
+    if (acao === 'pronto') {
+      const pronto = lerCortes(body, urlDeTranscricao);
+      if ('erro' in pronto) {
+        await auditar('growthMotorCortesRecusado', `${id}: ${pronto.erro}`.slice(0, 200));
+        return NextResponse.json(pronto, { status: 400 });
+      }
+      rc = await respostaDeCortesNaPeca(id, 'pronto', { versao, pronto });
+    } else {
+      const erro = typeof body.erro === 'string' ? body.erro.slice(0, 300) : undefined;
+      rc = await respostaDeCortesNaPeca(id, acao, { versao, erro });
+    }
+    if (!rc.ok) {
+      await auditar('growthMotorCortesRecusado', `${id}: ${rc.erro}`.slice(0, 200));
+      return NextResponse.json({ erro: rc.erro }, { status: 409 });
+    }
+    await auditar(`growthMotorCortes_${acao}`, `${id} v${versao}`);
+    const g = rc.conteudo.geracao?.cortes;
+    return NextResponse.json({ id, tipo: 'cortes', status: g?.status, versao: g?.versao, cortes: g?.cortes.length ?? 0, link: `/painel/conteudo/${id}` });
+  }
 
   let r;
   if (acao === 'pronto') {

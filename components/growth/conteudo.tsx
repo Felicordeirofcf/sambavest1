@@ -184,7 +184,7 @@ function CamposProducao({ c }: { c?: Conteudo }) {
             <option value="">Nenhuma</option>
             {Object.entries(MODALIDADES).map(([k, m]) => (
               <option key={k} value={k}>
-                {m.rotulo} ({m.duracao[0]} a {m.duracao[1]} s){m.etapa > 1 ? ' · vídeo na etapa 2' : ''}
+                {m.rotulo} ({m.duracao[0]} a {m.duracao[1]} s)
               </option>
             ))}
           </select>
