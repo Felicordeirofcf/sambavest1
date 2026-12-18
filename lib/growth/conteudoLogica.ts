@@ -106,13 +106,15 @@ export type Conteudo = {
   notaRevisao?: string;
   metricas?: Metricas;
   origem: 'painel' | 'importado';
+  /** Pontos para conferir antes de aprovar, vindos de fora (ex.: REVISAO_HUMANA.md do motor de vídeo). */
+  revisao?: string[];
   criadoEm: number;
   atualizadoEm: number;
   historico: EventoConteudo[];
 };
 
 export type NovoConteudo = Pick<Conteudo, 'titulo' | 'formato' | 'plataformas' | 'pilar'> &
-  Partial<Pick<Conteudo, 'chave' | 'quadro' | 'escola' | 'produto' | 'legenda' | 'hashtags' | 'roteiro' | 'telas' | 'midias' | 'fontes' | 'quando' | 'origem'>>;
+  Partial<Pick<Conteudo, 'chave' | 'quadro' | 'escola' | 'produto' | 'legenda' | 'hashtags' | 'roteiro' | 'telas' | 'midias' | 'fontes' | 'quando' | 'origem' | 'revisao'>>;
 
 export type EdicaoConteudo = Partial<Omit<NovoConteudo, 'chave' | 'origem'>>;
 
@@ -220,6 +222,7 @@ function normalizarCampos(n: EdicaoConteudo): EdicaoConteudo {
       .filter((f) => f.nome)
       .slice(0, 10);
   if (n.quando !== undefined) r.quando = Number.isFinite(n.quando) ? n.quando : undefined;
+  if (n.revisao !== undefined) r.revisao = linhas(n.revisao, 15, 300);
   return r;
 }
 
@@ -242,6 +245,7 @@ export function criarConteudo(n: NovoConteudo, id: string, agora: number): Conte
     midias: c.midias || [],
     fontes: c.fontes || [],
     quando: c.quando,
+    ...(c.revisao?.length ? { revisao: c.revisao } : {}),
     status: 'rascunho',
     versao: 0,
     origem: n.origem || 'painel',
@@ -303,7 +307,7 @@ export function pendenciasParaRevisao(c: Conteudo, agora: number): string[] {
 
 /** Avisos que não impedem o envio, mas valem a leitura. */
 export function avisos(c: Conteudo): string[] {
-  const a: string[] = [];
+  const a: string[] = [...(c.revisao || []).map((x) => `Conferir: ${x}`)];
   // Nunca inventar fato, fala ou data (seção 14): sem fonte não trava o envio, mas fica marcado para conferir na aprovação.
   if (c.pilar === 'noticia' && !c.fontes.length) a.push('Notícia sem fonte: confira os fatos antes de aprovar.');
   if (/R\$\s?\d/.test(c.legenda) && c.pilar !== 'produto') a.push('A legenda cita preço. Confira se o valor está certo antes de publicar.');

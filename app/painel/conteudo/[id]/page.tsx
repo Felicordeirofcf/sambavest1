@@ -65,6 +65,7 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
   const texto = textoParaCopiar(c);
   const falta = c.status === 'rascunho' ? pendenciasParaRevisao(c, agora) : [];
   const alertas = avisos(c);
+  const videoReel = c.formato === 'reel' ? c.midias.find((m) => m.url && /^https:\/\/[^/]+\/.+\.mp4$/i.test(m.url))?.url : undefined;
   const geradas = telasDaPeca(c);
   const editando = sp.editar === '1' && c.status !== 'publicado' && c.status !== 'arquivado';
   const lida = editando && sp.sugestao ? await lerSugestao(sp.sugestao) : null;
@@ -316,6 +317,13 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                   <li key={i}>{l}</li>
                 ))}
               </ol>
+            </Cartao>
+          )}
+
+          {videoReel && (
+            <Cartao titulo="Vídeo do Reel">
+              <video src={videoReel} controls playsInline preload="metadata" className="mx-auto max-h-[70vh] w-full max-w-xs rounded-lg bg-black" />
+              <p className="mt-2 text-xs text-slate-500">Assista inteiro antes de aprovar. Os itens em “Conferir” aparecem nos avisos da peça.</p>
             </Cartao>
           )}
 

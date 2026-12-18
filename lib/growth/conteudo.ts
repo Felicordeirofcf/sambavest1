@@ -102,6 +102,25 @@ export async function criarPeca(n: NovoConteudo): Promise<Resultado<{ conteudo: 
   });
 }
 
+/** Cria a peça só se nenhuma outra tiver a mesma chave (conferido dentro da trava). */
+export async function criarPecaUnica(n: NovoConteudo & { chave: string }): Promise<Resultado<{ conteudo: Conteudo; jaExistia: boolean }>> {
+  const erro = validarNovo(n);
+  if (erro) return { ok: false, erro };
+  return comTrava(K.lista, async () => {
+    const lista = await lerCru();
+    const existe = lista.find((c) => c.chave === n.chave);
+    if (existe) return { ok: true as const, conteudo: existe, jaExistia: true };
+    if (lista.length >= MAX_PECAS) {
+      const fora = lista.filter((c) => c.status === 'arquivado' || c.status === 'publicado').sort((a, b) => a.atualizadoEm - b.atualizadoEm)[0];
+      if (!fora) return { ok: false as const, erro: 'O calendário está cheio. Arquive peças antigas.' };
+      lista.splice(lista.indexOf(fora), 1);
+    }
+    const c = criarConteudo(n, novoId(), Date.now());
+    await kvSet(K.lista, [c, ...lista]);
+    return { ok: true as const, conteudo: c, jaExistia: false };
+  });
+}
+
 /**
  * Quando a peça sai da revisão por uma ação sua (editar, voltar para rascunho, arquivar),
  * o pedido da Central é fechado como recusado, com o motivo, para não ficar órfão na fila.
