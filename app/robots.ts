@@ -10,7 +10,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: '/',
         // Áreas sem valor de busca ou privadas. O painel e o checkout nunca devem
         // aparecer no Google, e as páginas de pagamento carregam a chave do pedido.
-        disallow: ['/painel', '/painel/', '/checkout', '/pagamento/', '/minha-conta', '/meus-pedidos', '/api/'],
+        disallow: ['/painel', '/painel/', '/ir/', '/checkout', '/pagamento/', '/minha-conta', '/meus-pedidos', '/api/'],
       },
     ],
     sitemap: `${SITE}/sitemap.xml`,
