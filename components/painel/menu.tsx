@@ -27,6 +27,7 @@ const ICONES: Record<string, ReactNode> = {
   clientes: ic(<><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.6M18.5 19a5 5 0 0 0-2.4-4.3" /></>),
   atendimento: ic(<><path d="M4 13v-1a8 8 0 0 1 16 0v1" /><rect x="3" y="13" width="4" height="6" rx="1.5" /><rect x="17" y="13" width="4" height="6" rx="1.5" /></>),
   produtos: ic(<><path d="M8 4 4 7l2 3 2-1v11h8V9l2 1 2-3-4-3-2 2h-4L8 4Z" /></>),
+  envios: ic(<><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="17.5" r="1.6" /><circle cx="17" cy="17.5" r="1.6" /></>),
   integracoes: ic(<><path d="M9 7V4M15 7V4M7 7h10v4a5 5 0 0 1-10 0V7ZM12 16v4" /></>),
   alertas: ic(<><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z" /><path d="M10 20a2 2 0 0 0 4 0" /></>),
   anuncios: ic(<><path d="M4 10v4h3l6 4V6l-6 4H4Z" /><path d="M17 9a4 4 0 0 1 0 6" /></>),
@@ -68,7 +69,13 @@ const GRUPOS: Grupo[] = [
       { href: '/painel/anuncios', rotulo: 'Anúncios', icone: 'anuncios' },
     ],
   },
-  { titulo: 'Operação', itens: [{ href: '/painel/produtos', rotulo: 'Estoque', icone: 'produtos' }] },
+  {
+    titulo: 'Operação',
+    itens: [
+      { href: '/painel/pendencias', rotulo: 'Pendências a enviar', icone: 'envios' },
+      { href: '/painel/produtos', rotulo: 'Estoque', icone: 'produtos' },
+    ],
+  },
   {
     titulo: 'Financeiro',
     itens: [

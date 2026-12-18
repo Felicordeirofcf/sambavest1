@@ -4,8 +4,18 @@ import { adquirirTrava, kvDel, kvGet, kvSet } from '../automacao/kv';
 import { mapaLimitado } from '../limite';
 import { M } from '../automacao/pedidos';
 import { documentoCliente, meta, wc, WcPedido, wcPagina } from '../automacao/woocommerce';
+import { tamanhoDoItem } from './pendenciasLogica';
 
-export type ItemResumo = { nome: string; sku: string; qtd: number; total: number; produto: number; variacao: number };
+export type ItemResumo = {
+  nome: string;
+  sku: string;
+  qtd: number;
+  total: number;
+  produto: number;
+  variacao: number;
+  /** Tamanho da variação ('' se não tiver). Leituras antigas do cache não trazem o campo. */
+  tamanho?: string;
+};
 
 export type PedidoResumo = {
   id: number;
@@ -25,6 +35,7 @@ export type PedidoResumo = {
   marcas: {
     bling?: string;
     nfe?: string;
+    nfeEnviada?: string;
     nfeChave?: string;
     envio?: string;
     etiqueta?: string;
@@ -83,10 +94,12 @@ export function resumir(p: WcPedido): PedidoResumo {
       total: Number(i.total) || 0,
       produto: i.product_id,
       variacao: i.variation_id,
+      tamanho: tamanhoDoItem(i.name, i.meta_data),
     })),
     marcas: {
       bling: m(M.blingPedido),
       nfe: m(M.blingNfe),
+      nfeEnviada: m(M.nfeEnviada),
       nfeChave: m(M.nfeChave),
       envio: m(M.meEnvio),
       etiqueta: m(M.meEtiqueta),
