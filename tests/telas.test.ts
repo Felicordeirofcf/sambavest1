@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { interpretarTela, planejarTelas, textoFonte, geraTelas } from '../lib/growth/telasLogica.ts';
+import { interpretarTela, interpretarStory, planejarTelas, textoFonte, geraTelas } from '../lib/growth/telasLogica.ts';
 import { assinarTela, conferirTela, caminhoTela } from '../lib/growth/midiaAssinatura.ts';
 
 test('linha com dia e escolas vira título e lista', () => {
@@ -42,7 +42,8 @@ test('planejarTelas cobre carrossel e post, não reel', () => {
   assert.equal(planejarTelas({ ...base, formato: 'post', telas: ['a', 'b'] }).telas.length, 1);
   assert.ok(planejarTelas({ ...base, formato: 'reel', telas: ['a', 'b'] }).motivo);
   assert.equal(planejarTelas({ ...base, formato: 'carrossel', telas: Array(12).fill('a') }).telas.length, 10);
-  assert.equal(geraTelas('stories'), false);
+  assert.equal(geraTelas('stories'), true);
+  assert.equal(geraTelas('reel'), false);
 });
 
 test('fonte sem a observação entre parênteses', () => {
@@ -58,4 +59,35 @@ test('assinatura amarra peça, tela e edição', () => {
   assert.ok(!conferirTela('outro', 'abc', 1, 100, s));
   assert.ok(!conferirTela('segredo', 'abc', 1, 100, 'curta'));
   assert.match(caminhoTela('segredo', 'abc', 3, 100), /^\/api\/midia\/conteudo\/abc\/3\?t=100&s=[a-f0-9]{32}$/);
+});
+
+test('story: texto entre aspas vai para a tela e a fala vira apoio', () => {
+  const t = interpretarStory("Tela 1: arte verde e branca com o escudo da Mocidade e o texto 'Papo de Samba: Mocidade 2027'. Fala: 'Hoje o papo é com a estrela-guia de Padre Miguel!'");
+  assert.equal(t.chamada, 'Papo de Samba');
+  assert.equal(t.titulo, 'Mocidade 2027');
+  assert.equal(t.apoio, 'Hoje o papo é com a estrela-guia de Padre Miguel!');
+  assert.equal(t.adesivo, undefined);
+  assert.match(t.original ?? '', /^Tela 1:/);
+});
+
+test('story: sem aspas na descrição, a fala vira título e o parêntese vira apoio', () => {
+  const t = interpretarStory("Tela 4: arte com os autores do samba (PC Feital e Fabio Bueno). Fala: 'Salve a parceria que assina o samba!'");
+  assert.equal(t.titulo, 'Salve a parceria que assina o samba!');
+  assert.equal(t.apoio, 'PC Feital e Fabio Bueno');
+});
+
+test('story: enquete e caixinha viram adesivo marcado', () => {
+  const e = interpretarStory("Tela 6: enquete 'Já ouviu o samba da Mocidade 2027?' com as opções 'Já sei de cor' e 'Vou ouvir agora'.");
+  assert.deepEqual(e.adesivo, { tipo: 'enquete', texto: 'Já ouviu o samba da Mocidade 2027?', opcoes: ['Já sei de cor', 'Vou ouvir agora'] });
+  const p = interpretarStory("Tela 7: caixinha de perguntas 'Mocidade em 2027: o que você espera ver na Avenida?' Fala: 'Manda aqui!'");
+  assert.equal(p.adesivo?.tipo, 'pergunta');
+  assert.equal(p.adesivo?.texto, 'Mocidade em 2027: o que você espera ver na Avenida?');
+  assert.equal(p.titulo, 'Manda aqui!');
+});
+
+test('planejarTelas de stories usa a sequência dos stories, até 10', () => {
+  const base = { titulo: 'x', fontes: [], telas: [] };
+  assert.ok(planejarTelas({ ...base, formato: 'stories', roteiro: [] }).motivo);
+  assert.equal(planejarTelas({ ...base, formato: 'stories', roteiro: ['Tela 1: oi', 'Tela 2: tchau'] }).telas.length, 2);
+  assert.equal(planejarTelas({ ...base, formato: 'stories', roteiro: Array(14).fill('a') }).telas.length, 10);
 });

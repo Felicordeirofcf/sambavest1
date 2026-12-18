@@ -118,7 +118,7 @@ Regras de verdade (as mais importantes):
 - História e curiosidade: dado específico (ano, nome, nota, colocação) só com fonte em "fontes"; sem fonte, só o que é amplamente conhecido, e o dado vai em "avisos" para conferir. Na dúvida, deixe de fora.
 - Nunca escreva preço, frete, desconto, cupom, prazo de entrega ou promoção que não estejam no pedido.
 - Não copie letra de samba-enredo nem de música; pode citar o nome do samba e da escola.
-- Mídia: sugira gravação própria, arte com texto ou foto da camisa da loja. A marca é licenciada: em conteúdo informativo pode usar o escudo de qualquer escola (Grupo Especial, Série Ouro e Intendente Magalhães). Foto ou vídeo de terceiros (jornais, fotógrafos, perfis) só com autorização, e isso vai em "avisos".
+- Mídia: sugira gravação própria, arte com texto ou foto da camisa da loja. Enquete, caixinha, link e outros adesivos do Instagram não são mídia: ficam só no roteiro. A marca é licenciada: em conteúdo informativo pode usar o escudo de qualquer escola (Grupo Especial, Série Ouro e Intendente Magalhães). Foto ou vídeo de terceiros (jornais, fotógrafos, perfis) só com autorização, e isso vai em "avisos".
 - Matéria de jornal ou site: resuma com suas palavras e cite a fonte; nunca copie o texto.
 - "Camisa oficial" só para a da Grande Rio.
 
@@ -208,6 +208,24 @@ export type ValoresPeca = {
 };
 
 export type SugestaoPronta = { valores: ValoresPeca; avisos: string[] };
+
+/** Enquete, caixinha, link... são recursos do próprio Instagram, não mídia com dono. */
+export function ehAdesivoInstagram(d: string): boolean {
+  return /\b(figurinhas?|adesivos?|stickers?)\b/i.test(d) && /instagram|nativ|enquete|caixinha|pergunta|link|quiz/i.test(d);
+}
+
+/**
+ * Direito de uma ideia de mídia da IA. Foto ou vídeo de terceiros fica "verificar" até o dono dizer
+ * de onde vem. Gravação ou arte própria entra como própria, e escudo de escola como licenciado
+ * (a marca é licenciada pela LIESA para todas as escolas, palavra do Felipe em 18/12).
+ */
+export function direitoDaIdeia(d: string): Midia['direitos'] {
+  const t = d.toLocaleLowerCase('pt-BR');
+  if (/terceir|jornal|fot[óo]grafo|perfil|reportagem|tv\b|emissora|desfile oficial|imagem da (globo|liesa)/.test(t)) return 'verificar';
+  if (/\bescudos?\b|\bbras[ãa]o\b|logo da escola/.test(t) && !/foto|v[íi]deo/.test(t)) return 'licenciada';
+  if (/(grava[çc][ãa]o|arte|foto|v[íi]deo|card|tela)s?\s+(pr[óo]pri|da loja|nossa)|\bpr[óo]pri[ao]s?\b|camisa da loja/.test(t)) return 'propria';
+  return 'verificar';
+}
 
 const linhas = (xs: string[], max: number) =>
   xs
@@ -301,8 +319,9 @@ export function paraValores(s: SugestaoIA, p: PedidoSugestao, agora: number, pag
       hashtags: canal ? [] : normalizarHashtags(s.hashtags).slice(0, 10),
       roteiro: comRoteiro ? linhas(s.roteiro, 12) : [],
       telas,
-      // Ideia de mídia não é mídia pronta: entra como "verificar" até o dono dizer de onde vem.
-      midias: linhas(s.midias, 3).map((d) => ({ descricao: d.slice(0, 200), direitos: 'verificar' as const })),
+      midias: linhas(s.midias, 3)
+        .filter((d) => !ehAdesivoInstagram(d))
+        .map((d) => ({ descricao: d.slice(0, 200), direitos: direitoDaIdeia(d) })),
       fontes,
       quando,
     },

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { msDoCampo, type Conteudo } from '../lib/growth/conteudoLogica.ts';
-import { SISTEMA, filtrarFontes, horarioValido, lerPedido, montarMensagem, paraValores, type PedidoSugestao, type SugestaoIA } from '../lib/growth/sugerirLogica.ts';
+import { SISTEMA, direitoDaIdeia, ehAdesivoInstagram, filtrarFontes, horarioValido, lerPedido, montarMensagem, paraValores, type PedidoSugestao, type SugestaoIA } from '../lib/growth/sugerirLogica.ts';
 
 const AGORA = msDoCampo('2026-12-18T11:00')!;
 
@@ -151,4 +151,13 @@ test('completar rascunho mantém título, quadro, plataformas, horário e fonte 
   assert.match(msg, /rascunho_atual/);
   assert.match(msg, /Papo de Samba/);
   assert.doesNotMatch(msg, /Proprio rascunho/);
+});
+
+test('ideias de mídia: escudo licenciado, gravação própria, adesivo fora, terceiros a verificar', () => {
+  assert.equal(direitoDaIdeia('Arte verde e branca com o escudo da Mocidade (licenciado) e os textos de cada tela'), 'licenciada');
+  assert.equal(direitoDaIdeia('Gravação própria de quem apresenta falando para a câmera nas telas 1 e 5'), 'propria');
+  assert.equal(direitoDaIdeia('Foto do ensaio tirada por fotógrafo do jornal'), 'verificar');
+  assert.equal(direitoDaIdeia('Vídeo do desfile de 2026'), 'verificar');
+  assert.ok(ehAdesivoInstagram('Figurinhas nativas de enquete e caixinha de perguntas do Instagram nas telas 6 e 7'));
+  assert.ok(!ehAdesivoInstagram('Gravação própria do ensaio'));
 });

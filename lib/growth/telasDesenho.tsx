@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
-import { TAMANHO_FEED, type Tela } from './telasLogica';
+import { TAMANHO_FEED, TAMANHO_STORY, type Adesivo, type Tela } from './telasLogica';
 
 const COR = {
   fundo: '#0B1B34',
@@ -209,6 +209,156 @@ export async function desenharTela(tela: Tela, op: OpcoesDesenho): Promise<Image
     {
       width: TAMANHO_FEED.largura,
       height: TAMANHO_FEED.altura,
+      fonts: fontes,
+      headers: { 'Cache-Control': 'public, max-age=86400, s-maxage=604800, immutable' },
+    },
+  );
+}
+
+// ---------- Stories (1080x1920): só prévia no painel, não vão para a Meta ----------
+//
+// O Instagram cobre o topo (~250px) e a base (~340px) com a barra e a caixa de resposta, então o
+// conteúdo fica entre essas faixas. Enquete, caixinha e link são adesivos do próprio Instagram:
+// a prévia desenha onde eles entram, com um aviso de que se põem na hora de postar.
+
+const NOME_ADESIVO: Record<Adesivo['tipo'], string> = {
+  enquete: 'Enquete',
+  pergunta: 'Caixinha',
+  quiz: 'Quiz',
+  link: 'Link',
+  contagem: 'Contagem regressiva',
+  slider: 'Barra de emoji',
+};
+
+function tamanhoTituloStory(texto: string): number {
+  const n = texto.length;
+  return n <= 24 ? 128 : n <= 48 ? 104 : n <= 80 ? 86 : 72;
+}
+
+function AdesivoStory({ adesivo }: { adesivo: Adesivo }) {
+  const branco = '#FFFFFF';
+  const cinza = '#6B7280';
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 72 }}>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          width: 760,
+          background: branco,
+          borderRadius: 40,
+          padding: '40px 44px',
+          boxShadow: '0 20px 60px rgba(0,0,0,0.35)',
+        }}
+      >
+        {adesivo.texto ? (
+          <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', fontFamily: 'Texto', fontWeight: 700, fontSize: 46, color: '#111827', lineHeight: 1.2 }}>
+            {adesivo.texto}
+          </div>
+        ) : null}
+        {adesivo.opcoes.length ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20, marginTop: adesivo.texto ? 32 : 0 }}>
+            {adesivo.opcoes.map((o, i) => (
+              <div
+                key={i}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'center',
+                  border: '3px solid #E5E7EB',
+                  borderRadius: 24,
+                  padding: '22px 24px',
+                  fontFamily: 'Texto',
+                  fontWeight: 700,
+                  fontSize: 40,
+                  color: '#2563EB',
+                }}
+              >
+                {o}
+              </div>
+            ))}
+          </div>
+        ) : adesivo.tipo === 'pergunta' ? (
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: 28, background: '#F3F4F6', borderRadius: 24, padding: '26px 24px', fontFamily: 'Texto', fontWeight: 600, fontSize: 36, color: cinza }}>
+            Escreva aqui…
+          </div>
+        ) : null}
+      </div>
+      <div
+        style={{
+          display: 'flex',
+          marginTop: 28,
+          border: `3px dashed ${COR.ouroClaro}`,
+          borderRadius: 20,
+          padding: '14px 26px',
+          fontFamily: 'Texto',
+          fontWeight: 600,
+          fontSize: 30,
+          color: COR.ouroClaro,
+        }}
+      >
+        {`${NOME_ADESIVO[adesivo.tipo]} do Instagram: pôr na hora de postar`}
+      </div>
+    </div>
+  );
+}
+
+export async function desenharStory(tela: Tela, op: { fonte?: string; ultima: boolean }): Promise<ImageResponse> {
+  const { fontes, logo } = await carregar();
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          background: `linear-gradient(170deg, ${COR.fundo2} 0%, ${COR.fundo} 60%)`,
+          position: 'relative',
+        }}
+      >
+        <div style={{ position: 'absolute', right: -300, bottom: 120, width: 820, height: 820, borderRadius: 410, border: `14px solid ${COR.ouro}`, opacity: 0.12, display: 'flex' }} />
+        <div style={{ position: 'absolute', right: -200, bottom: 220, width: 620, height: 620, borderRadius: 310, border: `6px solid ${COR.ouro}`, opacity: 0.12, display: 'flex' }} />
+
+        <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 250 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={logo} width={280} height={132} alt="" />
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', flex: 1, padding: '0 96px' }}>
+          {tela.chamada ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 24, marginBottom: 40 }}>
+              <div style={{ display: 'flex', width: 72, height: 8, background: COR.ouro }} />
+              <div style={{ display: 'flex', fontFamily: 'Texto', fontWeight: 700, fontSize: 46, color: COR.ouro, letterSpacing: 3, textTransform: 'uppercase' }}>
+                {tela.chamada}
+              </div>
+            </div>
+          ) : null}
+          {tela.titulo ? (
+            <div style={{ display: 'flex', fontFamily: 'Display', fontSize: tamanhoTituloStory(tela.titulo), color: COR.creme, lineHeight: 1.05 }}>
+              {tela.titulo}
+            </div>
+          ) : null}
+          {tela.apoio ? (
+            <div style={{ display: 'flex', fontFamily: 'Texto', fontWeight: 600, fontSize: tela.apoio.length > 90 ? 44 : 54, color: COR.ouroClaro, lineHeight: 1.25, marginTop: 48 }}>
+              {tela.apoio}
+            </div>
+          ) : null}
+          {tela.adesivo ? <AdesivoStory adesivo={tela.adesivo} /> : null}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', padding: '0 96px 360px', gap: 40 }}>
+          <div style={{ display: 'flex', fontFamily: 'Texto', fontWeight: 600, fontSize: 28, color: COR.ouroClaro, opacity: 0.8, maxWidth: 600 }}>
+            {op.fonte ?? ''}
+          </div>
+          <div style={{ display: 'flex', fontFamily: 'Texto', fontWeight: 700, fontSize: 32, color: COR.ouro }}>
+            {op.ultima ? 'Segue a @sambavest' : 'sambavest.com'}
+          </div>
+        </div>
+      </div>
+    ),
+    {
+      width: TAMANHO_STORY.largura,
+      height: TAMANHO_STORY.altura,
       fonts: fontes,
       headers: { 'Cache-Control': 'public, max-age=86400, s-maxage=604800, immutable' },
     },
