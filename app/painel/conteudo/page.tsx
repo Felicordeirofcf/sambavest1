@@ -30,7 +30,7 @@ import {
 } from '../../../lib/growth/conteudoLogica';
 import { buscarNoticiasAcao, copiarProducaoAcao, criarDemosAcao, importarSemanaAcao } from './actions';
 import { listarRodadas, RODADAS_POR_DIA } from '../../../lib/growth/noticias';
-import { FONTES_NOTICIAS, JANELA_HORAS } from '../../../lib/growth/noticiasLogica';
+import { FONTES_NOTICIAS, JANELA_HORAS, custoDaRodada } from '../../../lib/growth/noticiasLogica';
 import { modoTeste } from '../../../lib/automacao/config';
 
 export const dynamic = 'force-dynamic';
@@ -133,11 +133,23 @@ export default async function Conteudo({ searchParams }: { searchParams: Promise
               Última busca: {new Date(ultima.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })} ·{' '}
               {ultima.buscas} {ultima.buscas === 1 ? 'busca' : 'buscas'} na web · {ultima.tokens.entrada.toLocaleString('pt-BR')} tokens lidos e{' '}
               {ultima.tokens.saida.toLocaleString('pt-BR')} escritos ({ultima.modelo})
+              {custoDaRodada(ultima) !== undefined && <> · custo estimado US$ {custoDaRodada(ultima)!.toFixed(2).replace('.', ',')} pelo preço público</>}
             </p>
             {ultima.semNoticia && <p>{ultima.semNoticia}</p>}
             {ultima.erro && <p className="text-red-700">{ultima.erro}</p>}
             {ultima.descartadas.map((d, i) => (
               <p key={i}>Ficou de fora: {d.titulo} ({d.motivo})</p>
+            ))}
+            {(ultima.ignoradas || []).map((d, i) => (
+              <p key={`i${i}`}>
+                A IA deixou de fora:{' '}
+                {d.url ? (
+                  <a href={d.url} target="_blank" rel="noopener noreferrer" className="underline">{d.titulo}</a>
+                ) : (
+                  d.titulo
+                )}{' '}
+                ({d.veiculo}). Motivo: {d.motivo}
+              </p>
             ))}
           </div>
         )}
