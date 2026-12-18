@@ -5,13 +5,13 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { upload } from '@vercel/blob/client';
 import { botaoPrincipal, campo } from '../../../../components/growth/partes';
-import { ENVIO_MAX_ARQUIVOS, ENVIO_MAX_BYTES, TIPOS_ENVIO, nomeDoArquivo, pastaDeEnvios, type ArquivoEnviado } from '../../../../lib/growth/enviosLogica';
+import { ENVIO_MAX_ARQUIVOS, ENVIO_MAX_BYTES, TIPOS_ENVIO, nomeDoArquivo, type ArquivoEnviado } from '../../../../lib/growth/enviosLogica';
 import { SIGILOS, type Sigilo } from '../../../../lib/growth/modalidadesLogica';
 import { registrarEnvioAcao } from '../actions';
 
 const mb = (b: number) => `${(b / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
 
-export function EnvioCelular({ escolas, livreBytes }: { escolas: string[]; livreBytes: number }) {
+export function EnvioCelular({ escolas, livreBytes, pasta }: { escolas: string[]; livreBytes: number; pasta: string }) {
   const router = useRouter();
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [sigilo, setSigilo] = useState<Sigilo | ''>('');
@@ -47,7 +47,7 @@ export function EnvioCelular({ escolas, livreBytes }: { escolas: string[]; livre
       for (const [i, arq] of arquivos.entries()) {
         const nome = nomeDoArquivo(arq.name, arq.type);
         if (!nome) throw new Error(`${arq.name}: tipo não aceito.`);
-        const blob = await upload(`${pastaDeEnvios(true)}/${nome}`, arq, {
+        const blob = await upload(`${pasta}/${nome}`, arq, {
           access: 'public',
           handleUploadUrl: '/api/envios',
           clientPayload: JSON.stringify({ bytes: arq.size }),

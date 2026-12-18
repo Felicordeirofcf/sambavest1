@@ -499,7 +499,6 @@ export async function usarModalidadeAcao(f: FormData) {
 
 export async function salvarMixAcao(f: FormData) {
   await exigirLogin();
-  soNoTeste('/painel/conteudo');
   const bruto = Object.fromEntries(Object.keys(MODALIDADES).map((m) => [m, num(f, `mix_${m}`)]));
   const r = await salvarMix(bruto);
   if (!r.ok) voltar('/painel/conteudo#divisao', r.erro, 'erro');
@@ -510,7 +509,6 @@ export async function salvarMixAcao(f: FormData) {
 /** Chamada pela página Enviar do celular depois que os arquivos subiram. Não publica nada. */
 export async function registrarEnvioAcao(dados: FormEnvio): Promise<{ ok: true; id: string } | { ok: false; erro: string }> {
   await exigirLogin();
-  if (!modoTeste()) return { ok: false, erro: 'O envio pelo celular ainda está só na cópia de testes.' };
   const r = await registrarEnvio(dados);
   if (!r.ok) return { ok: false, erro: r.erro };
   await auditar('growthEnvioCelular', `${dados.arquivos.length} arquivo(s): ${r.conteudo.titulo}`);

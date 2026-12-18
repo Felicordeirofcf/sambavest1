@@ -87,7 +87,7 @@ export default async function Conteudo({ searchParams }: { searchParams: Promise
   const automaticas = lista.filter((c) => c.chave?.startsWith('noticia:') && c.status !== 'arquivado').slice(0, 8);
   const hoje = diaSP(agora);
   const teste = modoTeste();
-  const divisao = teste ? await lerMix() : null;
+  const divisao = await lerMix().catch(() => null);
   const comparacao = divisao ? compararMix(lista, divisao, inicio, inicio + dias * DIA_MS) : null;
   const ajuste = divisao ? sugerirAjuste(lista, divisao) : null;
   const qs = (extra: Record<string, string>) => {
@@ -106,7 +106,7 @@ export default async function Conteudo({ searchParams }: { searchParams: Promise
         sub="Calendário editorial do Instagram, do Facebook e do canal Carnaval na Veia. Nada é publicado sozinho sem a Meta conectada e a publicação no horário ligada."
         acao={
           <div className="flex flex-wrap gap-2">
-            {teste && <Link href="/painel/conteudo/enviar" className={botaoSecundario}>Enviar do celular</Link>}
+            <Link href="/painel/conteudo/enviar" className={botaoSecundario}>Enviar do celular</Link>
             <Link href="/painel/conteudo/escolas" className={botaoSecundario}>Escolas</Link>
             <Link href="/painel/conteudo/links" className={botaoSecundario}>Links e origem</Link>
             <Link href="/painel/conteudo/meta" className={botaoSecundario}>Conectar Meta</Link>

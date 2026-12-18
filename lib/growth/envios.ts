@@ -5,20 +5,22 @@ import { modoTeste } from '../automacao/config';
 import { criarPecaUnica } from './conteudo';
 import { cabeNoTeto, pastaDeEnvios, pecaDoEnvio, urlDeEnvio, type FormEnvio } from './enviosLogica';
 
-/** Quanto a pasta de envios ocupa hoje no Blob. */
+/** Quanto as pastas de envios (produção e cópia de testes, que dividem o mesmo Blob grátis) ocupam hoje. */
 export async function usoDosEnvios(): Promise<{ bytes: number; arquivos: number }> {
   if (!process.env.BLOB_READ_WRITE_TOKEN) return { bytes: 0, arquivos: 0 };
   let bytes = 0;
   let arquivos = 0;
-  let cursor: string | undefined;
-  do {
-    const r = await list({ prefix: `${pastaDeEnvios(modoTeste())}/`, cursor, limit: 1000 });
-    for (const b of r.blobs) {
-      bytes += b.size;
-      arquivos++;
-    }
-    cursor = r.hasMore ? r.cursor : undefined;
-  } while (cursor);
+  for (const pasta of [pastaDeEnvios(false), pastaDeEnvios(true)]) {
+    let cursor: string | undefined;
+    do {
+      const r = await list({ prefix: `${pasta}/`, cursor, limit: 1000 });
+      for (const b of r.blobs) {
+        bytes += b.size;
+        arquivos++;
+      }
+      cursor = r.hasMore ? r.cursor : undefined;
+    } while (cursor);
+  }
   return { bytes, arquivos };
 }
 

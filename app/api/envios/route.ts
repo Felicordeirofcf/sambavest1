@@ -1,5 +1,5 @@
 // Envio direto do celular para o Vercel Blob (bastidores e entrevistas).
-// Aqui só se gera a autorização de envio: precisa estar logado no painel, e por enquanto só na cópia de testes.
+// Aqui só se gera a autorização de envio: precisa estar logado no painel. A cópia de testes usa uma pasta separada.
 // O rascunho é criado depois, pela ação "registrar envio" da página, porque a cópia de testes é protegida
 // e o aviso de "envio concluído" da Vercel não chegaria nela.
 import { NextResponse } from 'next/server';
@@ -20,8 +20,7 @@ export async function POST(req: Request) {
       request: req,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         if (!(await logado())) throw new Error('Entre no painel para enviar.');
-        if (!modoTeste()) throw new Error('O envio pelo celular ainda está só na cópia de testes.');
-        const c = caminhoDeEnvio(pathname, true);
+        const c = caminhoDeEnvio(pathname, modoTeste());
         if ('erro' in c) throw new Error(c.erro);
         const bytes = Number(JSON.parse(clientPayload || '{}').bytes) || ENVIO_MAX_BYTES;
         const teto = await cabeMaisUm(Math.min(bytes, ENVIO_MAX_BYTES));
