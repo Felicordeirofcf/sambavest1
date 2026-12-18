@@ -148,7 +148,8 @@ const DIA_MS = 86_400_000;
 
 /** Monta a mensagem do usuário: pedido + o que já está no calendário (sem dados de clientes). */
 export function montarMensagem(p: PedidoSugestao, agora: number, pecas: Conteudo[]): string {
-  const ativas = pecas.filter((c) => c.status !== 'arquivado');
+  // O próprio rascunho que está sendo completado não conta como "já no calendário".
+  const ativas = pecas.filter((c) => c.status !== 'arquivado' && !(p.rascunho && c.id === p.rascunho.id));
   const recentes = ativas
     .filter((c) => c.quando && c.quando >= agora - 14 * DIA_MS && c.quando <= agora + 7 * DIA_MS)
     .sort((a, b) => (a.quando || 0) - (b.quando || 0));
