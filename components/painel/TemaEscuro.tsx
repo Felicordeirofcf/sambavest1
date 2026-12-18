@@ -4,7 +4,7 @@
 // (o layout lê o cookie no servidor, então a tela já abre no tema certo, sem piscar).
 import { useState } from 'react';
 
-export default function TemaEscuro({ inicial }: { inicial: boolean }) {
+export default function TemaEscuro({ inicial, className = 'sv-trilho-link' }: { inicial: boolean; className?: string }) {
   const [escuro, setEscuro] = useState(inicial);
   const trocar = () => {
     const novo = !escuro;
@@ -13,7 +13,7 @@ export default function TemaEscuro({ inicial }: { inicial: boolean }) {
     document.cookie = `sv_tema=${novo ? 'escuro' : 'claro'}; path=/; max-age=31536000; samesite=lax`;
   };
   return (
-    <button type="button" onClick={trocar} className="sv-trilho-link" aria-pressed={escuro} title={escuro ? 'Modo claro' : 'Modo escuro'}>
+    <button type="button" onClick={trocar} className={className} aria-pressed={escuro} title={escuro ? 'Modo claro' : 'Modo escuro'}>
       {escuro ? (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
           <circle cx="12" cy="12" r="4" />
@@ -24,7 +24,7 @@ export default function TemaEscuro({ inicial }: { inicial: boolean }) {
           <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
         </svg>
       )}
-      <span>{escuro ? 'Claro' : 'Escuro'}</span>
+      <span className="sv-lat-rotulo">{escuro ? 'Modo claro' : 'Modo escuro'}</span>
     </button>
   );
 }

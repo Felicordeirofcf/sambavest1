@@ -622,3 +622,13 @@ WordPress: fica em `/pagamento/pix/<pedido>?k=<chave do pedido>` no sambavest.co
 - Qualquer falha cai na página de pagamento do WordPress (plano B) e conta em "Falha ao gerar o Pix na tela
   do site" no monitoramento. Sem `PIX_NO_SITE`, nada muda.
 - A chave do pedido vai na URL: a página tem `noindex` e `Referrer-Policy: no-referrer`.
+
+## Growth: Minha rotina (Sprint 1)
+
+- `GET /api/cron/automacao?tarefa=rotina` (também dentro de `todas`) gera a rotina do dia uma vez, depois das 6h
+  de São Paulo, e guarda a análise do dia anterior. Rodar de novo no mesmo dia não duplica nada; `&forcar=1`
+  gera de novo mantendo o que já foi marcado.
+- Depois da rotina, o sistema abre na Central de aprovações os pedidos que ele mesmo sugere (hoje só o do frete
+  grátis para 2 camisas, uma vez). Nenhuma ação é executada sem o sim do dono.
+- Dados em chaves `growth:*` do mesmo Upstash. Nada novo para configurar.
+- `GROWTH_DESLIGADO=true` pula esse passo e devolve o painel antigo.
