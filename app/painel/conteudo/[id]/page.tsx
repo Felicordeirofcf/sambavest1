@@ -227,7 +227,33 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
             {c.formato !== 'canal' && <p className="mt-3 text-xs text-slate-400">{texto.length} de 2.200 caracteres do Instagram</p>}
           </Cartao>
 
-          {geraTelas(c.formato) && (
+          {geraTelas(c.formato) && c.formato === 'stories' && (
+            <Cartao titulo="Prévia dos stories">
+              {geradas.caminhos.length ? (
+                <>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {geradas.caminhos.map((src, i) => (
+                      <div key={src}>
+                        <a href={src} download={`${c.id}-story-${i + 1}.png`} className="group block">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={src} alt={`Story ${i + 1}`} loading="lazy" width={1080} height={1920} className="h-auto w-full rounded-lg border border-slate-200 bg-slate-900" />
+                          <span className="mt-1 block text-xs text-slate-500 group-hover:underline">Baixar story {i + 1}</span>
+                        </a>
+                        {geradas.telas[i]?.original ? <p className="mt-1 text-xs text-slate-400">{geradas.telas[i].original}</p> : null}
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-xs text-slate-500">
+                    Rascunho visual feito a partir da Sequência dos stories, em 1080x1920, só com texto e a logo da loja. Escudo, foto e vídeo que o roteiro pede entram na hora de montar. Enquete, caixinha e link são adesivos do Instagram: aparecem marcados e se põem na hora de postar. Nada aqui é publicado.
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-slate-500">{geradas.motivo ?? 'Defina PAINEL_SENHA na Vercel para gerar as imagens.'}</p>
+              )}
+            </Cartao>
+          )}
+
+          {geraTelas(c.formato) && c.formato !== 'stories' && (
             <Cartao titulo="Imagens geradas pelo painel">
               {geradas.caminhos.length ? (
                 <>

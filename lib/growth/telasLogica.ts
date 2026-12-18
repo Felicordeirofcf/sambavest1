@@ -17,9 +17,19 @@ export type Tela = {
   /** Frase menor abaixo do título. */
   apoio?: string;
   itens: ItemTela[];
+  /** Stories: adesivo do Instagram que entra na hora de postar (enquete, caixinha, link...). */
+  adesivo?: Adesivo;
+  /** Stories: a linha original do roteiro, para mostrar embaixo da prévia. */
+  original?: string;
 };
 
+export type TipoAdesivo = 'enquete' | 'pergunta' | 'quiz' | 'link' | 'contagem' | 'slider';
+export type Adesivo = { tipo: TipoAdesivo; texto?: string; opcoes: string[] };
+
 export const TAMANHO_FEED = { largura: 1080, altura: 1350 } as const;
+export const TAMANHO_STORY = { largura: 1080, altura: 1920 } as const;
+/** Quantos stories a prévia desenha no máximo. */
+export const MAX_TELAS_STORIES = 10;
 /** O Instagram aceita de 2 a 10 imagens num carrossel. */
 export const MAX_TELAS_CARROSSEL = 10;
 
@@ -77,16 +87,23 @@ export function interpretarTela(texto: string, tituloPeca?: string): Tela {
   return { chamada, titulo: maiuscula(titulo), apoio, itens: [] };
 }
 
-/** Formatos que o gerador cobre hoje. Reel e stories pedem vídeo ou foto, e o canal é só texto. */
+/** Formatos que o gerador cobre hoje. Stories só como prévia (não vão para a Meta); reel pede vídeo. */
 export function geraTelas(formato: Formato): boolean {
-  return formato === 'carrossel' || formato === 'post';
+  return formato === 'carrossel' || formato === 'post' || formato === 'stories';
 }
 
 export type PlanoTelas = { telas: Tela[]; fonte?: string; motivo?: string };
 
+type PecaTelas = Pick<Conteudo, 'formato' | 'telas' | 'titulo' | 'fontes'> & Partial<Pick<Conteudo, 'roteiro'>>;
+
 /** O que o gerador faria para a peça, ou por que não faz. */
-export function planejarTelas(c: Pick<Conteudo, 'formato' | 'telas' | 'titulo' | 'fontes'>): PlanoTelas {
+export function planejarTelas(c: PecaTelas): PlanoTelas {
   if (!geraTelas(c.formato)) return { telas: [], motivo: 'Este formato precisa de vídeo ou foto, que o gerador não cria.' };
+  if (c.formato === 'stories') {
+    const passos = (c.roteiro ?? []).map((t) => t.trim()).filter(Boolean);
+    if (!passos.length) return { telas: [], motivo: 'Escreva a sequência dos stories (um por linha) para ver a prévia.' };
+    return { telas: passos.slice(0, MAX_TELAS_STORIES).map((l) => interpretarStory(l, c.titulo)), fonte: textoFonte(c.fontes) };
+  }
   const linhas = c.telas.map((t) => t.trim()).filter(Boolean);
   if (!linhas.length) return { telas: [], motivo: 'Escreva as Telas da peça (uma por linha) para gerar as imagens.' };
   if (c.formato === 'carrossel' && linhas.length < 2) return { telas: [], motivo: 'Um carrossel precisa de pelo menos 2 telas.' };
@@ -100,4 +117,73 @@ export function textoFonte(fontes: Conteudo['fontes']): string | undefined {
   if (!f?.nome) return undefined;
   const nome = f.nome.replace(/\s*\(.*\)\s*$/, '').trim();
   return `Fonte: ${nome}${f.data ? `, ${f.data}` : ''}`;
+}
+
+// ---------- Stories ----------
+//
+// Cada passo da sequência dos stories vira uma prévia 1080x1920. O passo costuma vir assim:
+//   "Tela 1: arte verde e branca com o texto 'Papo de Samba: Mocidade 2027'. Fala: 'Hoje o papo é...'"
+//   "Tela 6: enquete 'Já ouviu o samba?' com as opções 'Já sei de cor' e 'Vou ouvir agora'."
+// O texto entre aspas da descrição vai para a tela; a fala vira a frase de apoio (ou o título, se a
+// descrição não tiver texto entre aspas). Enquete, caixinha, link etc. viram um adesivo marcado.
+
+const ASPAS = /['"\u2018\u2019\u201C\u201D]([^'"\u2018\u2019\u201C\u201D]{2,}?)['"\u2018\u2019\u201C\u201D](?=[\s.,;:!?)]|$)/g;
+
+function entreAspas(texto: string): string[] {
+  return [...texto.matchAll(ASPAS)].map((m) => m[1].trim()).filter(Boolean);
+}
+
+function semPontoFinal(s: string): string {
+  return s.trim().replace(/[.;,]+$/, '').trim();
+}
+
+function tipoAdesivo(descricao: string): TipoAdesivo | undefined {
+  const d = descricao.toLocaleLowerCase('pt-BR');
+  if (/\benquete\b|\bvota[çc][ãa]o\b/.test(d)) return 'enquete';
+  if (/\bquiz\b|\bteste\b/.test(d)) return 'quiz';
+  if (/caixinha|caixa de pergunta|\bperguntas?\b.*\badesivo|adesivo de pergunta/.test(d)) return 'pergunta';
+  if (/contagem regressiva|\bcontagem\b/.test(d)) return 'contagem';
+  if (/\bslider\b|barra de emoji|emoji deslizante/.test(d)) return 'slider';
+  if (/\blink\b/.test(d)) return 'link';
+  return undefined;
+}
+
+/** Lê um passo da sequência dos stories. */
+export function interpretarStory(linha: string, tituloPeca?: string): Tela {
+  const original = linha.replace(/\s+/g, ' ').trim();
+  const semPrefixo = original.replace(/^(tela|story|stories|passo|card)\s*\d+\s*[:.\-–]\s*/i, '').trim();
+  const iFala = semPrefixo.search(/\b(fala|narra[çc][ãa]o|legenda na tela|voz)\s*:/i);
+  const descricao = iFala >= 0 ? semPrefixo.slice(0, iFala).trim() : semPrefixo;
+  const falaBruta = iFala >= 0 ? semPrefixo.slice(iFala).replace(/^[^:]+:\s*/, '').trim() : '';
+  const fala = falaBruta ? semPontoFinal(entreAspas(falaBruta)[0] ?? falaBruta) : '';
+
+  const citacoes = entreAspas(descricao);
+  const tipo = tipoAdesivo(descricao);
+  let adesivo: Adesivo | undefined;
+  let titulo: string;
+  let apoio: string | undefined;
+  let chamada: string | undefined;
+
+  if (tipo) {
+    const [pergunta, ...opcoes] = citacoes;
+    adesivo = { tipo, texto: pergunta, opcoes: tipo === 'enquete' || tipo === 'quiz' ? opcoes.slice(0, 4) : [] };
+    titulo = fala || (tipo === 'enquete' ? 'Vota aí' : tipo === 'pergunta' ? 'Manda a sua' : tipo === 'link' ? 'Toca no link' : tituloPeca || '');
+  } else if (citacoes.length) {
+    titulo = citacoes[0];
+    apoio = fala || citacoes[1];
+  } else if (fala) {
+    titulo = fala;
+    const parenteses = descricao.match(/\(([^)]{3,})\)/);
+    if (parenteses) apoio = parenteses[1].trim();
+  } else {
+    titulo = semPontoFinal(descricao);
+  }
+
+  // "Papo de Samba: Mocidade 2027" → chamada e título
+  const dp = titulo.indexOf(': ');
+  if (dp > 0 && dp <= 40) {
+    chamada = titulo.slice(0, dp).trim();
+    titulo = titulo.slice(dp + 2).trim();
+  }
+  return { chamada, titulo: maiuscula(titulo), apoio: apoio ? maiuscula(apoio) : undefined, itens: [], adesivo, original };
 }

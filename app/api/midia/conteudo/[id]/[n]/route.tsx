@@ -1,10 +1,10 @@
-// Tela gerada de uma peça do calendário (PNG 1080x1350). Pública para a Meta conseguir buscar na hora
+// Tela gerada de uma peça do calendário (PNG 1080x1350; stories 1080x1920, só prévia). Pública para a Meta conseguir buscar na hora
 // de publicar, mas só com a assinatura certa (lib/growth/midiaAssinatura.ts): sem ela, 404.
 import { senhaPainel } from '../../../../../../lib/painel/auth';
 import { lerPecaSemSincronizar } from '../../../../../../lib/growth/conteudo';
 import { conferirTela } from '../../../../../../lib/growth/midiaAssinatura';
 import { planejarTelas } from '../../../../../../lib/growth/telasLogica';
-import { desenharTela } from '../../../../../../lib/growth/telasDesenho';
+import { desenharStory, desenharTela } from '../../../../../../lib/growth/telasDesenho';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,6 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const tela = plano.telas[n - 1];
   if (!tela) return nada();
   try {
+    if (peca.formato === 'stories') return await desenharStory(tela, { fonte: plano.fonte, ultima: n === plano.telas.length });
     return await desenharTela(tela, { n, total: plano.telas.length, fonte: plano.fonte });
   } catch (e) {
     console.error('[midia] falha ao desenhar tela', id, n, e);
