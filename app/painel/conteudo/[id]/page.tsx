@@ -12,7 +12,7 @@ import { exigirLogin } from '../../../../lib/painel/auth';
 import { lerConteudo } from '../../../../lib/growth/conteudo';
 import { telasDaPeca } from '../../../../lib/growth/telas';
 import { geraTelas } from '../../../../lib/growth/telasLogica';
-import { estadoPublicacao, podePublicarPelaApi } from '../../../../lib/growth/metaPublicar';
+import { avisoStoriesManuais, estadoPublicacao, podePublicarPelaApi } from '../../../../lib/growth/metaPublicar';
 import { DIREITOS, FORMATOS, PILARES, PLATAFORMAS, QUADROS, avisos, pendenciasParaRevisao, sugerirHashtags, textoParaCopiar } from '../../../../lib/growth/conteudoLogica';
 import { decidirPecaAcao, duplicarPecaAcao, enviarPecaAcao, metricasPecaAcao, publicarAgoraAcao, salvarPecaAcao, statusPecaAcao, sugerirPecaAcao } from '../actions';
 
@@ -71,6 +71,7 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
   const iaPronta = iaSugestaoDisponivel();
   const publicacao = await estadoPublicacao();
   const bloqueioApi = podePublicarPelaApi(c);
+  const avisoStories = avisoStoriesManuais(c);
   const sugestoes = sugerirHashtags(c).filter((h) => !texto.toLowerCase().includes(h.toLowerCase()));
 
   return (
@@ -168,6 +169,7 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                     ? 'Aprovada. O canal do WhatsApp não tem agendamento: copie a mensagem e envie pelo celular no horário, depois marque como publicada.'
                     : 'Aprovada. Copie o texto abaixo, agende no Planner do Business Suite e marque como programada.'}
                 </p>
+                {c.formato === 'stories' && avisoStories && <p className="text-sm text-amber-800">{avisoStories}</p>}
                 <div className="flex flex-wrap gap-2">
                   {c.formato !== 'canal' && <BotaoStatus id={c.id} acao="programar" texto="Já agendei no Business Suite" principal />}
                   {c.formato !== 'canal' && (
@@ -186,6 +188,7 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                   </>
                 ) : ''}
                 . Atualize as métricas quando o Instagram mostrar os números.
+                {avisoStories ? ` ${avisoStories}` : ''}
               </p>
             )}
             {c.status === 'arquivado' && <BotaoStatus id={c.id} acao="restaurar" texto="Restaurar como rascunho" />}
@@ -244,7 +247,7 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                     ))}
                   </div>
                   <p className="mt-3 text-xs text-slate-500">
-                    Rascunho visual feito a partir da Sequência dos stories, em 1080x1920, só com texto e a logo da loja. Escudo, foto e vídeo que o roteiro pede entram na hora de montar. Enquete, caixinha e link são adesivos do Instagram: aparecem marcados e se põem na hora de postar. Nada aqui é publicado.
+                    Rascunho visual feito a partir da Sequência dos stories, em 1080x1920, só com texto e a logo da loja. Escudo, foto e vídeo que o roteiro pede entram na hora de montar. Enquete, caixinha e link são figurinhas do Instagram: aparecem marcadas e se põem na hora de postar. Depois de aprovada, o painel publica sozinho no horário as telas sem figurinha, na ordem; as telas com figurinha (que precisam ficar no fim da sequência) você posta pelo Instagram, logo depois.
                   </p>
                 </>
               ) : (

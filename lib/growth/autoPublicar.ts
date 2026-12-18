@@ -6,7 +6,7 @@ import { auditar } from '../painel/registroAcoes';
 import { textoParaCopiar } from './conteudoLogica';
 import { listarConteudo, mudarStatus } from './conteudo';
 import { autoLigado } from './metaConexao';
-import { estadoPublicacao, podePublicarPelaApi, publicarAgora } from './metaPublicar';
+import { avisoStoriesManuais, estadoPublicacao, podePublicarPelaApi, publicarAgora } from './metaPublicar';
 import { pecasNaHora } from './autoPublicarLogica';
 
 export async function publicarNaHora(agora = Date.now()) {
@@ -32,8 +32,9 @@ export async function publicarNaHora(agora = Date.now()) {
       falhas: [{ plataforma: peca.plataformas[0], erro: e instanceof Error ? e.message : 'erro desconhecido' }],
     }));
     if (r.ok.length) {
-      await mudarStatus(c.id, 'publicado');
-      const extra = r.falhas.length ? `; falhou ${r.falhas.map((x) => `${x.plataforma} (${x.erro})`).join(', ')}` : '';
+      const aviso = avisoStoriesManuais(peca);
+      await mudarStatus(c.id, 'publicado', aviso ? { nota: aviso } : {});
+      const extra = (r.falhas.length ? `; falhou ${r.falhas.map((x) => `${x.plataforma} (${x.erro})`).join(', ')}` : '') + (aviso ? `; ${aviso}` : '');
       await auditar('growthConteudoAuto', `${c.titulo}: ${r.ok.join(', ')}${extra}`);
       feitas.push({ titulo: c.titulo, resultado: `publicada em ${r.ok.join(', ')}${extra}` });
     } else {

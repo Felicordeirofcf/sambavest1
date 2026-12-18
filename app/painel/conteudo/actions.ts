@@ -39,7 +39,7 @@ import {
   type Plataforma,
   type Quadro,
 } from '../../../lib/growth/conteudoLogica';
-import { estadoPublicacao, publicarAgora } from '../../../lib/growth/metaPublicar';
+import { avisoStoriesManuais, estadoPublicacao, publicarAgora } from '../../../lib/growth/metaPublicar';
 import { autoLigado } from '../../../lib/growth/metaConexao';
 import { lerPedido } from '../../../lib/growth/sugerirLogica';
 import { sugerirPeca } from '../../../lib/growth/sugerirIA';
@@ -240,14 +240,15 @@ export async function publicarAgoraAcao(f: FormData) {
   const c = await lerConteudo(id);
   if (!c) voltar('/painel/conteudo', 'Peça não encontrada.', 'erro');
   const r = await publicarAgora(c, textoParaCopiar(c));
+  const aviso = r.ok.length ? avisoStoriesManuais(c) : undefined;
   if (r.ok.length && !r.falhas.length) {
-    await mudarStatus(id, 'publicado');
-    await auditar('growthConteudoPublicar', `${c.titulo}: ${r.ok.join(', ')}`);
-    voltar(`/painel/conteudo/${id}`, `Publicada em ${r.ok.map((p) => PLATAFORMAS[p]).join(' e ')}.`);
+    await mudarStatus(id, 'publicado', aviso ? { nota: aviso } : {});
+    await auditar('growthConteudoPublicar', `${c.titulo}: ${r.ok.join(', ')}${aviso ? `; ${aviso}` : ''}`);
+    voltar(`/painel/conteudo/${id}`, `Publicada em ${r.ok.map((p) => PLATAFORMAS[p]).join(' e ')}.${aviso ? ` ${aviso}` : ''}`);
   }
   if (r.ok.length) {
     await auditar('growthConteudoPublicar', `${c.titulo}: ok ${r.ok.join(', ')}; falhou ${r.falhas.map((x) => x.plataforma).join(', ')}`);
-    voltar(`/painel/conteudo/${id}`, `Publicada em ${r.ok.map((p) => PLATAFORMAS[p]).join(' e ')}, mas falhou em ${r.falhas.map((x) => `${PLATAFORMAS[x.plataforma]} (${x.erro})`).join('; ')}.`, 'erro');
+    voltar(`/painel/conteudo/${id}`, `Publicada em ${r.ok.map((p) => PLATAFORMAS[p]).join(' e ')}, mas falhou em ${r.falhas.map((x) => `${PLATAFORMAS[x.plataforma]} (${x.erro})`).join('; ')}.${aviso ? ` ${aviso}` : ''}`, 'erro');
   }
   if (c.status === 'programado') await mudarStatus(id, 'falhou');
   voltar(`/painel/conteudo/${id}`, r.falhas[0]?.erro || 'Não publiquei.', 'erro');

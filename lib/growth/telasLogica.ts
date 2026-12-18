@@ -187,3 +187,38 @@ export function interpretarStory(linha: string, tituloPeca?: string): Tela {
   }
   return { chamada, titulo: maiuscula(titulo), apoio: apoio ? maiuscula(apoio) : undefined, itens: [], adesivo, original };
 }
+
+const NOME_FIGURINHA: Record<TipoAdesivo, string> = {
+  enquete: 'enquete',
+  pergunta: 'caixinha',
+  quiz: 'quiz',
+  link: 'link',
+  contagem: 'contagem regressiva',
+  slider: 'figurinha de nota',
+};
+
+export type OrdemStories = { automaticas: number[]; manuais: number[]; erro?: string };
+
+/**
+ * Quais stories o painel publica sozinho pela Meta. A API não põe figurinha (enquete, caixinha,
+ * link...), então a tela com figurinha fica para ele postar pelo Instagram. Como o story sai na
+ * ordem em que é publicado, essas telas precisam estar no fim da sequência.
+ */
+export function ordemStories(telas: Pick<Tela, 'adesivo'>[]): OrdemStories {
+  const automaticas: number[] = [];
+  const manuais: number[] = [];
+  telas.forEach((t, i) => (t.adesivo ? manuais : automaticas).push(i + 1));
+  if (!telas.length) return { automaticas, manuais, erro: 'Escreva a sequência dos stories.' };
+  if (!automaticas.length) return { automaticas, manuais, erro: 'Todas as telas têm figurinha do Instagram: poste pelo Instagram.' };
+  const primeira = manuais[0];
+  if (primeira && automaticas.some((n) => n > primeira)) {
+    const nome = NOME_FIGURINHA[telas[primeira - 1].adesivo!.tipo];
+    return { automaticas, manuais, erro: `A tela ${primeira} tem ${nome} e as telas depois dela sairiam antes. Deixe enquete e caixinha no fim da sequência.` };
+  }
+  return { automaticas, manuais };
+}
+
+/** "6", "6 e 7", "5, 6 e 7". */
+export function listaTelas(ns: number[]): string {
+  return ns.length <= 1 ? ns.join('') : `${ns.slice(0, -1).join(', ')} e ${ns[ns.length - 1]}`;
+}
