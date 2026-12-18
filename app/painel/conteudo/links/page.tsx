@@ -51,7 +51,7 @@ export default async function Links({ searchParams }: { searchParams: Promise<Bu
       erroLink = e instanceof TypeError || !(e instanceof Error) ? 'Link inválido.' : e.message;
     }
   }
-  const publicacao = estadoPublicacao();
+  const publicacao = await estadoPublicacao();
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">

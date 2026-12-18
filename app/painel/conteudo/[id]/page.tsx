@@ -62,7 +62,7 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
   const alertas = avisos(c);
   const geradas = telasDaPeca(c);
   const editando = sp.editar === '1' && c.status !== 'publicado' && c.status !== 'arquivado';
-  const publicacao = estadoPublicacao();
+  const publicacao = await estadoPublicacao();
   const bloqueioApi = podePublicarPelaApi(c);
   const sugestoes = sugerirHashtags(c).filter((h) => !texto.toLowerCase().includes(h.toLowerCase()));
 
@@ -183,7 +183,7 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                   </form>
                 ) : (
                   <p className="text-slate-500">
-                    Publicar direto daqui: {publicacao.ligada ? bloqueioApi : 'aguardando integração com a Meta (precisa do app e das permissões de publicação).'}
+                    Publicar direto daqui: {publicacao.ligada ? bloqueioApi : `falta ${publicacao.faltando.join(' e ')} (veja Conectar Meta no calendário).`}
                   </p>
                 )}
               </div>

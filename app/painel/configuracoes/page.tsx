@@ -73,6 +73,11 @@ const NOME_ACAO: Record<string, string> = {
   growthConteudoDecidir: 'Decidiu uma peça do calendário',
   growthConteudoImportar: 'Importou peças para o calendário',
   growthConteudoPublicar: 'Publicou uma peça pela Meta',
+  growthConteudoAuto: 'Publicou uma peça sozinho no horário',
+  growthConteudoAutoFalha: 'Falhou ao publicar uma peça no horário',
+  growthMetaConectar: 'Conectou o painel à Meta',
+  growthMetaDesconectar: 'Desconectou o painel da Meta',
+  growthSocialAuto: 'Ligou ou desligou a publicação no horário',
   growthCanalMembros: 'Atualizou os membros do canal',
 };
 

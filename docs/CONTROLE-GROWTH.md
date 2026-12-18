@@ -21,7 +21,7 @@ Nada foi removido. Telas que já existiam e seguem no menu, agora agrupadas por 
 - **Operação:** Estoque (`/painel/produtos`).
 - **Financeiro:** Financeiro, Margem, Gastos.
 - **Configurações:** alertas, integrações, WhatsApp, fotos, registro de ações (continuam em Configurações).
-- **Automação existente** (`/api/cron/automacao`): pedidos, Pix, saúde, carrinho abandonado, alertas. Inalterada; só ganhou o passo `rotina`.
+- **Automação existente** (`/api/cron/automacao`): pedidos, Pix, saúde, carrinho abandonado, alertas. Inalterada; só ganhou os passos `rotina` e `social`.
 - **Loja:** página de produto, checkout, Pix no site, frete. Não foram alterados nesta sprint.
 
 Achados da auditoria:
@@ -57,7 +57,8 @@ Cada tela exige login (`exigirLogin`), grava no registro de ações (`auditar`) 
 | Rastreamento de origem | `/painel/conteudo/links` | links com UTM, vendas pagas por origem (pedidos do WooCommerce) | idem | Pronto |
 | Conteúdo de hoje na Minha Rotina | `/painel/rotina` | `resumoDoDia`, regra `conteudo-hoje` | `tests/rotina.test.ts` | Pronto |
 | Imagens geradas (carrossel e post) | prévia e download na peça | `telasLogica.ts`, `telasDesenho.tsx` (next/og), rota assinada `/api/midia/conteudo/<id>/<n>` | `tests/telas.test.ts` | Pronto (no ar só com o sim dele) |
-| Publicação automática | botão "Publicar agora" na peça aprovada | `metaPublicar.ts`, chave `SOCIAL_PUBLICAR` | tsc | Desligada: aguardando app da Meta |
+| Conectar Meta | `/painel/conteudo/meta` | `metaConexao.ts`, `metaLogica.ts`, `/api/meta/conectar`, `/api/meta/retorno` | `tests/metaAuto.test.ts` | Pronto; espera o app da Meta (META_APP_ID/SECRET) |
+| Publicação no horário | chave na tela Conectar Meta + botão "Publicar agora" | `autoPublicar.ts`, `autoPublicarLogica.ts`, cron `social`, chave `SOCIAL_PUBLICAR` | `tests/metaAuto.test.ts` | Desligada até ele conectar e ligar |
 | Central social (comentários e mensagens) | `/painel/conteudo/links` | nenhum | — | Aguardando integração (alternativa: caixa de entrada do Business Suite) |
 
 ## Indicadores (seção 7)

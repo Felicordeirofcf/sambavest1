@@ -1,8 +1,8 @@
 'use server';
 
 // Ações do calendário editorial. Todas exigem login e ficam no registro de ações.
-// Nada aqui publica, a não ser "Publicar agora", que só funciona com a integração da Meta ligada
-// (hoje desligada) e numa peça aprovada.
+// Nada aqui publica, a não ser "Publicar agora", que só funciona com a Meta conectada pelo painel,
+// SOCIAL_PUBLICAR=true na Vercel e numa peça aprovada.
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { exigirLogin } from '../../../lib/painel/auth';
@@ -39,7 +39,8 @@ import {
   type Plataforma,
   type Quadro,
 } from '../../../lib/growth/conteudoLogica';
-import { publicarAgora } from '../../../lib/growth/metaPublicar';
+import { estadoPublicacao, publicarAgora } from '../../../lib/growth/metaPublicar';
+import { autoLigado } from '../../../lib/growth/metaConexao';
 
 const txt = (f: FormData, k: string) => String(f.get(k) || '').trim();
 const num = (f: FormData, k: string) => {
@@ -135,7 +136,11 @@ export async function decidirPecaAcao(f: FormData) {
   const r = await decidirAprovacao(c.aprovacaoId, acao, { nota });
   if (!r.ok) voltar(`/painel/conteudo/${id}`, r.erro, 'erro');
   await auditar('growthConteudoDecidir', `${acao}: ${c.titulo}`);
-  const msg = acao === 'aprovar' ? 'Aprovada. Agora é agendar no Business Suite e marcar como programada.' : acao === 'recusar' ? 'Recusada. A peça voltou para rascunho.' : 'Pedido de ajuste registrado. A peça voltou para rascunho.';
+  const sozinha = acao === 'aprovar' && (await autoLigado().catch(() => false)) && (await estadoPublicacao()).ligada;
+  const aprovada = sozinha
+    ? `Aprovada. ${c.quando ? 'Sai sozinha no horário marcado.' : 'Marque um horário para ela sair sozinha.'}`
+    : 'Aprovada. Agora é agendar no Business Suite e marcar como programada.';
+  const msg = acao === 'aprovar' ? aprovada : acao === 'recusar' ? 'Recusada. A peça voltou para rascunho.' : 'Pedido de ajuste registrado. A peça voltou para rascunho.';
   voltar(`/painel/conteudo/${id}`, msg);
 }
 
