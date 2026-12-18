@@ -18,6 +18,8 @@ import {
 } from '../../../lib/growth/socialLogica';
 import { responderMensagemAcao } from './actions';
 import { RespostaComentario } from './RespostaComentario';
+import { PrepararSugestoes } from './PrepararSugestoes';
+import type { ComentarioParaIA } from '../../../lib/growth/respostaLogica';
 import { iaRespostaDisponivel, sugestoesSalvas, type SugestaoResposta } from '../../../lib/growth/respostaIA';
 
 export const dynamic = 'force-dynamic';
@@ -57,6 +59,8 @@ function linkPerfil(c: Comentario): string | undefined {
   const u = c.autor.replace(/^@/, '');
   return /^[a-z0-9._]{1,30}$/i.test(u) ? `https://www.instagram.com/${u}/` : undefined;
 }
+
+const paraIA = (c: Comentario): ComentarioParaIA => ({ id: c.id, rede: c.rede, autor: c.autor, texto: c.texto, legenda: c.post.legenda, respostas: c.respostas.map(({ autor, texto, daLoja }) => ({ autor, texto, daLoja })) });
 
 function ItemComentario({ c, podeResponder, iaLigada, sugestao, agora }: { c: Comentario; podeResponder: boolean; iaLigada: boolean; sugestao?: SugestaoResposta; agora: number }) {
   const perfil = linkPerfil(c);
@@ -107,7 +111,8 @@ function ItemComentario({ c, podeResponder, iaLigada, sugestao, agora }: { c: Co
 
         {!c.respondido || sugestao ? (
           <RespostaComentario
-            comentario={{ id: c.id, rede: c.rede, autor: c.autor, texto: c.texto, legenda: c.post.legenda, respostas: c.respostas.map(({ autor, texto, daLoja }) => ({ autor, texto, daLoja })) }}
+            key={sugestao?.em ?? 0}
+            comentario={paraIA(c)}
             inicial={sugestao ? { resposta: sugestao.resposta, avisos: sugestao.avisos } : undefined}
             podeResponder={podeResponder}
             iaLigada={iaLigada}
@@ -117,7 +122,7 @@ function ItemComentario({ c, podeResponder, iaLigada, sugestao, agora }: { c: Co
             <summary className="cursor-pointer">Responder de novo</summary>
             <div className="mt-2">
               <RespostaComentario
-                comentario={{ id: c.id, rede: c.rede, autor: c.autor, texto: c.texto, legenda: c.post.legenda, respostas: c.respostas.map(({ autor, texto, daLoja }) => ({ autor, texto, daLoja })) }}
+                comentario={paraIA(c)}
                 podeResponder={podeResponder}
                 iaLigada={iaLigada}
               />
@@ -193,6 +198,9 @@ export default async function Social({ searchParams }: { searchParams: Promise<B
   const filtrar = (l: Leitura<Comentario>): Leitura<Comentario> => (todos ? l : { ...l, itens: l.itens.filter((c) => !c.respondido) });
   const iaLigada = iaRespostaDisponivel();
   const sugestoes = comentarios ? await sugestoesSalvas([...comentarios.instagram.itens, ...comentarios.facebook.itens].map((c) => c.id)) : {};
+  const pendentes = comentarios && iaLigada
+    ? [...comentarios.instagram.itens, ...comentarios.facebook.itens].filter((c) => !c.respondido && c.texto.trim() && !sugestoes[c.id]).map(paraIA)
+    : [];
   const semAutor = comentarios ? [...comentarios.instagram.itens, ...comentarios.facebook.itens].filter((c) => c.semAutor).length : 0;
   const itemComentario = (c: Comentario) => <ItemComentario key={c.id} c={c} podeResponder={podeResponder} iaLigada={iaLigada} sugestao={sugestoes[c.id]} agora={agora} />;
 
@@ -241,6 +249,7 @@ export default async function Social({ searchParams }: { searchParams: Promise<B
             Comentários dos 12 posts mais novos de cada rede.{' '}
             <Link href={`/painel/social?aba=comentarios${todos ? '' : '&todos=1'}`} className="underline">{todos ? 'Mostrar só os sem resposta' : 'Mostrar também os já respondidos'}</Link>
           </p>
+          <PrepararSugestoes pendentes={pendentes} />
           {semAutor > 0 && (
             <p className="text-xs text-amber-800">
               Em {semAutor} {semAutor === 1 ? 'comentário' : 'comentários'} a Meta não mandou quem comentou. No Instagram isso acontece quando o login do app não tem a permissão <code>instagram_manage_comments</code>; no Facebook, sem <code>pages_read_user_content</code>. Depois de adicionar, toque em Conectar de novo em Conectar Meta.
