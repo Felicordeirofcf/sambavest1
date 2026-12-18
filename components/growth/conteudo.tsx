@@ -11,6 +11,7 @@ import {
   type Conteudo,
   type StatusConteudo,
 } from '../../lib/growth/conteudoLogica';
+import type { ValoresPeca } from '../../lib/growth/sugerirLogica';
 import { BotaoEnviando } from '../painel/BotaoEnviando';
 import { botaoPrincipal, campo } from './partes';
 
@@ -55,20 +56,22 @@ export function LinhaPeca({ c }: { c: Conteudo }) {
 const rotuloCampo = 'block text-xs font-semibold text-slate-600';
 
 /** Formulário de criar ou editar uma peça. Funciona sem JavaScript. */
-export function EditorPeca({ c, acao, textoBotao }: { c?: Conteudo; acao: (f: FormData) => Promise<void>; textoBotao: string }) {
-  const midias = [0, 1, 2].map((i) => c?.midias[i]);
-  const fontes = [0, 1, 2].map((i) => c?.fontes[i]);
+export function EditorPeca({ c, inicial, acao, textoBotao }: { c?: Conteudo; inicial?: ValoresPeca; acao: (f: FormData) => Promise<void>; textoBotao: string }) {
+  // Valores iniciais: a peça salva (editar), com a sugestão da IA por cima quando houver.
+  const v: ValoresPeca | undefined = inicial ? { ...c, ...inicial } : c;
+  const midias = [0, 1, 2].map((i) => v?.midias?.[i]);
+  const fontes = [0, 1, 2].map((i) => v?.fontes?.[i]);
   return (
     <form action={acao} className="space-y-4">
       {c && <input type="hidden" name="id" value={c.id} />}
       <label className={rotuloCampo}>
         Título (só para você)
-        <input name="titulo" required maxLength={140} defaultValue={c?.titulo} className={`${campo} mt-1`} />
+        <input name="titulo" required maxLength={140} defaultValue={v?.titulo} className={`${campo} mt-1`} />
       </label>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className={rotuloCampo}>
           Formato
-          <select name="formato" defaultValue={c?.formato || 'reel'} className={`${campo} mt-1`}>
+          <select name="formato" defaultValue={v?.formato || 'reel'} className={`${campo} mt-1`}>
             {Object.entries(FORMATOS).map(([k, v]) => (
               <option key={k} value={k}>{v}</option>
             ))}
@@ -76,7 +79,7 @@ export function EditorPeca({ c, acao, textoBotao }: { c?: Conteudo; acao: (f: Fo
         </label>
         <label className={rotuloCampo}>
           Pilar
-          <select name="pilar" defaultValue={c?.pilar || 'noticia'} className={`${campo} mt-1`}>
+          <select name="pilar" defaultValue={v?.pilar || 'noticia'} className={`${campo} mt-1`}>
             {Object.entries(PILARES).map(([k, v]) => (
               <option key={k} value={k}>{v}</option>
             ))}
@@ -84,7 +87,7 @@ export function EditorPeca({ c, acao, textoBotao }: { c?: Conteudo; acao: (f: Fo
         </label>
         <label className={rotuloCampo}>
           Quadro
-          <select name="quadro" defaultValue={c?.quadro || ''} className={`${campo} mt-1`}>
+          <select name="quadro" defaultValue={v?.quadro || ''} className={`${campo} mt-1`}>
             <option value="">Nenhum</option>
             {Object.entries(QUADROS).map(([k, v]) => (
               <option key={k} value={k}>{v}</option>
@@ -97,7 +100,7 @@ export function EditorPeca({ c, acao, textoBotao }: { c?: Conteudo; acao: (f: Fo
         <div className="mt-1 flex flex-wrap gap-4 text-sm text-slate-700">
           {(['instagram', 'facebook'] as const).map((p) => (
             <label key={p} className="flex items-center gap-1.5">
-              <input type="checkbox" name="plataformas" value={p} defaultChecked={c ? c.plataformas.includes(p) : p === 'instagram'} />
+              <input type="checkbox" name="plataformas" value={p} defaultChecked={v?.plataformas ? v.plataformas.includes(p) : p === 'instagram'} />
               {PLATAFORMAS[p]}
             </label>
           ))}
@@ -106,33 +109,33 @@ export function EditorPeca({ c, acao, textoBotao }: { c?: Conteudo; acao: (f: Fo
       <div className="grid gap-3 sm:grid-cols-3">
         <label className={rotuloCampo}>
           Dia e horário (Brasília)
-          <input type="datetime-local" name="quando" defaultValue={c?.quando ? campoDoMs(c.quando) : ''} className={`${campo} mt-1`} />
+          <input type="datetime-local" name="quando" defaultValue={v?.quando ? campoDoMs(v.quando) : ''} className={`${campo} mt-1`} />
         </label>
         <label className={rotuloCampo}>
           Escola
-          <input name="escola" maxLength={60} defaultValue={c?.escola} placeholder="Grande Rio" className={`${campo} mt-1`} />
+          <input name="escola" maxLength={60} defaultValue={v?.escola} placeholder="Grande Rio" className={`${campo} mt-1`} />
         </label>
         <label className={rotuloCampo}>
           Produto relacionado
-          <input name="produto" maxLength={300} defaultValue={c?.produto} placeholder="Camisa Grande Rio 2027" className={`${campo} mt-1`} />
+          <input name="produto" maxLength={300} defaultValue={v?.produto} placeholder="Camisa Grande Rio 2027" className={`${campo} mt-1`} />
         </label>
       </div>
       <label className={rotuloCampo}>
         Legenda ou mensagem do canal
-        <textarea name="legenda" rows={7} defaultValue={c?.legenda} className={`${campo} mt-1 font-normal`} />
+        <textarea name="legenda" rows={7} defaultValue={v?.legenda} className={`${campo} mt-1 font-normal`} />
       </label>
       <label className={rotuloCampo}>
         Hashtags extras (separe por espaço; as que já estão na legenda não repetem)
-        <input name="hashtags" defaultValue={c?.hashtags.join(' ')} placeholder="#Carnaval2027 #SambaVest" className={`${campo} mt-1`} />
+        <input name="hashtags" defaultValue={v?.hashtags?.join(' ')} placeholder="#Carnaval2027 #SambaVest" className={`${campo} mt-1`} />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={rotuloCampo}>
           Roteiro do reel ou dos stories (um passo por linha)
-          <textarea name="roteiro" rows={6} defaultValue={c?.roteiro.join('\n')} className={`${campo} mt-1`} />
+          <textarea name="roteiro" rows={6} defaultValue={v?.roteiro?.join('\n')} className={`${campo} mt-1`} />
         </label>
         <label className={rotuloCampo}>
           Telas do carrossel (uma por linha)
-          <textarea name="telas" rows={6} defaultValue={c?.telas.join('\n')} className={`${campo} mt-1`} />
+          <textarea name="telas" rows={6} defaultValue={v?.telas?.join('\n')} className={`${campo} mt-1`} />
         </label>
       </div>
       <fieldset className="space-y-2">
