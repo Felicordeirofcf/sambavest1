@@ -12,6 +12,7 @@
 //   GET /api/cron/automacao?tarefa=entrega   → vigia da entrega dos anúncios (avisa se parar / saldo baixo)
 //   GET /api/cron/automacao?tarefa=lembretes → lembretes pelo WhatsApp (Pix, cartão recusado, carrinho)
 //   GET /api/cron/automacao?tarefa=analise-anuncios → análise dos anúncios com IA (1x por dia)
+//   GET /api/cron/automacao?tarefa=rotina   → Minha rotina do dono (gera a do dia 1x; fecha o dia anterior)
 //   GET /api/cron/automacao?modo=fundo     → responde na hora e roda em segundo plano
 //                                            (para o cron-job.org, que espera no máximo 30 s)
 //
@@ -87,6 +88,20 @@ export async function GET(request: Request) {
     // Só roda quando pedido explicitamente (não entra em "todas").
     if ((tarefa === 'todas' || tarefa === 'entrega') && integracoes.metaAds()) {
       await rodar('entregaAnuncios', async () => (await import('../../../../lib/automacao/vigiaEntrega')).rotinaVigiaEntrega());
+    }
+    // Growth: rotina do dia do dono e pedidos de aprovação abertos pelos dados (idempotente).
+    // GROWTH_DESLIGADO=true desliga sem deploy.
+    if ((tarefa === 'todas' || tarefa === 'rotina') && process.env.GROWTH_DESLIGADO !== 'true') {
+      await rodar('rotina', async () => {
+        const { lerEstado } = await import('../../../../lib/growth/contexto');
+        const { rotinaCron, rotinaPrecisaRodar } = await import('../../../../lib/growth/rotina');
+        if (tarefa === 'todas' && !(await rotinaPrecisaRodar())) return { pulada: 'rotina de hoje já existe (ou antes das 6h)' };
+        const { abrirPedidosDoSistema } = await import('../../../../lib/growth/sugestoes');
+        const estado = await lerEstado();
+        const r = await rotinaCron(params.get('forcar') === '1', estado);
+        const aprovacoesAbertas = await abrirPedidosDoSistema(estado);
+        return { ...r, aprovacoesAbertas };
+      });
     }
     // Rastreio pelo WhatsApp para pedidos já enviados que só foram avisados por e-mail (rodar algumas vezes)
     if (tarefa === 'rastreio-whatsapp') {
