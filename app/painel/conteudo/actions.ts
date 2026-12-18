@@ -390,7 +390,6 @@ export async function criarDemosAcao() {
 
 export async function buscarNoticiasAcao() {
   await exigirLogin();
-  if (!modoTeste()) voltar('/painel/conteudo', 'A busca automática de notícias ainda está só na cópia de testes.', 'erro');
   const r = await buscarNoticias();
   if (!r.ok) voltar('/painel/conteudo', r.erro, 'erro');
   const { criadas, descartadas, semNoticia, erro } = r.rodada;

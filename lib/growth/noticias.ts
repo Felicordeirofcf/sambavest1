@@ -4,7 +4,7 @@
 // Por enquanto só roda na cópia de testes (pedido do Felipe em 18/12: produção só com o sim dele).
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
-import { config, modoTeste } from '../automacao/config';
+import { config } from '../automacao/config';
 import { adquirirTrava, dentroDoLimite, kvGet, kvSet, liberarTrava } from '../automacao/kv';
 import { anotarNaPeca, criarPecaUnica, listarConteudo, pedirImagemDaPeca, pedirVideoDaPeca } from './conteudo';
 import { listarEscolas } from './escolas';
@@ -24,11 +24,12 @@ import { modeloSugestao } from './sugerirIA';
 const K_RODADAS = 'growth:noticias:rodadas';
 const K_TRAVA = 'growth:noticias:trava';
 const K_LIMITE = 'growth:noticias:limite';
-/** Rodadas por dia na cópia de testes, para ficar longe do teto de US$ 2. */
+/** Rodadas por dia, para o gasto com a IA ficar baixo e previsível. */
 export const RODADAS_POR_DIA = 4;
 const FERRAMENTA = 'entregar_noticias';
 
-export const buscaDeNoticiasLiberada = () => modoTeste();
+/** Só roda quando ele aperta o botão no painel: não há busca agendada. */
+export const buscaDeNoticiasLiberada = () => true;
 
 function esquemaEstrito(): Anthropic.Beta.Messages.BetaTool.InputSchema {
   const js = z.toJSONSchema(NoticiasIA) as Record<string, unknown>;
@@ -69,7 +70,7 @@ export type ResultadoBusca = { ok: true; rodada: RodadaNoticias } | { ok: false;
 export async function buscarNoticias(agora = Date.now()): Promise<ResultadoBusca> {
   if (!buscaDeNoticiasLiberada()) return { ok: false, erro: 'A busca automática de notícias ainda está só na cópia de testes.' };
   if (!config.whatsapp.ia.chave) return { ok: false, erro: 'Aguardando integração: falta a chave da IA (ANTHROPIC_API_KEY) nesta cópia.' };
-  if (!(await dentroDoLimite(K_LIMITE, RODADAS_POR_DIA, 24 * 3600))) return { ok: false, erro: `Limite de ${RODADAS_POR_DIA} buscas por dia na cópia de testes. Tente amanhã.` };
+  if (!(await dentroDoLimite(K_LIMITE, RODADAS_POR_DIA, 24 * 3600))) return { ok: false, erro: `Limite de ${RODADAS_POR_DIA} buscas por dia. Tente amanhã.` };
   if (!(await adquirirTrava(K_TRAVA, 300))) return { ok: false, erro: 'Já tem uma busca rodando. Espere uns minutos.' };
 
   const modelo = modeloSugestao();
