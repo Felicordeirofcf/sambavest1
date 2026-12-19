@@ -116,11 +116,11 @@ test('Camisas: sem produto ou esgotado não vai para aprovação', () => {
   assert.ok(pendenciasParaRevisao(esgotado, AGORA).some((x) => /esgotad|indispon/i.test(x)));
 });
 
-test('Notícia sem fonte e duração fora da faixa ficam pendentes', () => {
-  const c = reel({ fontes: [], producao: { modalidade: 'noticia', duracaoSeg: 90 } });
+test('Notícia sem fonte e duração acima de 90 s ficam pendentes', () => {
+  const c = reel({ fontes: [], producao: { modalidade: 'noticia', duracaoSeg: 120 } });
   const p = pendenciasParaRevisao(c, AGORA);
   assert.ok(p.some((x) => /fonte/i.test(x)));
-  assert.ok(p.some((x) => /20 a 45/.test(x)));
+  assert.ok(p.some((x) => /20 a 90/.test(x)));
 });
 
 test('Sigilo: restrito sempre bloqueia, embargado até a data', () => {
