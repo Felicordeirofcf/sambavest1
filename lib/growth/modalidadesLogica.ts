@@ -10,13 +10,15 @@
 import type { Conteudo, Midia, Pilar, Quadro } from './conteudoLogica.ts';
 import { normalizarCorteDaPeca, type CorteDaPeca, type PedidoCortes } from './cortesLogica.ts';
 
+// Duração em segundos: o mínimo é de cada modalidade; o teto é 90 s para todas, o limite de Reel que a API da Meta
+// aceita no Facebook e na aba Reels do Instagram. Dentro disso o motor segue o conteúdo e ajusta o tempo das telas.
 export const MODALIDADES = {
-  noticia: { rotulo: 'Notícia de Carnaval', duracao: [20, 45], etapa: 1, pilar: 'noticia', quadro: 'expresso', assinatura: 'Notícia · SambaVest' },
-  memoria: { rotulo: 'Memória histórica', duracao: [30, 60], etapa: 1, pilar: 'noticia', quadro: 'historia', assinatura: 'Memórias do Carnaval — SambaVest' },
-  curiosidade: { rotulo: 'Você Sabia?', duracao: [15, 40], etapa: 1, pilar: 'interacao', quadro: 'por_dentro', assinatura: 'Você Sabia? — SambaVest' },
-  camisas: { rotulo: 'Divulgação de camisas', duracao: [10, 30], etapa: 1, pilar: 'produto', quadro: 'vitrine', assinatura: 'Vitrine SambaVest' },
+  noticia: { rotulo: 'Notícia de Carnaval', duracao: [20, 90], etapa: 1, pilar: 'noticia', quadro: 'expresso', assinatura: 'Notícia · SambaVest' },
+  memoria: { rotulo: 'Memória histórica', duracao: [30, 90], etapa: 1, pilar: 'noticia', quadro: 'historia', assinatura: 'Memórias do Carnaval — SambaVest' },
+  curiosidade: { rotulo: 'Você Sabia?', duracao: [15, 90], etapa: 1, pilar: 'interacao', quadro: 'por_dentro', assinatura: 'Você Sabia? — SambaVest' },
+  camisas: { rotulo: 'Divulgação de camisas', duracao: [10, 90], etapa: 1, pilar: 'produto', quadro: 'vitrine', assinatura: 'Vitrine SambaVest' },
   entrevista: { rotulo: 'Entrevista ou corte', duracao: [15, 90], etapa: 2, pilar: 'noticia', quadro: 'papo', assinatura: 'Papo de Samba — SambaVest' },
-  bastidores: { rotulo: 'Bastidores', duracao: [15, 60], etapa: 2, pilar: 'noticia', quadro: 'barracao', assinatura: 'Bastidores — SambaVest' },
+  bastidores: { rotulo: 'Bastidores', duracao: [15, 90], etapa: 2, pilar: 'noticia', quadro: 'barracao', assinatura: 'Bastidores — SambaVest' },
 } as const satisfies Record<string, { rotulo: string; duracao: readonly [number, number]; etapa: 1 | 2; pilar: Pilar; quadro: Quadro; assinatura: string }>;
 export type Modalidade = keyof typeof MODALIDADES;
 

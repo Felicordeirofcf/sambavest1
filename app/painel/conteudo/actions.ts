@@ -72,7 +72,7 @@ import {
 import { avisoStoriesManuais, estadoPublicacao, publicarAgora } from '../../../lib/growth/metaPublicar';
 import { autoLigado } from '../../../lib/growth/metaConexao';
 import { lerPedido } from '../../../lib/growth/sugerirLogica';
-import { sugerirPeca } from '../../../lib/growth/sugerirIA';
+import { lerSugestao, sugerirPeca } from '../../../lib/growth/sugerirIA';
 
 const txt = (f: FormData, k: string) => String(f.get(k) || '').trim();
 const num = (f: FormData, k: string) => {
@@ -351,7 +351,58 @@ async function produtoParaVideo(id: string): Promise<{ produto?: import('../../.
   return { produto: p };
 }
 
+/**
+ * Gerar vídeo com o roteiro vazio: a IA (a mesma do "Completar com IA", com busca na web) escreve o roteiro
+ * e a peça segue para o motor. Só em rascunho; fatos só com fonte, e o que a IA pedir para conferir vai para a revisão.
+ * Nada é aprovado nem publicado por isso.
+ */
+async function roteiroPelaIA(id: string): Promise<string | null> {
+  const c = await lerConteudo(id);
+  if (!c || c.roteiro.length) return null;
+  if (c.status !== 'rascunho') return 'Escreva o roteiro (um passo por linha) antes de gerar o vídeo.';
+  const p = lerPedido({
+    formato: c.formato === 'stories' ? 'stories' : 'reel',
+    pilar: c.pilar,
+    escola: c.escola || '',
+    produto: c.produto || '',
+    ideia: c.titulo,
+    fato: '',
+    buscar: 'sim',
+  });
+  if (typeof p === 'string') return p;
+  p.rascunho = {
+    id: c.id,
+    titulo: c.titulo,
+    quadro: c.quadro,
+    plataformas: c.plataformas,
+    quando: c.quando,
+    legenda: c.legenda || '',
+    roteiro: [],
+    telas: c.telas || [],
+    fontes: c.fontes || [],
+  };
+  const r = await sugerirPeca(p);
+  if (!r.ok) return `A IA não conseguiu escrever o roteiro: ${r.erro}`;
+  const s = await lerSugestao(r.id);
+  const roteiro = s?.valores.roteiro?.filter((l) => l.trim()) || [];
+  if (!s || !roteiro.length) return 'A IA não conseguiu escrever o roteiro. Tente de novo ou use o Completar com IA.';
+  const urls = new Set(c.fontes.map((f) => f.url).filter(Boolean));
+  const fontes = [...c.fontes, ...(s.valores.fontes || []).filter((f) => !f.url || !urls.has(f.url))];
+  const ed = await editarPeca(id, {
+    roteiro,
+    fontes,
+    ...(c.legenda ? {} : { legenda: s.valores.legenda || '' }),
+    ...(c.hashtags.length ? {} : { hashtags: s.valores.hashtags || [] }),
+    ...(s.avisos.length ? { revisao: [...new Set([...(c.revisao || []), ...s.avisos])] } : {}),
+  });
+  if (!ed.ok) return ed.erro;
+  await auditar('growthConteudoIA', `roteiro automático: ${c.titulo}`);
+  return null;
+}
+
 async function pedirVideoOuVoltar(id: string): Promise<void> {
+  const semRoteiro = await roteiroPelaIA(id);
+  if (semRoteiro) voltar(`/painel/conteudo/${id}`, semRoteiro, 'erro');
   const { produto, erro } = await produtoParaVideo(id);
   if (erro) voltar(`/painel/conteudo/${id}`, erro, 'erro');
   const r = await pedirVideoDaPeca(id, produto);
@@ -364,7 +415,7 @@ export async function gerarVideoAcao(f: FormData) {
   await exigirLogin();
   const id = txt(f, 'id');
   await pedirVideoOuVoltar(id);
-  voltar(`/painel/conteudo/${id}`, 'Pedido na fila do motor. Quando o PC estiver ligado ele gera e o vídeo aparece aqui para você ver antes de aprovar.');
+  voltar(`/painel/conteudo/${id}`, 'Pedido na fila do motor. Se faltava roteiro, a IA escreveu com fontes (confira abaixo). Quando o PC estiver ligado ele gera e o vídeo aparece aqui para você ver antes de aprovar.');
 }
 
 export async function gerarImagemAcao(f: FormData) {

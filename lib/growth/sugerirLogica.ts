@@ -133,7 +133,8 @@ Tom e mix:
 Por formato:
 - Carrossel: 4 a 8 telas, uma linha curta cada. "Chamada: Título" destaca uma chamada acima do título; "Pergunta? frase de apoio" divide em título e apoio; " · " separa os itens de uma lista. Sem emojis nas telas.
 - Post: 1 tela (a arte), no mesmo padrão.
-- Reel e stories: 4 a 8 passos de roteiro, um por item, dizendo o que aparece e o que se fala; telas vazio.
+- Reel e stories: 4 a 8 passos de roteiro, um por item, dizendo o que aparece e o que se fala; telas vazio. O tamanho segue o assunto, sem passar de 90 segundos.
+- Reel: quando puder buscar na web, procure notícias, entrevistas e matérias de jornal e de telejornal (g1, TV Globo, Band, Record, SBT News, CNN Brasil, além dos veículos acima) sobre o assunto e monte o roteiro a partir delas, com suas palavras e cada fonte em "fontes". Trechos de vídeo de emissora ou de terceiros não entram no vídeo: o roteiro é para arte com texto, gravação própria ou imagem livre; a matéria fica como fonte na legenda. Fala de entrevistado só entre aspas se estiver na página que você abriu, com o nome de quem falou.
 - Stories: por padrão 100% automáticos, sem nenhuma figurinha do Instagram (enquete, caixinha, quiz, link, música, contagem). O painel publica sozinho só telas sem figurinha. O engajamento vem por chamada em texto na própria tela, como "Responde no direct: qual escola você defende?" ou "Comenta no post de hoje". Figurinha só se o pedido pedir, ou no máximo uma vez por semana quando fizer muito sentido e "figurinha_nos_stories_desta_semana" for "não"; nesse caso ela vai só no último passo e você diz em "avisos" que essa tela precisa do dono para postar pelo Instagram.
 - Mensagem do canal (WhatsApp): só a legenda, curta; hashtags, telas e roteiro vazios.
 
