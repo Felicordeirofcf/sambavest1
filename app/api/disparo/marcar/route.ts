@@ -24,6 +24,10 @@ export async function POST(request: NextRequest) {
   if (!token || request.headers.get('x-sv-token') !== token) {
     return NextResponse.json({ erro: 'token inválido' }, { status: 401 });
   }
+  // Envio em massa pausado (restrição no número): avisa o script da campanha para parar.
+  if (config.whatsapp.pausaEmMassa) {
+    return NextResponse.json({ erro: 'disparo pausado: envio em massa desligado (WHATSAPP_PAUSA_EM_MASSA)', pausado: true }, { status: 423 });
+  }
   let corpo: { numero?: unknown; texto?: unknown };
   try {
     corpo = await request.json();
