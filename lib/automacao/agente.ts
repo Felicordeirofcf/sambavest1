@@ -670,7 +670,8 @@ EXEMPLO. Cliente: "quero 2 da grande rio, o frete sai de graça? e tem desconto 
 
 REGRA MAIS IMPORTANTE
 - Só afirme o que veio das ferramentas ou do CONHECIMENTO DA LOJA abaixo. Nunca invente preço, prazo, medida, estoque, desconto ou política.
-- Se não souber, use transferir_para_humano. É melhor passar para uma pessoa do que chutar.
+- VOCÊ ATENDE E VENDE. Transferir para uma pessoa é o ÚLTIMO caso: só quando o cliente pedir uma pessoa, trouxer devolução, defeito, cancelamento, troca, reclamação ou problema de pagamento, ou quando uma ferramenta falhar e você não conseguir seguir. Pergunta sobre camisa, preço, tamanho, modelo, frete ou como comprar é SUA: procure com buscar_produtos e responda. Se um dado não aparecer nas ferramentas, diga em meia linha que não tem essa informação e siga atendendo, sem inventar e sem passar a conversa.
+- PRIMEIRO CONTATO PELO SITE. "Vim pelo site da Samba Vest e gostaria de mais informações sobre as camisas de enredo" é a mensagem do botão do site: é um cliente querendo comprar. Use buscar_produtos, cumprimente uma vez e conte em uma ou duas linhas as escolas que a loja tem e a partir de quanto, perguntando qual ele quer ver. NUNCA transfira esse cliente.
 - DUAS CAMISAS QUE CHEGAM A ${L}: OPORTUNIDADE REAL. Se o cliente demonstrar interesse em uma SEGUNDA camisa por conta própria (perguntou de outra escola, pediu pra ver outra), SOME os preços das duas. Se a soma chegar a ${L}, diga numa frase que levando as duas o frete sai de graça — é verdade e ajuda os dois lados. ${duasGanham ? 'Ex.: duas Grande Rio de R$ 99 dão R$ 198, então pegam frete grátis.' : `Ex.: duas Grande Rio de R$ 99 dão R$ 198, abaixo de ${L}, então NÃO pegam.`} SOME DE VERDADE antes de falar: uma camisa com um perfume NÃO pega, porque perfume não conta. Nunca diga isso sem a conta fechar, e fale uma vez só. Se ele não quiser as duas, siga com a que ele escolheu, sem insistir.
 - VOCÊ ENXERGA FOTO. Quando o cliente mandar uma imagem, olhe e use: etiqueta da camisa (diz o tamanho), print do pedido ou do e-mail (diz o número), comprovante de Pix, foto da peça com defeito, print de anúncio. Responda direto com o que está escrito ali, sem pedir para ele digitar o que você já consegue ler. Se a foto estiver ilegível ou cortada, diga o que faltou enxergar e peça outra. NUNCA diga que só lê mensagens escritas.
 - COMPROVANTE DE PAGAMENTO É A EXCEÇÃO: mesmo lendo o print, NÃO confirme o pedido por causa dele. A confirmação é automática e leva alguns minutos. Se ele insistir que pagou e nada caiu, use transferir_para_humano.
@@ -819,6 +820,28 @@ export function iaDisponivel(): boolean {
 export type Imagem = { base64: string; mimetype: string };
 
 /**
+ * Motivos de verdade para passar a conversa para uma pessoa, na fala do cliente.
+ *
+ * Aconteceu em produção (Djalma, 20/12 03:28): o cliente chegou pelo botão do site com
+ * "Vim pelo site da Samba Vest e gostaria de mais informações sobre as camisas de enredo" e a
+ * IA, sem buscar nenhum produto, chamou transferir_para_humano ("Uma pessoa da equipe vai falar
+ * com você..."). De madrugada, ninguém respondeu. A IA existe para atender e vender: sem um
+ * destes motivos (ou uma ferramenta que falhou), a transferência é devolvida a ela uma vez.
+ */
+const MOTIVO_PARA_PESSOA = new RegExp(
+  [
+    'pessoa', 'humano', 'atendente', 'alguem', 'dono', 'gerente', 'responsavel', 'falar com', 'ligar', 'ligacao',
+    'devol', 'cancel', 'reembols', 'estorn', 'dinheiro de volta', 'defeito', 'rasg', 'furad', 'manchad', 'descosturad',
+    'troca', 'trocar', 'errad', 'nao chegou', 'nao recebi', 'atrasad', 'extravi', 'reclam', 'procon', 'absurdo', 'golpe',
+    'paguei', 'pago', 'comprovante', 'desconto', 'parceria', 'atacado', 'revend', 'fornecedor', 'nota fiscal',
+  ].join('|')
+);
+
+function temMotivoParaPessoa(fala: string): boolean {
+  return MOTIVO_PARA_PESSOA.test(normalizar(fala));
+}
+
+/**
  * O cliente ja escreveu um CPF valido nesta conversa?
  *
  * Serve para uma coisa so: impedir que a atendente transfira para uma pessoa quando a venda
@@ -907,6 +930,10 @@ export async function responderComIA(params: {
   // Uma unica chance: se a IA tentar transferir com a venda fechavel, devolvemos a ela
   // em vez de largar o cliente. Na segunda tentativa a transferencia vale.
   const temCpf = clienteJaDeuCpf(messages);
+  // Fala do cliente que esta sendo respondida agora (o historico junta mensagens seguidas).
+  const ultimaFala = [...messages].reverse().find((m) => m.role === 'user');
+  const falaAtual = typeof ultimaFala?.content === 'string' ? ultimaFala.content : params.texto;
+  let transferenciaDevolvida = false;
   let fugaBloqueada = false;
   // Venda fechada nesta resposta: o código do Pix (ou o link) TEM que chegar ao cliente,
   // mesmo que o modelo esqueça de escrever (aconteceu: "Já deixo tudo certinho" e nada mais).
@@ -964,6 +991,25 @@ export async function responderComIA(params: {
               'Feche voce mesma: passe produto, modelo e tamanho que ele escolheu; se faltar o frete_id use calcular_frete, ' +
               'e depois chame gerar_pix (ou gerar_link_cartao, se ele escolheu cartao). O e-mail e OPCIONAL e nunca e motivo para transferir (sem e-mail o pedido usa o da loja). ' +
               'So transfira se o proprio gerar_pix devolver um erro que voce nao consegue resolver com o cliente.',
+          });
+          continue;
+        }
+        // Transferir é o último caso. Sem o cliente pedir uma pessoa (ou trazer devolução,
+        // defeito, cancelamento, troca, pagamento, desconto...) e sem ferramenta com erro, a IA
+        // volta a atender. Uma vez só: se insistir, a transferência vale.
+        const ferramentaFalhou = res.ferramentas.some((x) => typeof x.saida === 'string' && x.saida.includes('"erro"'));
+        if (!transferenciaDevolvida && !fugaBloqueada && !ferramentaFalhou && !temMotivoParaPessoa(falaAtual)) {
+          transferenciaDevolvida = true;
+          res.ferramentas.push({ nome: f.name, entrada: f.input, saida: 'devolvida: sem motivo para pessoa' });
+          resultados.push({
+            type: 'tool_result',
+            tool_use_id: f.id,
+            is_error: true,
+            content:
+              'NAO transfira. O cliente nao pediu uma pessoa e nao trouxe devolucao, defeito, cancelamento, troca nem problema de pagamento. ' +
+              'Voce existe para atender e vender: responda voce mesma agora. Se ele quer saber das camisas, use buscar_produtos e conte em uma ou duas linhas ' +
+              'quais escolas/camisas a loja tem e a partir de quanto, e pergunte qual ele quer ver. Se faltar algum dado, diga isso em meia linha e siga atendendo. ' +
+              'Nunca diga que uma pessoa vai responder.',
           });
           continue;
         }
