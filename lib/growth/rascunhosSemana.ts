@@ -3,8 +3,9 @@
 // Travas: AGENTE_RASCUNHOS=true na Vercel, só domingo das 8h em diante, no máximo 3 por rodada e 25 por
 // semana, uma rodada por vez. Só RASCUNHO: nada vai para aprovação, nada é aprovado nem publicado.
 import { adquirirTrava, kvGet, kvSet, liberarTrava } from '../automacao/kv';
-import { criarPecaUnica, editarPeca, listarConteudo, pedirVideoDaPeca } from './conteudo';
-import { chaveDaVaga, ideiaDaVaga, MAX_POR_RODADA, modalidadeSugerida, pecasParaRefazer, quandoDaVaga, semanaAlvo, vagasVazias, type Vaga } from './rascunhosSemanaLogica';
+import { criarPecaUnica, editarPeca, garantirModalidade, listarConteudo, pedirVideoDaPeca } from './conteudo';
+import { MODALIDADES } from './modalidadesLogica';
+import { chaveDaVaga, ideiaDaVaga, MAX_POR_RODADA, modalidadeParaVideo, pecasParaRefazer, quandoDaVaga, semanaAlvo, vagasVazias, type Vaga } from './rascunhosSemanaLogica';
 import { lerSugestao, sugerirPeca } from './sugerirIA';
 
 export const modeloRascunhos = () => process.env.AGENTE_RASCUNHOS_MODELO?.trim() || 'claude-sonnet-5-5';
@@ -77,6 +78,7 @@ export async function rotinaRascunhosSemana(o: { prazo: number; seco?: boolean; 
         origem: 'painel',
         revisao: ['Criada pelo agente de Conteúdo: confira antes de enviar para aprovação.', ...s.avisos].slice(0, 15),
       });
+      if (c.ok && !c.jaExistia && vaga.formato === 'reel') await garantirModalidade(c.conteudo.id).catch(() => undefined);
       itens.push(c.ok ? { vaga, quando, ok: true, titulo: c.conteudo.titulo, id: c.conteudo.id, ...info } : { vaga, quando, ok: false, erro: c.erro });
     }
     const rodada: Rodada = { ...base, semana, itens, restam: Math.max(0, vazias.length - itens.filter((i) => i.ok).length) };
@@ -207,12 +209,20 @@ export async function refazerLegendas(o: { prazo: number }): Promise<{ itens: It
         itens.push({ id: c.id, titulo: c.titulo, formato: c.formato, ok: false, erro: r.ok ? 'IA sem legenda' : r.erro });
         continue;
       }
+      const mod = c.formato === 'reel' && !c.producao?.modalidade ? modalidadeParaVideo({ ...c, legenda }, Date.now()) : null;
       const ed = await editarPeca(c.id, {
         legenda,
         ...(s.valores.hashtags?.length ? { hashtags: s.valores.hashtags } : {}),
         fontes: c.fontes.filter((f, i, xs) => xs.findIndex((g) => (g.url || '') === (f.url || '') && g.nome.trim().toLowerCase() === f.nome.trim().toLowerCase() && (g.data || '') === (f.data || '')) === i),
-        ...(c.formato === 'reel' && !c.producao?.modalidade ? { producao: { ...(c.producao || {}), modalidade: modalidadeSugerida(c) } } : {}),
-        revisao: [...new Set(['Legenda refeita para combinar com o roteiro novo em 21/12: confira antes de enviar.', ...(c.revisao || []), ...s.avisos])].slice(0, 15),
+        ...(mod ? { producao: { ...(c.producao || {}), modalidade: mod.modalidade } } : {}),
+        revisao: [
+          ...new Set([
+            'Legenda refeita para combinar com o roteiro novo em 21/12: confira antes de enviar.',
+            ...(mod ? [`Modalidade escolhida pelo painel: ${MODALIDADES[mod.modalidade].rotulo}. ${mod.motivo}`] : []),
+            ...(c.revisao || []),
+            ...s.avisos,
+          ]),
+        ].slice(0, 15),
       });
       if (ed.ok) feitas.add(c.id);
       itens.push({ id: c.id, titulo: c.titulo, formato: c.formato, ok: ed.ok, erro: ed.ok ? undefined : ed.erro });

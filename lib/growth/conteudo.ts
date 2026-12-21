@@ -5,7 +5,8 @@
 import crypto from 'node:crypto';
 import { kvGet, kvGetProducao, kvIncrComValidade, kvMGet, kvSet } from '../automacao/kv';
 import { modoTeste } from '../automacao/config';
-import { escolherPublicarComo, pedirImagem, pedirVideo, respostaDoMotor, type ProdutoLoja, type PublicarComo, type RespostaPronto } from './modalidadesLogica';
+import { escolherPublicarComo, MODALIDADES, pedirImagem, pedirVideo, respostaDoMotor, type Modalidade, type ProdutoLoja, type PublicarComo, type RespostaPronto } from './modalidadesLogica';
+import { modalidadeParaVideo } from './rascunhosSemanaLogica';
 import { comTrava, decidirAprovacao, listarAprovacoes, pedirAprovacao } from './armazem';
 import {
   aplicarAcao,
@@ -257,6 +258,18 @@ export async function criarPecaDoCanal(id: string) {
   if (!c) return { ok: false as const, erro: 'Peça não encontrada.' };
   if (c.formato === 'canal') return { ok: false as const, erro: 'Esta peça já é do canal.' };
   return criarPecaUnica(pecaDoCanal(c, c.quando));
+}
+
+/** Reel sem modalidade recebe a que o painel lê do conteúdo (sem ela o motor não gera vídeo). Devolve a escolha, se houve. */
+export async function garantirModalidade(id: string): Promise<{ modalidade: Modalidade; motivo: string } | null> {
+  const c = (await lerCru()).find((x) => x.id === id);
+  if (!c || c.formato !== 'reel' || c.producao?.modalidade) return null;
+  const e = modalidadeParaVideo(c, Date.now());
+  const r = await editarPeca(id, {
+    producao: { ...(c.producao || {}), modalidade: e.modalidade },
+    revisao: [...new Set([`Modalidade escolhida pelo painel: ${MODALIDADES[e.modalidade].rotulo}. ${e.motivo}`, ...(c.revisao || [])])].slice(0, 15),
+  });
+  return r.ok ? { modalidade: e.modalidade, motivo: e.motivo } : null;
 }
 
 /** Aplica a modalidade que o painel sugere para a pauta. */
