@@ -58,6 +58,7 @@ test('pecasParaRefazer: Reel e Stories desta semana, rascunho ou revisão, daqui
     peca({ id: 'e', formato: 'reel', status: 'rascunho', quando: SP('2026-12-21T08:00:00') }),
     peca({ id: 'f', formato: 'reel', status: 'rascunho', quando: SP('2026-12-28T18:30:00') }),
     peca({ id: 'g', formato: 'reel', status: 'rascunho', quando: SP('2026-12-22T18:30:00') }),
+    peca({ id: 'h', titulo: 'Repost do reel com maior retenção', formato: 'reel', status: 'rascunho', quando: SP('2026-12-25T18:30:00') }),
   ];
   assert.deepEqual(pecasParaRefazer(ps, agora, new Set(['g'])).map((c) => c.id), ['b', 'a']);
 });

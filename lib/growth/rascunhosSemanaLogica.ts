@@ -77,6 +77,6 @@ export function ideiaDaVaga(semana: number, v: Vaga): string {
 export function pecasParaRefazer(pecas: Conteudo[], agora: number, refeitas: Set<string>): Conteudo[] {
   const fim = inicioDaSemana(agora) + 7 * DIA_MS;
   return pecas
-    .filter((c) => (c.formato === 'reel' || c.formato === 'stories') && (c.status === 'rascunho' || c.status === 'revisao') && !!c.quando && c.quando >= agora && c.quando < fim && !refeitas.has(c.id))
+    .filter((c) => (c.formato === 'reel' || c.formato === 'stories') && (c.status === 'rascunho' || c.status === 'revisao') && !!c.quando && c.quando >= agora && c.quando < fim && !refeitas.has(c.id) && !/^repost/i.test((c.titulo || '').trim()))
     .sort((a, b) => (a.quando || 0) - (b.quando || 0));
 }
