@@ -252,7 +252,8 @@ export function ehAdesivoInstagram(d: string): boolean {
  * (a marca é licenciada pela LIESA para todas as escolas, palavra do Felipe em 18/12).
  */
 export function direitoDaIdeia(d: string): Midia['direitos'] {
-  const t = d.toLocaleLowerCase('pt-BR');
+  // "sem samba-enredo", "sem letra", "sem áudio do samba" dizem o que NÃO entra: não contam como uso.
+  const t = d.toLocaleLowerCase('pt-BR').replace(/\b(sem|nada de|evitando|n[ãa]o usar)\s+(o |a |os |as )?(samba[- ]?enredo|letras?|[áa]udio d[oa] samba)[^,;)]*/g, ' ');
   // Áudio ou letra de samba-enredo nunca vem liberado, mesmo "próprio": continua bloqueado.
   if (/samba[- ]?enredo|\bletra\b|[áa]udio d[oa] samba/.test(t)) return 'verificar';
   if (/terceir|jornal|fot[óo]grafo|perfil|reportagem|tv\b|emissora|desfile oficial|imagem da (globo|liesa)/.test(t)) return 'verificar';
