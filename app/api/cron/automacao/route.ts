@@ -13,6 +13,7 @@
 //   GET /api/cron/automacao?tarefa=lembretes → lembretes pelo WhatsApp (Pix, cartão recusado, carrinho)
 //   GET /api/cron/automacao?tarefa=analise-anuncios → análise dos anúncios com IA (1x por dia)
 //   GET /api/cron/automacao?tarefa=rotina   → Minha rotina do dono (gera a do dia 1x; fecha o dia anterior)
+//   GET /api/cron/automacao?tarefa=agentes  → resumo só de leitura para os agentes (e-mail no horário; tarefa=agentes-agora manda já)
 //   GET /api/cron/automacao?modo=fundo     → responde na hora e roda em segundo plano
 //                                            (para o cron-job.org, que espera no máximo 30 s)
 //
@@ -109,6 +110,13 @@ export async function GET(request: Request) {
       await rodar('social', async () => (await import('../../../../lib/growth/autoPublicar')).publicarNaHora());
     }
     // Rastreio pelo WhatsApp para pedidos já enviados que só foram avisados por e-mail (rodar algumas vezes)
+    // Resumo para os agentes fixos (e-mail só de leitura para AGENTES_EMAIL). Na rodada "todas", só se
+    // sobrar tempo; o passo próprio do GitHub Actions (tarefa=agentes) é o caminho principal.
+    if (tarefa === 'agentes' || tarefa === 'agentes-agora' || (tarefa === 'todas' && prazo - Date.now() > 20_000 && process.env.GROWTH_DESLIGADO !== 'true')) {
+      await rodar('agentes', async () =>
+        (await import('../../../../lib/growth/agentes')).rotinaResumoAgentes(tarefa === 'agentes-agora')
+      );
+    }
     if (tarefa === 'rastreio-whatsapp') {
       await rodar('rastreioWhatsapp', async () => (await import('../../../../lib/automacao/pedidos')).rastreioPeloWhatsapp(prazo));
     }
