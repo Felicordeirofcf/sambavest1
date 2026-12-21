@@ -25,8 +25,20 @@ export default function PrivacyPolicyPage() {
             <p>Utilizamos cookies para lembrar as peças que você adicionou ao carrinho e entender como você navega no site, permitindo que possamos oferecer uma experiência cada vez mais personalizada.</p>
           </section>
 
+          <section>
+            <h2 className="text-lg font-bold text-[#0B1B34] uppercase tracking-wide mb-4">5. Instagram e Facebook</h2>
+            <p>Quando você comenta nos posts ou manda mensagem para a Samba Vest no Instagram (@sambavest) ou na nossa Página do Facebook, lemos esse conteúdo pela plataforma da Meta para responder você. Lemos o seu nome de usuário, o texto do comentário ou da mensagem e a data. Não usamos esses dados para anúncios nem os vendemos.</p>
+            <p>Para sugerir uma resposta, o texto do comentário pode ser enviado a um serviço de inteligência artificial (Anthropic), que não o usa para outros fins. A resposta só é enviada depois que uma pessoa da nossa equipe a revisa. Guardamos a sugestão por até 7 dias e o registro da resposta enviada por até 90 dias.</p>
+            <p>Para pedir a exclusão desses dados, veja a página <a href="/exclusao-de-dados" className="underline">Exclusão de dados</a>.</p>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-bold text-[#0B1B34] uppercase tracking-wide mb-4">6. Contato</h2>
+            <p>Dúvidas sobre os seus dados: <a href="mailto:adm@sambavest.com" className="underline">adm@sambavest.com</a>.</p>
+          </section>
+
           <section className="pt-10 border-t border-gray-100 italic text-xs">
-            Última atualização: Agosto de 2026. Samba Vest.
+            Última atualização: Dezembro de 2026. Samba Vest.
           </section>
         </div>
       </div>
