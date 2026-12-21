@@ -222,8 +222,14 @@ export default async function Social({ searchParams }: { searchParams: Promise<B
               {estado.igUsuario && <> e o Instagram <span className="font-semibold">@{estado.igUsuario}</span></>}.
             </p>
             <div className="flex flex-wrap gap-2">
-              <Faltam lista={faltando(estado.escopos, ESCOPOS_COMENTARIOS)} parte="Comentários" />
-              <Faltam lista={faltando(estado.escopos, ESCOPOS_MENSAGENS)} parte="Mensagens" />
+              {estado.escopos === null ? (
+                <p className="text-xs text-amber-800">Não deu para conferir as permissões do token. {estado.erroEscopos}</p>
+              ) : (
+                <>
+                  <Faltam lista={faltando(estado.escopos, ESCOPOS_COMENTARIOS)} parte="Comentários" />
+                  <Faltam lista={faltando(estado.escopos, ESCOPOS_MENSAGENS)} parte="Mensagens" />
+                </>
+              )}
               <Chip ok={estado.responderLigado}>SOCIAL_PUBLICAR na Vercel</Chip>
             </div>
             {!estado.responderLigado && <p className="text-xs text-slate-500">Sem SOCIAL_PUBLICAR=true você só lê: o botão de responder não aparece.</p>}
