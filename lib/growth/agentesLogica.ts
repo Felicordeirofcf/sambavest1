@@ -166,7 +166,39 @@ export function problemaDoEnvio(status: string): string | null {
 
 // ---------------- Texto do e-mail ----------------
 
-export type Secao = { titulo: string; ok: boolean; linhas: string[]; erro?: string };
+export type Tom = 'ok' | 'atencao' | 'ruim' | 'neutro';
+export type Destaque = { rotulo: string; valor: string; tom?: Tom };
+export type Secao = { titulo: string; ok: boolean; linhas: string[]; erro?: string; destaques?: Destaque[] };
+
+const COR: Record<Tom, { fundo: string; texto: string }> = {
+  ok: { fundo: '#E8F5E9', texto: '#1B5E20' },
+  atencao: { fundo: '#FFF4E0', texto: '#8A5300' },
+  ruim: { fundo: '#FDECEA', texto: '#B3261E' },
+  neutro: { fundo: '#F3F3F3', texto: '#222222' },
+};
+
+/** E-mail bonito para o Felipe ler no celular (tabelas e estilos em linha, que o Gmail respeita). */
+export function htmlBonito(secoes: Secao[], agora: number): string {
+  const quando = quandoSP(agora);
+  const cartao = (d: Destaque) => {
+    const c = COR[d.tom || 'neutro'];
+    return `<td width="50%" style="padding:4px"><div style="background:${c.fundo};border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:#555">${esc(d.rotulo)}</div><div style="font-size:20px;font-weight:700;color:${c.texto};margin-top:2px">${esc(d.valor)}</div></div></td>`;
+  };
+  const blocos = secoes
+    .map((s) => {
+      const d = s.destaques || [];
+      const linhas: string[] = [];
+      for (let i = 0; i < d.length; i += 2) linhas.push(`<tr>${cartao(d[i])}${d[i + 1] ? cartao(d[i + 1]) : '<td width="50%"></td>'}</tr>`);
+      const grade = linhas.length ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:6px 0 4px">${linhas.join('')}</table>` : '';
+      const erro = s.ok ? '' : `<div style="background:${COR.ruim.fundo};color:${COR.ruim.texto};border-radius:8px;padding:8px 10px;font-size:14px">Não consegui ler agora: ${esc(semDadoPessoal(s.erro || 'erro desconhecido'))}</div>`;
+      const lista = s.linhas.length
+        ? `<ul style="margin:8px 0 0;padding-left:18px;font-size:14px;line-height:1.45;color:#333">${s.linhas.map((l) => `<li style="margin-bottom:4px">${esc(semDadoPessoal(l))}</li>`).join('')}</ul>`
+        : '';
+      return `<div style="background:#ffffff;border:1px solid #e6e6e6;border-radius:12px;padding:14px;margin:0 0 12px"><div style="font-size:17px;font-weight:700;color:#111">${esc(s.titulo)}</div>${erro}${grade}${lista}</div>`;
+    })
+    .join('');
+  return `<div style="background:#f6f6f6;padding:12px;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif"><div style="max-width:620px;margin:0 auto"><div style="background:#111;color:#fff;border-radius:12px;padding:16px;margin:0 0 12px"><div style="font-size:12px;letter-spacing:1px;color:#E0A100">SAMBA VEST</div><div style="font-size:20px;font-weight:700;margin-top:4px">Resumo da loja</div><div style="font-size:13px;color:#ccc;margin-top:2px">${esc(quando)} · só leitura · sem dados de clientes</div></div>${blocos}<div style="font-size:11px;color:#888;text-align:center;margin-top:6px">${MARCA_RESUMO} · o PDF anexo tem o mesmo conteúdo</div></div></div>`;
+}
 
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -185,6 +217,5 @@ export function montarEmail(secoes: Secao[], agora: number): { assunto: string; 
     return [`== ${s.titulo.toUpperCase()} (${status}) ==`, ...s.linhas.map((l) => `- ${semDadoPessoal(l)}`)];
   });
   const texto = [...cab, '', ...blocos.flatMap((b) => [...b, ''])].join('\n');
-  const html = `<pre style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:pre-wrap">${esc(texto)}</pre>`;
-  return { assunto: `${ASSUNTO_BASE} · ${quando}`, html, texto };
+  return { assunto: `${ASSUNTO_BASE} · ${quando}`, html: htmlBonito(secoes, agora), texto };
 }

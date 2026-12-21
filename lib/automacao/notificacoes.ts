@@ -92,13 +92,22 @@ export async function enviarPelaEvolution(evento: Evento, pedido: WcPedido, dado
   return true;
 }
 
-export async function enviarEmail(para: string, assunto: string, html: string): Promise<boolean> {
+export type AnexoEmail = { filename: string; content: string /* base64 */ };
+
+export async function enviarEmail(para: string, assunto: string, html: string, extra: { texto?: string; anexos?: AnexoEmail[] } = {}): Promise<boolean> {
   if (!integracoes.email() || !para) return false;
   // RESEND_API_URL só para testes locais
   const res = await fetch(`${process.env.RESEND_API_URL || 'https://api.resend.com'}/emails`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${config.email.resendKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: config.email.remetente, to: [para], subject: assunto, html }),
+    body: JSON.stringify({
+      from: config.email.remetente,
+      to: [para],
+      subject: assunto,
+      html,
+      ...(extra.texto ? { text: extra.texto } : {}),
+      ...(extra.anexos?.length ? { attachments: extra.anexos } : {}),
+    }),
   });
   if (!res.ok) {
     const erro = await res.json().catch(() => ({}));

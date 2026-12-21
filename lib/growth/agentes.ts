@@ -5,22 +5,25 @@
 import { config, integracoes } from '../automacao/config';
 import { adquirirTrava, kvSet } from '../automacao/kv';
 import { enviarEmail } from '../automacao/notificacoes';
-import { MARCA_RESUMO, montarEmail, problemaDoEnvio, resumirConteudo, resumirConversas, slotDevido, type Secao } from './agentesLogica';
+import { diaSPAgentes, MARCA_RESUMO, montarEmail, problemaDoEnvio, resumirConteudo, resumirConversas, slotDevido, type Destaque, type Secao } from './agentesLogica';
 
 const DIA = 86_400_000;
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const horaSP = (ms: number) => Number(new Date(ms).toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false })) % 24;
 const CHAVE_ULTIMO = 'growth:agentes:ultimo';
 
-async function secao(titulo: string, fn: () => Promise<string[]>): Promise<Secao> {
+type Coleta = { linhas: string[]; destaques: Destaque[] };
+
+async function secao(titulo: string, fn: () => Promise<Coleta>): Promise<Secao> {
   try {
-    return { titulo, ok: true, linhas: await fn() };
+    const r = await fn();
+    return { titulo, ok: true, linhas: r.linhas, destaques: r.destaques };
   } catch (e) {
     return { titulo, ok: false, linhas: [], erro: (e as Error).message.slice(0, 200) };
   }
 }
 
-async function anuncios(agora: number): Promise<string[]> {
+async function anuncios(agora: number): Promise<Coleta> {
   if (!integracoes.metaAds()) throw new Error('Meta Ads não configurada (META_ADS_TOKEN)');
   const m = await import('../automacao/metaAds');
   const { diaLocal, pago } = await import('../painel/metricas');
@@ -43,7 +46,10 @@ async function anuncios(agora: number): Promise<string[]> {
   l.push(`Hoje até agora: gasto ${brl(tHoje.gasto)}, ${tHoje.impressoes} exibições, ${tHoje.cliquesLink} cliques no link, ${tHoje.compras} compras pelo pixel`);
   l.push(`Ontem: gasto ${brl(tOntem.gasto)}, ${tOntem.impressoes} exibições, ${tOntem.cliquesLink} cliques no link, ${tOntem.compras} compras pelo pixel`);
   if (e.saldo !== null) l.push(`Saldo pré-pago: ${brl(e.saldo)}${e.gastoDia ? ` (~${Math.floor(e.saldo / e.gastoDia)} dia(s) no ritmo atual)` : ''}`);
-  if (conta.limite !== null) {
+  // Conta pré-paga: a Meta mostra o saldo como "limite de gastos" (spend_cap − gasto). É o mesmo número:
+  // recarregar por Pix aumenta os dois. Só a conta no cartão tem um limite separado.
+  if (conta.prePaga) l.push('Limite de gastos: na conta pré-paga é o próprio saldo acima (sobe com cada recarga por Pix)');
+  else if (conta.limite !== null) {
     const falta = Math.max(0, conta.limite - conta.gastoTotal);
     l.push(`Limite de gastos da conta: faltam ${brl(falta)} de ${brl(conta.limite)}${e.gastoDia ? ` (~${Math.floor(falta / e.gastoDia)} dia(s) no ritmo de ${brl(e.gastoDia)}/dia)` : ''}`);
   } else l.push('Limite de gastos da conta: sem limite');
@@ -64,10 +70,20 @@ async function anuncios(agora: number): Promise<string[]> {
     l.push(`Vendas pagas no site hoje: ${ph.length} (${brl(ph.reduce((s, p) => s + p.total, 0))}), ${meta(ph)} com origem Meta`);
     l.push(`Vendas pagas no site ontem: ${po.length} (${brl(po.reduce((s, p) => s + p.total, 0))}), ${meta(po)} com origem Meta`);
   } else l.push('Vendas do site: não consegui ler o WooCommerce agora');
-  return l;
+  const diasSaldo = e.saldo !== null && e.gastoDia ? Math.floor(e.saldo / e.gastoDia) : null;
+  const vendasOntem = pedidos ? pedidos.filter((p) => pago(p) && p.pago && diaLocal(p.pago) === ontem).length : null;
+  const destaques: Destaque[] = [
+    { rotulo: 'Entrega dos anúncios', valor: e.situacao === 'ok' ? 'Normal' : e.situacao === 'parado' ? 'Parada' : 'Atenção', tom: e.situacao === 'ok' ? 'ok' : e.situacao === 'parado' ? 'ruim' : 'atencao' },
+    { rotulo: 'Gasto ontem', valor: brl(tOntem.gasto) },
+    { rotulo: 'Vendas pagas ontem (site)', valor: vendasOntem === null ? 'sem leitura' : String(vendasOntem), tom: vendasOntem ? 'ok' : 'neutro' },
+    e.saldo !== null
+      ? { rotulo: 'Saldo pré-pago', valor: `${brl(e.saldo)}${diasSaldo !== null ? ` · ~${diasSaldo}d` : ''}`, tom: diasSaldo !== null && diasSaldo <= 1 ? 'ruim' : diasSaldo !== null && diasSaldo <= 3 ? 'atencao' : 'ok' }
+      : { rotulo: 'Exibições hoje', valor: String(tHoje.impressoes) },
+  ];
+  return { linhas: l, destaques };
 }
 
-async function atendimento(agora: number): Promise<string[]> {
+async function atendimento(agora: number): Promise<Coleta> {
   const { listarConversas } = await import('../automacao/conversas');
   const r = resumirConversas(await listarConversas(60), agora);
   const l = [
@@ -82,10 +98,14 @@ async function atendimento(agora: number): Promise<string[]> {
     );
   }
   l.push('Detalhes no painel: Atendimento > WhatsApp');
-  return l;
+  const destaques: Destaque[] = [
+    { rotulo: 'Conversas esperando resposta', valor: String(r.paradas.length), tom: r.paradas.length ? 'atencao' : 'ok' },
+    { rotulo: 'Com pessoa e cliente esperando', valor: String(r.comPessoaSemResposta), tom: r.comPessoaSemResposta ? 'atencao' : 'ok' },
+  ];
+  return { linhas: l, destaques };
 }
 
-async function pedidos(agora: number): Promise<string[]> {
+async function pedidos(agora: number): Promise<Coleta> {
   const { pedidosRecentes } = await import('../painel/dados');
   const { pendencias } = await import('../painel/metricas');
   const { diasEsperando, ehPendente } = await import('../painel/pendenciasLogica');
@@ -105,15 +125,20 @@ async function pedidos(agora: number): Promise<string[]> {
     const falhas = res.filter((r) => r.status === 'rejected').length;
     l.push(`Entregas com problema no Melhor Envio (${comEnvio.length} envios conferidos${falhas ? `, ${falhas} sem resposta` : ''}): ${problemas.length ? problemas.join('; ') : 'nenhuma'}`);
   } else l.push('Entregas: Melhor Envio não configurado, não conferido');
-  return l;
+  const atrasados = aEnviar.filter((p) => diasEsperando(p, agora) >= 2).length;
+  const destaques: Destaque[] = [
+    { rotulo: 'Pagos a enviar', valor: String(aEnviar.length), tom: atrasados ? 'ruim' : aEnviar.length ? 'atencao' : 'ok' },
+    { rotulo: 'Esperando há 2 dias ou mais', valor: String(atrasados), tom: atrasados ? 'ruim' : 'ok' },
+  ];
+  return { linhas: l, destaques };
 }
 
-async function conteudo(agora: number): Promise<string[]> {
+async function conteudo(agora: number): Promise<Coleta> {
   const { listarConteudo } = await import('./conteudo');
   const r = resumirConteudo(await listarConteudo(), agora);
   const fmt = (p: { titulo: string; formato: string; horario: string | null; status: string; nota?: string }) =>
     `${p.horario ?? 'sem horário'} · ${p.formato} · ${p.titulo} · ${p.status}${p.nota ? ` · ${p.nota}` : ''}`;
-  return [
+  const linhas = [
     `Peças de hoje: ${r.hoje.length}`,
     ...r.hoje.map((p) => `hoje: ${fmt(p)}`),
     `Esperando aprovação do Felipe: ${r.esperandoAprovacao.length}`,
@@ -123,6 +148,14 @@ async function conteudo(agora: number): Promise<string[]> {
     `Aprovadas com horário passado e não publicadas: ${r.atrasadas.length}`,
     ...r.atrasadas.map((p) => `atrasada: ${fmt(p)}`),
   ];
+  const rascunhosHoje = r.hoje.filter((p) => p.status === 'rascunho').length;
+  const destaques: Destaque[] = [
+    { rotulo: 'Peças de hoje', valor: String(r.hoje.length) },
+    { rotulo: 'Ainda em rascunho hoje', valor: String(rascunhosHoje), tom: rascunhosHoje ? 'atencao' : 'ok' },
+    { rotulo: 'Esperando sua aprovação', valor: String(r.esperandoAprovacao.length), tom: r.esperandoAprovacao.length ? 'atencao' : 'ok' },
+    { rotulo: 'Falharam ou atrasaram', valor: String(r.falhas.length + r.atrasadas.length), tom: r.falhas.length + r.atrasadas.length ? 'ruim' : 'ok' },
+  ];
+  return { linhas, destaques };
 }
 
 /** Monta as 4 seções (cada uma falha sozinha, sem derrubar as outras). */
@@ -150,7 +183,13 @@ export async function rotinaResumoAgentes(forcar = false, agora = Date.now()) {
     if (!(await adquirirTrava(`growth:agentes:enviado:${devido.chave}`, 2 * 86_400))) return { pulado: `horário ${devido.slot} já enviado` };
   }
   const r = await montarResumoAgentes(agora);
-  await enviarEmail(para, `[${config.lojaNome}] ${r.assunto}`, r.html);
+  // O PDF é só para o Felipe; se falhar, o e-mail sai sem ele (os agentes leem o texto).
+  const pdf = await (await import('./agentesPdf')).gerarPdfResumo(r.secoes, agora).catch(() => null);
+  const nomePdf = `resumo-samba-vest-${diaSPAgentes(agora)}-${(devido?.slot ?? 'manual').replace(':', 'h')}.pdf`;
+  await enviarEmail(para, `[${config.lojaNome}] ${r.assunto}`, r.html, {
+    texto: r.texto,
+    anexos: pdf ? [{ filename: nomePdf, content: Buffer.from(pdf).toString('base64') }] : [],
+  });
   await kvSet(CHAVE_ULTIMO, { em: agora, secoes: r.secoes.map((s) => ({ titulo: s.titulo, ok: s.ok, erro: s.erro })) }, 30 * 86_400).catch(() => {});
   return { enviado: true, marca: MARCA_RESUMO, horario: devido?.slot ?? 'manual', secoes: Object.fromEntries(r.secoes.map((s) => [s.titulo, s.ok ? 'lido' : 'não lido'])) };
 }
