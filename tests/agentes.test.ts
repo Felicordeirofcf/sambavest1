@@ -100,3 +100,36 @@ test('PDF: tira emoji, gera arquivo e o e-mail bonito tem os cartões', async ()
   assert.ok(html.includes('Pagos a enviar'));
   assert.ok(html.includes('Resumo da loja'));
 });
+
+test('redes: comentários sem resposta por post, DMs na janela e post em destaque', async () => {
+  const { resumirRedes } = await import('../lib/growth/agentesLogica.ts');
+  const agora = sp('2026-12-21T12:00');
+  const H = 3_600_000;
+  const post = { id: 'p1', resumo: 'Ordem dos desfiles 2027' };
+  const r = resumirRedes(
+    [
+      { rede: 'instagram', em: agora - 5 * H, respondido: false, post },
+      { rede: 'instagram', em: agora - 2 * H, respondido: false, post },
+      { rede: 'instagram', em: agora - 1 * H, respondido: true, post },
+      { rede: 'facebook', em: agora - 4 * 86_400_000, respondido: false, post: { id: 'p2', resumo: 'velho' } },
+      { rede: 'facebook', em: agora - H, respondido: false, oculto: true, post: { id: 'p3', resumo: 'oculto' } },
+    ],
+    [
+      { rede: 'instagram', aguardando: true, ultimaDoCliente: agora - 3 * H },
+      { rede: 'instagram', aguardando: true, ultimaDoCliente: agora - 30 * H },
+      { rede: 'facebook', aguardando: false, ultimaDoCliente: agora - H },
+    ],
+    [
+      { id: 'a', resumo: 'bombou', em: agora - 10 * H, curtidas: 120, comentarios: 9 },
+      { id: 'b', resumo: 'normal', em: agora - 30 * H, curtidas: 30, comentarios: 1 },
+      { id: 'c', resumo: 'antigo', em: agora - 5 * 86_400_000, curtidas: 25, comentarios: 0 },
+    ],
+    agora
+  );
+  assert.equal(r.totalSemResposta, 2);
+  assert.deepEqual(r.semResposta[0], { rede: 'Instagram', post: 'Ordem dos desfiles 2027', qtd: 2, maisAntigoH: 5 });
+  assert.equal(r.dmsEsperando, 1);
+  assert.equal(r.dmMaisAntigaH, 3);
+  assert.equal(r.medianaCurtidas, 30);
+  assert.deepEqual(r.posts48h.map((p) => [p.id, p.destaque]), [['a', true], ['b', false]]);
+});

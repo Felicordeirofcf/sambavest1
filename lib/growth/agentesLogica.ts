@@ -164,6 +164,58 @@ export function problemaDoEnvio(status: string): string | null {
   return STATUS_ENVIO_PROBLEMA[status] || null;
 }
 
+// ---------------- Redes sociais ----------------
+
+export type ComentarioResumo = { rede: 'instagram' | 'facebook'; em: number; respondido: boolean; oculto?: boolean; post: { id: string; resumo: string } };
+export type ConversaSocialResumo = { rede: 'instagram' | 'facebook'; aguardando: boolean; ultimaDoCliente?: number };
+export type PostResumoRede = { id: string; resumo: string; em: number; curtidas: number | null; comentarios: number | null };
+
+export type ResumoRedes = {
+  semResposta: { rede: string; post: string; qtd: number; maisAntigoH: number }[];
+  totalSemResposta: number;
+  dmsEsperando: number;
+  dmMaisAntigaH: number | null;
+  posts48h: (PostResumoRede & { destaque: boolean })[];
+  medianaCurtidas: number | null;
+};
+
+const mediana = (v: number[]) => {
+  if (!v.length) return null;
+  const o = [...v].sort((a, b) => a - b);
+  const m = Math.floor(o.length / 2);
+  return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2;
+};
+
+/** Comentários sem resposta da loja (até 3 dias), DMs esperando dentro da janela de 24 h e posts das últimas 48 h. */
+export function resumirRedes(comentarios: ComentarioResumo[], conversas: ConversaSocialResumo[], posts: PostResumoRede[], agora: number): ResumoRedes {
+  const grupos = new Map<string, { rede: string; post: string; qtd: number; maisAntigo: number }>();
+  for (const c of comentarios) {
+    if (c.respondido || c.oculto || c.em < agora - 3 * DIA) continue;
+    const k = `${c.rede}:${c.post.id}`;
+    const g = grupos.get(k) || { rede: c.rede === 'instagram' ? 'Instagram' : 'Facebook', post: c.post.resumo.slice(0, 60), qtd: 0, maisAntigo: c.em };
+    g.qtd++;
+    g.maisAntigo = Math.min(g.maisAntigo, c.em);
+    grupos.set(k, g);
+  }
+  const semResposta = [...grupos.values()]
+    .sort((a, b) => a.maisAntigo - b.maisAntigo)
+    .map((g) => ({ rede: g.rede, post: g.post, qtd: g.qtd, maisAntigoH: Math.round((agora - g.maisAntigo) / HORA) }));
+  const dms = conversas.filter((c) => c.aguardando && c.ultimaDoCliente && c.ultimaDoCliente > agora - DIA);
+  const maisAntiga = dms.length ? Math.min(...dms.map((c) => c.ultimaDoCliente!)) : null;
+  const curtidas = posts.map((p) => p.curtidas).filter((n): n is number => typeof n === 'number');
+  const med = mediana(curtidas);
+  return {
+    semResposta: semResposta.slice(0, 10),
+    totalSemResposta: semResposta.reduce((s, g) => s + g.qtd, 0),
+    dmsEsperando: dms.length,
+    dmMaisAntigaH: maisAntiga === null ? null : Math.round((agora - maisAntiga) / HORA),
+    posts48h: posts
+      .filter((p) => p.em > agora - 2 * DIA)
+      .map((p) => ({ ...p, destaque: med !== null && typeof p.curtidas === 'number' && p.curtidas >= 20 && p.curtidas >= 2 * med })),
+    medianaCurtidas: med,
+  };
+}
+
 // ---------------- Texto do e-mail ----------------
 
 export type Tom = 'ok' | 'atencao' | 'ruim' | 'neutro';
