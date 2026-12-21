@@ -138,7 +138,8 @@ export async function refazerSemana(o: { prazo: number; video?: boolean; agora?:
         continue;
       }
       const urls = new Set(c.fontes.map((f) => f.url).filter(Boolean));
-      const fontes = [...c.fontes, ...(s.valores.fontes || []).filter((f) => !f.url || !urls.has(f.url))];
+      const nomes = new Set(c.fontes.map((f) => `${f.nome.trim().toLowerCase()}|${f.data || ''}`));
+      const fontes = [...c.fontes, ...(s.valores.fontes || []).filter((f) => (f.url ? !urls.has(f.url) : !nomes.has(`${f.nome.trim().toLowerCase()}|${f.data || ''}`)))];
       const descricoes = new Set(c.midias.map((m) => m.descricao));
       const midias = [...c.midias, ...(s.valores.midias || []).filter((m) => !descricoes.has(m.descricao))].slice(0, 12);
       const ed = await editarPeca(c.id, {
@@ -209,6 +210,7 @@ export async function refazerLegendas(o: { prazo: number }): Promise<{ itens: It
       const ed = await editarPeca(c.id, {
         legenda,
         ...(s.valores.hashtags?.length ? { hashtags: s.valores.hashtags } : {}),
+        fontes: c.fontes.filter((f, i, xs) => xs.findIndex((g) => (g.url || '') === (f.url || '') && g.nome.trim().toLowerCase() === f.nome.trim().toLowerCase() && (g.data || '') === (f.data || '')) === i),
         ...(c.formato === 'reel' && !c.producao?.modalidade ? { producao: { ...(c.producao || {}), modalidade: modalidadeSugerida(c) } } : {}),
         revisao: [...new Set(['Legenda refeita para combinar com o roteiro novo em 21/12: confira antes de enviar.', ...(c.revisao || []), ...s.avisos])].slice(0, 15),
       });
