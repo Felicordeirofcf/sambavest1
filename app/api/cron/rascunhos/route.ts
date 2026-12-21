@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { config } from '@/lib/automacao/config';
 import { growthLigado } from '@/lib/growth/flag';
-import { refazerLegendas, refazerSemana, rotinaRascunhosSemana } from '@/lib/growth/rascunhosSemana';
+import { corrigirModalidades, refazerLegendas, refazerSemana, rotinaRascunhosSemana } from '@/lib/growth/rascunhosSemana';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -18,6 +18,10 @@ export async function GET(request: Request) {
   if (!growthLigado()) return NextResponse.json({ ok: true, pulada: 'Growth desligado' });
   const params = new URL(request.url).searchParams;
   // Refazer as peças desta semana no padrão novo (disparo manual pelo GitHub Actions, tarefa refazer-semana).
+  if (params.get('refazer') === '1' && params.get('corrigir') === '1') {
+    const f = await corrigirModalidades();
+    return NextResponse.json({ ok: true, corrigidas: f.corrigidas, videos: f.videos });
+  }
   if (params.get('refazer') === '1' && params.get('legendas') === '1') {
     const f = await refazerLegendas({ prazo: Date.now() + 270_000 });
     return NextResponse.json({ ok: true, pulada: f.pulada, legendas: f.itens.filter((i) => i.ok).length, falhas: f.itens.filter((i) => !i.ok).length, restam: f.restam });
