@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Conteudo } from '../lib/growth/conteudoLogica.ts';
-import { pecasParaRefazer, GRADE_SEMANA, MAX_POR_SEMANA, chaveDaVaga, ideiaDaVaga, quandoDaVaga, semanaAlvo, vagaOcupada, vagasVazias } from '../lib/growth/rascunhosSemanaLogica.ts';
+import { modalidadeSugerida, pecasParaRefazer, GRADE_SEMANA, MAX_POR_SEMANA, chaveDaVaga, ideiaDaVaga, quandoDaVaga, semanaAlvo, vagaOcupada, vagasVazias } from '../lib/growth/rascunhosSemanaLogica.ts';
 
 const SP = (s: string) => Date.parse(`${s}-03:00`);
 const SEG = SP('2026-12-28T00:00:00'); // segunda seguinte ao domingo 27/12
@@ -61,4 +61,13 @@ test('pecasParaRefazer: Reel e Stories desta semana, rascunho ou revisão, daqui
     peca({ id: 'h', titulo: 'Repost do reel com maior retenção', formato: 'reel', status: 'rascunho', quando: SP('2026-12-25T18:30:00') }),
   ];
   assert.deepEqual(pecasParaRefazer(ps, agora, new Set(['g'])).map((c) => c.id), ['b', 'a']);
+});
+
+test('modalidadeSugerida: camisa, memória, curiosidade ou notícia', () => {
+  assert.equal(modalidadeSugerida(peca({ pilar: 'produto', produto: 'Camisa Grande Rio' } as Partial<Conteudo>)), 'camisas');
+  assert.equal(modalidadeSugerida(peca({ pilar: 'produto' } as Partial<Conteudo>)), 'noticia');
+  assert.equal(modalidadeSugerida(peca({ quadro: 'historia' } as Partial<Conteudo>)), 'memoria');
+  assert.equal(modalidadeSugerida(peca({ titulo: 'O que é um griô?' })), 'curiosidade');
+  assert.equal(modalidadeSugerida(peca({ titulo: 'Quem é Zeneida?' })), 'curiosidade');
+  assert.equal(modalidadeSugerida(peca({ titulo: 'R$ 1 milhão por escola' })), 'noticia');
 });

@@ -80,3 +80,11 @@ export function pecasParaRefazer(pecas: Conteudo[], agora: number, refeitas: Set
     .filter((c) => (c.formato === 'reel' || c.formato === 'stories') && (c.status === 'rascunho' || c.status === 'revisao') && !!c.quando && c.quando >= agora && c.quando < fim && !refeitas.has(c.id) && !/^repost/i.test((c.titulo || '').trim()))
     .sort((a, b) => (a.quando || 0) - (b.quando || 0));
 }
+
+/** Modalidade do vídeo para um Reel refeito que ficou sem ela (o motor não gera vídeo sem modalidade). */
+export function modalidadeSugerida(c: Pick<Conteudo, 'pilar' | 'quadro' | 'produto' | 'titulo'>): 'noticia' | 'memoria' | 'curiosidade' | 'camisas' {
+  if (c.pilar === 'produto' && c.produto) return 'camisas';
+  if (c.quadro === 'historia') return 'memoria';
+  if (c.pilar === 'interacao' || /^(o que|quem|qual|por que|você sabia)\b/i.test((c.titulo || '').trim())) return 'curiosidade';
+  return 'noticia';
+}

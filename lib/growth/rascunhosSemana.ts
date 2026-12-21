@@ -4,7 +4,7 @@
 // semana, uma rodada por vez. Só RASCUNHO: nada vai para aprovação, nada é aprovado nem publicado.
 import { adquirirTrava, kvGet, kvSet, liberarTrava } from '../automacao/kv';
 import { criarPecaUnica, editarPeca, listarConteudo, pedirVideoDaPeca } from './conteudo';
-import { chaveDaVaga, ideiaDaVaga, MAX_POR_RODADA, pecasParaRefazer, quandoDaVaga, semanaAlvo, vagasVazias, type Vaga } from './rascunhosSemanaLogica';
+import { chaveDaVaga, ideiaDaVaga, MAX_POR_RODADA, modalidadeSugerida, pecasParaRefazer, quandoDaVaga, semanaAlvo, vagasVazias, type Vaga } from './rascunhosSemanaLogica';
 import { lerSugestao, sugerirPeca } from './sugerirIA';
 
 export const modeloRascunhos = () => process.env.AGENTE_RASCUNHOS_MODELO?.trim() || 'claude-sonnet-5-5';
@@ -165,6 +165,58 @@ export async function refazerSemana(o: { prazo: number; video?: boolean; agora?:
     }
     const restam = pecasParaRefazer(await listarConteudo(), agora, refeitas).length;
     return { itens, restam, videos };
+  } finally {
+    await liberarTrava(TRAVA).catch(() => undefined);
+  }
+}
+
+// ---------- Legendas das peças refeitas (pedido do Felipe em 21/12/2026, "Refazer legendas") ----------
+
+const K_LEGENDAS = 'growth:agente:refeitas:legendas';
+const K_BACKUP_LEG = (id: string) => `growth:agente:refazer:legenda:${id}`;
+
+/** Reescreve legenda e hashtags das peças já refeitas (rascunho), até 3 por rodada, combinando com o roteiro novo. */
+export async function refazerLegendas(o: { prazo: number }): Promise<{ itens: ItemRefeito[]; restam: number; pulada?: string }> {
+  if (!(await adquirirTrava(TRAVA, 290))) return { itens: [], restam: -1, pulada: 'outra rodada em andamento' };
+  try {
+    const refeitas = new Set((await kvGet<string[]>(K_REFEITAS).catch(() => null)) || []);
+    const feitas = new Set((await kvGet<string[]>(K_LEGENDAS).catch(() => null)) || []);
+    const fila = () => listarConteudo().then((ps) => ps.filter((c) => refeitas.has(c.id) && !feitas.has(c.id) && c.status === 'rascunho'));
+    const itens: ItemRefeito[] = [];
+    for (const c of (await fila()).slice(0, MAX_POR_RODADA)) {
+      if (o.prazo - Date.now() < 90_000) break;
+      await kvSet(K_BACKUP_LEG(c.id), { em: Date.now(), legenda: c.legenda, hashtags: c.hashtags }, 30 * 86_400).catch(() => undefined);
+      const r = await sugerirPeca(
+        {
+          formato: c.formato,
+          pilar: c.pilar,
+          escola: c.escola || '',
+          produto: c.produto || '',
+          ideia: `Escreva a legenda e as hashtags desta peça ("${c.titulo}") combinando com o roteiro que já está pronto. Devolva o roteiro igual, sem mudar. Mantenha só os fatos que já têm fonte.`,
+          fato: c.fontes.map((f) => [f.nome, f.url, f.data].filter(Boolean).join(' - ')).join('\n').slice(0, 4000),
+          buscar: false,
+          rascunho: { id: c.id, titulo: c.titulo, quadro: c.quadro, plataformas: c.plataformas, quando: c.quando, legenda: '', roteiro: c.roteiro || [], telas: c.telas || [], fontes: c.fontes || [] },
+        },
+        Date.now(),
+        { modelo: modeloRascunhos() }
+      );
+      const s = r.ok ? await lerSugestao(r.id) : null;
+      const legenda = s?.valores.legenda?.trim() || '';
+      if (!s || !legenda) {
+        itens.push({ id: c.id, titulo: c.titulo, formato: c.formato, ok: false, erro: r.ok ? 'IA sem legenda' : r.erro });
+        continue;
+      }
+      const ed = await editarPeca(c.id, {
+        legenda,
+        ...(s.valores.hashtags?.length ? { hashtags: s.valores.hashtags } : {}),
+        ...(c.formato === 'reel' && !c.producao?.modalidade ? { producao: { ...(c.producao || {}), modalidade: modalidadeSugerida(c) } } : {}),
+        revisao: [...new Set(['Legenda refeita para combinar com o roteiro novo em 21/12: confira antes de enviar.', ...(c.revisao || []), ...s.avisos])].slice(0, 15),
+      });
+      if (ed.ok) feitas.add(c.id);
+      itens.push({ id: c.id, titulo: c.titulo, formato: c.formato, ok: ed.ok, erro: ed.ok ? undefined : ed.erro });
+    }
+    await kvSet(K_LEGENDAS, [...feitas].slice(-200), 30 * 86_400).catch(() => undefined);
+    return { itens, restam: (await fila()).length };
   } finally {
     await liberarTrava(TRAVA).catch(() => undefined);
   }

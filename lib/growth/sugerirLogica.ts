@@ -257,6 +257,8 @@ export function direitoDaIdeia(d: string): Midia['direitos'] {
   const t = d.toLocaleLowerCase('pt-BR').replace(/\b(sem|nada de|evitando|n[ãa]o usar)\s+(o |a |os |as )?(samba[- ]?enredo|letras?|[áa]udio d[oa] samba)[^,;)]*/g, ' ');
   // Áudio ou letra de samba-enredo nunca vem liberado, mesmo "próprio": continua bloqueado.
   if (/samba[- ]?enredo|\bletra\b|[áa]udio d[oa] samba/.test(t)) return 'verificar';
+  // Vídeo ou foto livre do Wikimedia Commons (domínio público, CC0, CC BY, CC BY-SA) com crédito: banco de imagens livre.
+  if (/commons|\bcc0\b|\bcc[- ]by\b|dom[íi]nio p[úu]blico|(v[íi]deo|foto|imagem)s? livres?/.test(t) && !/\b(nc|nd)\b|n[ãa]o comercial|youtube|tv\b|emissora|reportagem/.test(t)) return 'licenciada';
   if (/terceir|jornal|fot[óo]grafo|perfil|reportagem|tv\b|emissora|desfile oficial|imagem da (globo|liesa)/.test(t)) return 'verificar';
   if (/\bescudos?\b|\bbras[ãa]o\b|logo da escola/.test(t) && !/foto|v[íi]deo/.test(t)) return 'licenciada';
   if (/(grava[çc][ãa]o|arte|foto|v[íi]deo|card|tela)s?\s+(pr[óo]pri|da loja|nossa)|\bpr[óo]pri[ao]s?\b|camisa da loja/.test(t)) return 'propria';
