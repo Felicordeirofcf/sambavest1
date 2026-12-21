@@ -233,3 +233,26 @@ export async function refazerLegendas(o: { prazo: number }): Promise<{ itens: It
     await liberarTrava(TRAVA).catch(() => undefined);
   }
 }
+
+/** Correção de 21/12: Reels refeitos que ficaram como "camisas" sem camisa escolhida voltam à modalidade lida do conteúdo. */
+export async function corrigirModalidades(): Promise<{ corrigidas: number; videos: number }> {
+  const refeitas = new Set((await kvGet<string[]>(K_REFEITAS).catch(() => null)) || []);
+  let corrigidas = 0;
+  let videos = 0;
+  for (const c of (await listarConteudo()).filter((x) => refeitas.has(x.id) && x.formato === 'reel' && x.status === 'rascunho' && x.producao?.modalidade === 'camisas' && !x.produto)) {
+    const e = modalidadeParaVideo(c, Date.now());
+    const ed = await editarPeca(c.id, {
+      producao: { ...(c.producao || {}), modalidade: e.modalidade },
+      revisao: [`Modalidade escolhida pelo painel: ${MODALIDADES[e.modalidade].rotulo}. ${e.motivo}`, ...(c.revisao || []).filter((l) => !l.startsWith('Modalidade escolhida pelo painel:'))].slice(0, 15),
+    });
+    if (!ed.ok) continue;
+    corrigidas++;
+    // Vídeo que o motor já fez (ou falhou) como camisas: pede de novo. Na fila, o motor lê a modalidade nova ao pegar.
+    const v = ed.conteudo.geracao?.video;
+    if (v && (v.status === 'pronto' || v.status === 'falhou')) {
+      const pv = await pedirVideoDaPeca(c.id);
+      if (pv.ok) videos++;
+    }
+  }
+  return { corrigidas, videos };
+}

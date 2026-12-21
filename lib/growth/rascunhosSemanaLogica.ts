@@ -88,7 +88,11 @@ export function pecasParaRefazer(pecas: Conteudo[], agora: number, refeitas: Set
  * O motor só faz as da etapa 1: entrevista e bastidores sem material enviado viram notícia.
  */
 export function modalidadeParaVideo(c: Conteudo, agora: number): Escolha {
-  const e = escolherModalidade(pautaDaPeca(c), agora);
+  // A legenda costuma chamar para a loja ("camisa", "loja"): o assunto do vídeo sai do título e do roteiro.
+  const pauta = { ...pautaDaPeca(c), texto: [c.titulo, ...(c.roteiro || [])].join('\n') };
+  let e = escolherModalidade(pauta, agora);
+  // Divulgação de camisas só com a camisa escolhida (produto relacionado); sem ela o vídeo não tem o que mostrar.
+  if (e.modalidade === 'camisas' && !c.produto) e = escolherModalidade({ ...pauta, produto: undefined, texto: pauta.texto.replace(/\b(camisas?|camisetas?|cole[çc][ãa]o|vitrine|loja)\b/gi, ' ') }, agora);
   if (MODALIDADES[e.modalidade].etapa === 1) return e;
   return { modalidade: 'noticia', motivo: `${e.motivo} Sem material enviado, começa como notícia.`, confianca: 'baixa' };
 }

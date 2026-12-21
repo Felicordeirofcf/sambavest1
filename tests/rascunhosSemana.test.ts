@@ -71,4 +71,8 @@ test('modalidadeParaVideo: lê o conteúdo e fica nas modalidades que o motor fa
   const m = modalidadeParaVideo(peca({ ...base, titulo: 'Bastidores do barracão' } as Partial<Conteudo>), agora);
   assert.ok(['noticia', 'memoria', 'curiosidade', 'camisas'].includes(m.modalidade));
   assert.ok(m.motivo.length > 0);
+  // Legenda que chama para a loja não vira divulgação de camisa.
+  const n = modalidadeParaVideo(peca({ ...base, titulo: 'O que é um griô?', legenda: 'Garanta sua camisa na loja!', roteiro: ['0-2s | bateria | O QUE É UM GRIÔ? | som ambiente'] } as Partial<Conteudo>), agora);
+  assert.notEqual(n.modalidade, 'camisas');
+  assert.notEqual(modalidadeParaVideo(peca({ ...base, titulo: 'Seu presente é a camisa da escola?' } as Partial<Conteudo>), agora).modalidade, 'camisas');
 });
