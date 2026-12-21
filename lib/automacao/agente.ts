@@ -49,6 +49,8 @@ export type ResultadoAgente = {
   texto?: string; // resposta para o cliente
   /** Mensagens que saem ANTES do texto, cada uma sozinha (ex.: o Pix copia e cola, para copiar de uma vez). */
   antes?: string[];
+  /** Mensagens que saem DEPOIS do texto, cada uma sozinha. O Pix copia e cola vai aqui, só o código. */
+  depois?: string[];
   humano: boolean; // passar para uma pessoa
   motivoHumano?: string;
   semResposta?: boolean; // não mandar nada ao cliente, nem o aviso de "já te respondem";
@@ -953,12 +955,30 @@ export async function responderComIA(params: {
         .join('\n')
         .trim();
       if (venda) {
-        const antes: string[] = [];
-        if (venda.codigo && !texto.includes(venda.codigo)) antes.push(venda.codigo);
-        const faltaLink = !venda.codigo && venda.link && !texto.includes(venda.link);
-        const final = faltaLink ? `${texto ? `${texto}\n\n` : ''}Link para pagar: ${venda.link}` : texto;
-        if (!final && !antes.length) return { ...res, humano: true, motivoHumano: 'IA não gerou resposta' };
-        return { ...res, texto: final || 'É só copiar o código acima e colar no app do seu banco, na opção Pix copia e cola.', antes };
+        // O código Pix vai SEMPRE numa mensagem só dele, logo depois do texto, para o cliente
+        // tocar, copiar e colar no banco de uma vez (pedido do Felipe, 21/12). Se o modelo
+        // escreveu o código no meio do texto, ele sai do texto.
+        const depois: string[] = [];
+        let semCodigo = texto;
+        if (venda.codigo) {
+          semCodigo = texto
+            .split(venda.codigo)
+            .join('')
+            .split('\n')
+            .filter((l) => !/^\W*(pix\s*)?(copia\s*e\s*cola|c[oó]digo)\W*$/i.test(l.trim()) || !l.trim())
+            .join('\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+          depois.push(venda.codigo);
+        }
+        const faltaLink = !venda.codigo && venda.link && !semCodigo.includes(venda.link);
+        const final = faltaLink ? `${semCodigo ? `${semCodigo}\n\n` : ''}Link para pagar: ${venda.link}` : semCodigo;
+        if (!final && !depois.length) return { ...res, humano: true, motivoHumano: 'IA não gerou resposta' };
+        return {
+          ...res,
+          texto: final || 'Seu pedido está feito! O código do Pix vai na mensagem abaixo: é só copiar e colar no app do seu banco, na opção Pix copia e cola.',
+          depois,
+        };
       }
       if (!texto) return { ...res, humano: true, motivoHumano: 'IA não gerou resposta' };
       return { ...res, texto };

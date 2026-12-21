@@ -314,7 +314,7 @@ async function atenderComIA(
     res.intencao = `ia (${nomes.join(', ') || 'sem ferramentas'}; ${ia.tokens.entrada}+${ia.tokens.saida} tokens)`;
     // O cliente escreveu de novo enquanto a IA pensava: a mensagem nova vai responder tudo junto.
     // Só descarta se nada foi feito no mundo (pedido, Pix, foto já enviada, lista de espera).
-    if (idMensagem && !nomes.some((n) => FERRAMENTAS_COM_EFEITO.has(n)) && !(ia.antes || []).length) {
+    if (idMensagem && !nomes.some((n) => FERRAMENTAS_COM_EFEITO.has(n)) && !(ia.antes || []).length && !(ia.depois || []).length) {
       const agoraConv = await obterConversa(numero);
       if (agoraConv && ultimaDoCliente(agoraConv) !== idMensagem) {
         res.ignorada = 'cliente mandou outra mensagem enquanto a IA pensava: a próxima responde tudo junto';
@@ -334,6 +334,14 @@ async function atenderComIA(
         c.mensagens.push({ id, de: 'robo', texto: ia.texto!, em: Date.now() });
         if (ia.pedidos) c.pedidos = ia.pedidos;
         if (ia.humano) c.humanoAte = Date.now() + r.silencioHoras * 3_600_000;
+      });
+      res.respondeu = true;
+    }
+    // Pix copia e cola sozinho numa mensagem, logo depois do texto, para copiar de uma vez
+    for (const extra of ia.depois || []) {
+      const idExtra = await enviarAoCliente(numero, extra);
+      conversa = await alterarConversa(numero, (c) => {
+        c.mensagens.push({ id: idExtra, de: 'robo', texto: extra, em: Date.now() });
       });
       res.respondeu = true;
     }
