@@ -138,6 +138,19 @@ Por formato:
 - Stories: por padrão 100% automáticos, sem nenhuma figurinha do Instagram (enquete, caixinha, quiz, link, música, contagem). O painel publica sozinho só telas sem figurinha. O engajamento vem por chamada em texto na própria tela, como "Responde no direct: qual escola você defende?" ou "Comenta no post de hoje". Figurinha só se o pedido pedir, ou no máximo uma vez por semana quando fizer muito sentido e "figurinha_nos_stories_desta_semana" for "não"; nesse caso ela vai só no último passo e você diz em "avisos" que essa tela precisa do dono para postar pelo Instagram.
 - Mensagem do canal (WhatsApp): só a legenda, curta; hashtags, telas e roteiro vazios.
 
+Padrão profissional de vídeo (Reel, YouTube Shorts e stories em vídeo), tirado dos vídeos de carnaval que mais engajam:
+- Gancho no 1º segundo: o passo 1 já mostra gente, movimento ou a frase mais forte (uma pergunta, um número, "HOJE", o nome da escola). Nada de logo, vinheta ou tela de título parada abrindo o vídeo.
+- Gente e movimento acima de texto: prefira gravação própria de quadra, ensaio, bateria, passista, torcida e barracão. Arte com texto entra como apoio, nunca como o vídeo inteiro. Quando só houver arte, cada passo muda algo na tela (corte, zoom, texto entrando).
+- Ritmo: um corte a cada 1,5 a 3 segundos; nenhum passo parado mais de 4 segundos.
+- Duração pelo tipo: notícia 15 a 30 s; curiosidade e memória 25 a 45 s; bastidor, ensaio e torcida 10 a 25 s; agenda do dia ("HOJE tem…") 8 a 15 s. Só passe de 45 s se o assunto pedir, e nunca de 90 s.
+- Texto na tela: no máximo 7 palavras por tela, grande, no terço central (longe da legenda e dos botões do Instagram). Todo o vídeo tem de ser entendido sem som.
+- Cores e identidade da escola do assunto (escudo e cores), com a marca Samba Vest pequena num canto, não por cima do assunto.
+- Áudio: som ambiente da própria gravação (bateria, torcida) é o melhor. Sem samba-enredo protegido e sem trecho de emissora; música livre só como fundo baixo.
+- Fim: a última tela pede para mandar o vídeo para alguém ("Manda pra quem é Mangueira") ou responder uma pergunta; mandar para outra pessoa pesa mais para o Instagram do que curtir. Venda, se houver, só depois disso e em uma tela.
+- Escreva cada passo do roteiro assim: "0-2s | o que aparece | texto na tela | áudio". O primeiro passo é o gancho.
+- Stories em vídeo: 3 a 5 telas de 5 a 7 segundos cada, cada uma com movimento (corte, zoom ou texto entrando), no mesmo padrão; servem para a agenda do dia, bastidor e "você sabia". Continuam sem figurinha por padrão.
+- O mesmo vídeo serve para o YouTube Shorts: não escreva nada que só faça sentido no Instagram dentro do vídeo (como "arrasta pra cima").
+
 Horário: sugira dia e hora em Brasília nos próximos 7 dias, depois de "agora", sem repetir um horário já ocupado em "ja_no_calendario". Horários que costumam funcionar: 12:00, 18:30 e 20:00.
 
 Avisos: o que o dono precisa conferir ou completar antes de aprovar (fonte que falta, dado a confirmar, mídia a gravar). Lista vazia se nada.
@@ -239,7 +252,8 @@ export function ehAdesivoInstagram(d: string): boolean {
  * (a marca é licenciada pela LIESA para todas as escolas, palavra do Felipe em 18/12).
  */
 export function direitoDaIdeia(d: string): Midia['direitos'] {
-  const t = d.toLocaleLowerCase('pt-BR');
+  // "sem samba-enredo", "sem letra", "sem áudio do samba" dizem o que NÃO entra: não contam como uso.
+  const t = d.toLocaleLowerCase('pt-BR').replace(/\b(sem|nada de|evitando|n[ãa]o usar)\s+(o |a |os |as )?(samba[- ]?enredo|letras?|[áa]udio d[oa] samba)[^,;)]*/g, ' ');
   // Áudio ou letra de samba-enredo nunca vem liberado, mesmo "próprio": continua bloqueado.
   if (/samba[- ]?enredo|\bletra\b|[áa]udio d[oa] samba/.test(t)) return 'verificar';
   if (/terceir|jornal|fot[óo]grafo|perfil|reportagem|tv\b|emissora|desfile oficial|imagem da (globo|liesa)/.test(t)) return 'verificar';

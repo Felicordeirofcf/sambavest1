@@ -167,6 +167,10 @@ test('direitoDaIdeia: áudio ou letra de samba-enredo segue a verificar', () => 
   assert.equal(direitoDaIdeia('Áudio do samba-enredo 2027 de fundo'), 'verificar');
   assert.equal(direitoDaIdeia('Gravação própria cantando a letra do samba'), 'verificar');
   assert.equal(direitoDaIdeia('Gravação própria da quadra'), 'propria');
+  // Dizer o que NÃO entra não bloqueia a gravação própria.
+  assert.equal(direitoDaIdeia('Gravação própria: torcida cantando na quadra e bateria tocando (som ambiente, sem samba-enredo)'), 'propria');
+  assert.equal(direitoDaIdeia('Gravação própria do ensaio, sem letra de samba'), 'propria');
+  assert.equal(direitoDaIdeia('Gravação própria com samba-enredo de fundo, sem cortes'), 'verificar');
 });
 
 test('direitoDaIdeia: arte, card ou fundo feitos pela loja são arte própria', () => {
