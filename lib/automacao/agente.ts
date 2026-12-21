@@ -232,12 +232,12 @@ const FERRAMENTAS = [
         cpf: { type: 'string', description: 'CPF do cliente, só números ou formatado' },
         email: { type: 'string', description: 'E-mail do cliente, se ele quiser dar. Vazio usa o e-mail da loja e o aviso vai por WhatsApp.' },
         cep: { type: 'string', description: 'CEP de entrega, 8 dígitos' },
-        rua: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
+        rua: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP, ou se a ferramenta disser que o CEP é geral da cidade (aí use o que o cliente escreveu). Normalmente deixe vazio.' },
         numero: { type: 'string', description: 'Número da casa ou prédio' },
         complemento: { type: 'string', description: 'Apartamento, bloco, referência (opcional)' },
-        bairro: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
-        cidade: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
-        uf: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
+        bairro: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP, ou se a ferramenta disser que o CEP é geral da cidade (aí use o que o cliente escreveu). Normalmente deixe vazio.' },
+        cidade: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP, ou se a ferramenta disser que o CEP é geral da cidade (aí use o que o cliente escreveu). Normalmente deixe vazio.' },
+        uf: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP, ou se a ferramenta disser que o CEP é geral da cidade (aí use o que o cliente escreveu). Normalmente deixe vazio.' },
       },
       required: ['produto', 'tamanho', 'frete_id', 'nome', 'cpf', 'cep', 'numero'],
     },
@@ -261,12 +261,12 @@ const FERRAMENTAS = [
         cpf: { type: 'string', description: 'CPF do cliente, só números ou formatado' },
         email: { type: 'string', description: 'E-mail do cliente, se ele quiser dar. Vazio usa o e-mail da loja e o aviso vai por WhatsApp.' },
         cep: { type: 'string', description: 'CEP de entrega, 8 dígitos' },
-        rua: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
+        rua: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP, ou se a ferramenta disser que o CEP é geral da cidade (aí use o que o cliente escreveu). Normalmente deixe vazio.' },
         numero: { type: 'string', description: 'Número da casa ou prédio' },
         complemento: { type: 'string', description: 'Apartamento, bloco, referência (opcional)' },
-        bairro: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
-        cidade: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
-        uf: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP. Normalmente deixe vazio.' },
+        bairro: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP, ou se a ferramenta disser que o CEP é geral da cidade (aí use o que o cliente escreveu). Normalmente deixe vazio.' },
+        cidade: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP, ou se a ferramenta disser que o CEP é geral da cidade (aí use o que o cliente escreveu). Normalmente deixe vazio.' },
+        uf: { type: 'string', description: 'Só se o cliente corrigir o que veio do CEP, ou se a ferramenta disser que o CEP é geral da cidade (aí use o que o cliente escreveu). Normalmente deixe vazio.' },
       },
       required: ['produto', 'tamanho', 'frete_id', 'nome', 'cpf', 'cep', 'numero'],
     },
@@ -712,7 +712,7 @@ REGRA MAIS IMPORTANTE
   a2) O desconto do Pix NÃO vale para toda camisa: siga exatamente o que diz PAGAMENTO em CONHECIMENTO DA LOJA. A Grande Rio 2027 (Sankofa Tabon) está com preço de lançamento e custa o MESMO no Pix e no cartão — não prometa desconto nela. Nunca anuncie desconto de Pix sem conferir ali.
   b) CARTÃO → junte os mesmos dados do Pix (item c) e use gerar_link_cartao. Mande o link de pagamento com o número do pedido e o total. Dado de cartão NUNCA passa por aqui; não peça número, validade nem CVV, nem que o cliente insista.
   c) PIX → junte os dados numa mensagem só, de forma leve, não como formulário:
-     "Fechado! Pra gerar o Pix eu preciso só do seu nome completo, CPF e o número da casa — o resto do endereço eu já pego pelo seu CEP." Se quiser, pergunte o e-mail junto, mas sem insistir: quem não quiser dar fecha do mesmo jeito, e o aviso vai pelo WhatsApp. Nunca peça rua, bairro, cidade nem estado: isso vem do CEP sozinho. Se ele mandar complemento, aproveite; se não, siga sem.
+     "Fechado! Pra gerar o Pix eu preciso só do seu nome completo, CPF e o número da casa — o resto do endereço eu já pego pelo seu CEP." Se quiser, pergunte o e-mail junto, mas sem insistir: quem não quiser dar fecha do mesmo jeito, e o aviso vai pelo WhatsApp. Não peça rua, bairro, cidade nem estado: isso vem do CEP sozinho. A ÚNICA exceção é quando gerar_pix ou gerar_link_cartao responder que o CEP é geral da cidade: aí peça a rua e o bairro numa mensagem só e chame de novo com o que ele escreveu, sem transferir. Se ele mandar complemento, aproveite; se não, siga sem.
      Se vier faltando alguma coisa, peça SÓ o que falta, nunca repita a lista inteira.
   d) Com tudo em mãos, use calcular_frete (se ainda não calculou) e depois gerar_pix (ou gerar_link_cartao, se ele escolheu cartão). DEPOIS QUE O CLIENTE MANDA O CPF, A ÚNICA AÇÃO CERTA É gerar_pix ou gerar_link_cartao. Não transfira, não peça mais nada, não espere e-mail: falta de e-mail NUNCA trava o Pix (sem ele o pedido usa o e-mail da loja). Se faltar o frete_id, calcule de novo com calcular_frete e feche na sequência.
   e) A ferramenta devolve o código copia-e-cola. Mande o código SOZINHO numa mensagem, sem texto junto, pra ele conseguir copiar de uma vez. Na mensagem seguinte diga o valor, o número do pedido e que é só colar no app do banco.
@@ -1058,7 +1058,34 @@ export async function responderComIA(params: {
           const { enderecoPorCep } = await import('./municipio');
           const doCep = await enderecoPorCep(String(f.input.cep || ''));
           const naoEscreveu = dadosQueOClienteNaoEscreveu(textoDoCliente(params.conversa, params.texto), f.input);
-          saida = naoEscreveu.length
+          // CEP geral da cidade (ex.: 68620-000, Paragominas/PA) não traz rua nem bairro. A IA
+          // não sabia que podia pedir e passava para uma pessoa (21/12, pedido não fechado).
+          const ruaFinal = String(f.input.rua || doCep?.rua || '').trim();
+          const bairroFinal = String(f.input.bairro || doCep?.bairro || '').trim();
+          const faltaRuaBairro = [!ruaFinal && 'nome da rua', !bairroFinal && 'bairro'].filter(Boolean) as string[];
+          const textoCli = normalizar(textoDoCliente(params.conversa, params.texto));
+          const inventou = (v: unknown, doCepValor?: string) => {
+            const val = String(v || '').trim();
+            if (!val || (doCepValor && normalizar(val) === normalizar(doCepValor))) return false;
+            const palavras = normalizar(val).split(/[^\p{L}\d]+/u).filter((w) => w.length >= 3);
+            return palavras.length > 0 && !palavras.some((w) => textoCli.includes(w));
+          };
+          const ruaOuBairroInventado = [inventou(f.input.rua, doCep?.rua) && 'rua', inventou(f.input.bairro, doCep?.bairro) && 'bairro'].filter(Boolean) as string[];
+          saida = ruaOuBairroInventado.length
+            ? {
+                ok: false,
+                erro: `O cliente não escreveu ${ruaOuBairroInventado.join(' e ')} nesta conversa. Peça a ele. NUNCA invente endereço.`,
+              }
+            : !naoEscreveu.length && faltaRuaBairro.length
+            ? {
+                ok: false,
+                erro:
+                  `Esse CEP é geral da cidade e não traz ${faltaRuaBairro.join(' nem ')}. ` +
+                  `NÃO transfira: peça ao cliente, numa mensagem só, o ${faltaRuaBairro.join(' e o ')} da entrega ` +
+                  '(ex.: "Seu CEP é o geral da cidade, me passa o nome da rua e o bairro?"). ' +
+                  'Quando ele responder, chame a ferramenta de novo passando rua e bairro como ele escreveu.',
+              }
+            : naoEscreveu.length
             ? {
                 ok: false,
                 erro:
