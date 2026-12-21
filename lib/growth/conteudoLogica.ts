@@ -16,6 +16,7 @@ export const FORMATOS = {
   post: 'Post',
   stories: 'Stories',
   canal: 'Mensagem do canal',
+  youtube: 'Vídeo do YouTube',
 } as const;
 export type Formato = keyof typeof FORMATOS;
 
@@ -23,6 +24,7 @@ export const PLATAFORMAS = {
   instagram: 'Instagram',
   facebook: 'Facebook',
   canal: 'Canal do WhatsApp',
+  youtube: 'YouTube',
 } as const;
 export type Plataforma = keyof typeof PLATAFORMAS;
 
@@ -206,6 +208,8 @@ export function validarNovo(n: Partial<NovoConteudo>): string | null {
   if (!pl.length) return 'Escolha ao menos uma plataforma.';
   if (n.formato === 'canal' && pl.some((p) => p !== 'canal')) return 'Mensagem do canal vai só para o canal do WhatsApp.';
   if (n.formato !== 'canal' && pl.includes('canal')) return 'O canal do WhatsApp recebe só peças do formato "Mensagem do canal".';
+  if (n.formato === 'youtube' && pl.some((p) => p !== 'youtube')) return 'Vídeo do YouTube vai só para o YouTube.';
+  if (n.formato !== 'youtube' && pl.includes('youtube')) return 'O YouTube recebe só peças do formato "Vídeo do YouTube".';
   if (n.quadro !== undefined && !(n.quadro in QUADROS)) return 'Quadro editorial desconhecido.';
   if (n.quando !== undefined && !Number.isFinite(n.quando)) return 'Horário inválido.';
   return null;
@@ -308,6 +312,7 @@ export function pendenciasParaRevisao(c: Conteudo, agora: number): string[] {
     p.push(c.formato === 'canal' ? 'Escreva a mensagem do canal.' : 'Escreva a legenda.');
   }
   if (c.formato === 'reel' && !c.roteiro.length) p.push('Escreva o roteiro do reel.');
+  if (c.formato === 'youtube' && !c.midias.some((m) => /^https:\/\/\S+\.mp4(\?|$)/i.test(m.url || ''))) p.push('Falta o vídeo (link https do mp4).');
   if (c.formato === 'carrossel') {
     if (c.telas.length < 2) p.push('Carrossel precisa de pelo menos 2 telas.');
     if (c.telas.length > LIMITE_TELAS_CARROSSEL) p.push(`O Instagram aceita até ${LIMITE_TELAS_CARROSSEL} telas.`);

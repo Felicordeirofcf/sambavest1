@@ -17,13 +17,20 @@ export const pedeMesmaLicenca = (l: string) => /by-sa/i.test(l.replace(/\s+/g, '
 export const VIDEO_MAX_BYTES = 200 * 1024 * 1024;
 export const DURACAO_MIN_S = 5;
 export const DURACAO_MAX_S = 90;
+/** Vídeo longo do YouTube (deitado, 16:9): de 1 minuto a 1 hora. O painel não publica no YouTube. */
+export const YT_DURACAO_MIN_S = 60;
+export const YT_DURACAO_MAX_S = 3600;
+/** Limite da descrição do YouTube. */
+export const YT_DESCRICAO_MAX = 5000;
 /** Vídeo guardado no Blob some sozinho depois disso (cabe no 1 GB grátis do plano Hobby). */
 export const VIDEO_TTL_DIAS = 45;
 /** Horário dos reels do motor (São Paulo): o mesmo das peças que mais engajam. */
 export const HORARIO_REEL = '18:30';
 
 export type FonteMotor = { titulo: string; autor: string; licenca: string; licencaUrl: string; paginaUrl: string };
+export type TipoEnvio = 'reel' | 'youtube';
 export type EnvioMotor = {
+  tipo: TipoEnvio;
   jobId: string;
   modelo: string;
   titulo: string;
@@ -36,7 +43,10 @@ export type EnvioMotor = {
   duracaoSeg: number;
   largura: number;
   altura: number;
+  /** Primeira fonte (Reel tem uma só). */
   fonte: FonteMotor;
+  /** Todas as fontes (vídeo do YouTube montado com várias fotos). */
+  fontes: FonteMotor[];
   pendencias: string[];
 };
 
@@ -76,34 +86,47 @@ export function validarEnvio(body: unknown): EnvioMotor | { erro: string } {
   if (b.publish !== undefined || b.publicar !== undefined) return { erro: 'O motor não publica: envio com pedido de publicação foi recusado.' };
   const titulo = txt(b.titulo, 140);
   if (!titulo) return { erro: 'Falta o título.' };
-  const legenda = txt(b.legenda, 1800);
-  if (!legenda) return { erro: 'Falta a legenda.' };
-  const roteiro = lista(b.roteiro, 30, 400);
-  if (!roteiro.length) return { erro: 'Falta o roteiro (uma linha por cena ou fala).' };
+  const tipo: TipoEnvio = b.tipo === 'youtube' ? 'youtube' : 'reel';
+  const yt = tipo === 'youtube';
+  const legenda = txt(b.legenda, yt ? YT_DESCRICAO_MAX : 1800);
+  if (!legenda) return { erro: yt ? 'Falta a descrição do vídeo.' : 'Falta a legenda.' };
+  const roteiro = lista(b.roteiro, yt ? 60 : 30, 400);
+  if (!roteiro.length) return { erro: yt ? 'Falta o roteiro (capítulos ou uma linha por cena).' : 'Falta o roteiro (uma linha por cena ou fala).' };
   const videoUrl = https(b.videoUrl);
   if (!videoUrl || !urlDoBlob(videoUrl)) return { erro: 'O vídeo precisa estar no Blob do painel (use o token de /api/motor/video/token).' };
   const duracaoSeg = num(b.duracaoSeg);
-  if (!(duracaoSeg >= DURACAO_MIN_S && duracaoSeg <= DURACAO_MAX_S)) return { erro: `O Reel precisa ter de ${DURACAO_MIN_S} a ${DURACAO_MAX_S} segundos.` };
+  const [min, max] = yt ? [YT_DURACAO_MIN_S, YT_DURACAO_MAX_S] : [DURACAO_MIN_S, DURACAO_MAX_S];
+  if (!(duracaoSeg >= min && duracaoSeg <= max))
+    return { erro: yt ? `O vídeo do YouTube precisa ter de ${min / 60} a ${max / 60} minutos.` : `O Reel precisa ter de ${min} a ${max} segundos.` };
   const largura = num(b.largura);
   const altura = num(b.altura);
   if (!(largura > 0 && altura > 0)) return { erro: 'Informe largura e altura do vídeo.' };
-  if (Math.abs(largura / altura - 9 / 16) > 0.02) return { erro: 'O Reel precisa ser vertical 9:16.' };
+  if (yt ? Math.abs(largura / altura - 16 / 9) > 0.02 : Math.abs(largura / altura - 9 / 16) > 0.02)
+    return { erro: yt ? 'O vídeo do YouTube precisa ser deitado 16:9.' : 'O Reel precisa ser vertical 9:16.' };
 
-  const f = (b.fonte && typeof b.fonte === 'object' ? b.fonte : {}) as Record<string, unknown>;
-  const fonte: FonteMotor = {
-    titulo: txt(f.titulo, 200),
-    autor: txt(f.autor, 120),
-    licenca: txt(f.licenca, 40),
-    licencaUrl: https(f.licencaUrl),
-    paginaUrl: https(f.paginaUrl),
-  };
-  if (!fonte.autor) return { erro: 'Fonte sem autor: a licença exige o crédito.' };
-  if (!fonte.licenca || !licencaLivre(fonte.licenca)) return { erro: `Licença não aceita: "${fonte.licenca || 'vazia'}". Só domínio público, CC0, CC BY ou CC BY-SA.` };
-  if (!fonte.licencaUrl) return { erro: 'Fonte sem o link da licença.' };
-  if (!fonte.paginaUrl) return { erro: 'Fonte sem o link da página do arquivo.' };
+  const brutas = yt && Array.isArray(b.fontes) ? (b.fontes as unknown[]).slice(0, 40) : [b.fonte];
+  if (!brutas.length) return { erro: 'Falta a fonte das imagens.' };
+  const fontes: FonteMotor[] = [];
+  for (const bruta of brutas) {
+    const f = (bruta && typeof bruta === 'object' ? bruta : {}) as Record<string, unknown>;
+    const fonte: FonteMotor = {
+      titulo: txt(f.titulo, 200),
+      autor: txt(f.autor, 120),
+      licenca: txt(f.licenca, 40),
+      licencaUrl: https(f.licencaUrl),
+      paginaUrl: https(f.paginaUrl),
+    };
+    if (!fonte.autor) return { erro: 'Fonte sem autor: a licença exige o crédito.' };
+    if (!fonte.licenca || !licencaLivre(fonte.licenca)) return { erro: `Licença não aceita: "${fonte.licenca || 'vazia'}". Só domínio público, CC0, CC BY ou CC BY-SA.` };
+    if (!fonte.licencaUrl) return { erro: 'Fonte sem o link da licença.' };
+    if (!fonte.paginaUrl) return { erro: 'Fonte sem o link da página do arquivo.' };
+    fontes.push(fonte);
+  }
+  const fonte = fontes[0];
 
   const quadro = typeof b.quadro === 'string' && b.quadro in QUADROS ? (b.quadro as Quadro) : undefined;
   return {
+    tipo,
     jobId: b.jobId,
     modelo: txt(b.modelo, 20) || 'V3',
     titulo,
@@ -117,6 +140,7 @@ export function validarEnvio(body: unknown): EnvioMotor | { erro: string } {
     largura,
     altura,
     fonte,
+    fontes,
     pendencias: lista(b.pendencias, 15, 300),
   };
 }
@@ -143,8 +167,55 @@ export const REVISAO_PADRAO = [
   'Confira quem aparece e marcas ao fundo (direito de imagem de terceiros).',
 ];
 
-/** Transforma o envio do motor numa peça de Reel nova. */
+/** Créditos das imagens de um vídeo do YouTube, um por linha (autor, título, licença e link). */
+export function creditosDoYoutube(fontes: FonteMotor[]): string {
+  return fontes
+    .map((f) => `- ${f.autor}${f.titulo ? `, "${f.titulo}"` : ''}, ${f.licenca} (${f.licencaUrl}), via Wikimedia Commons: ${f.paginaUrl}`)
+    .join('\n');
+}
+
+/** Pontos de revisão do vídeo do YouTube (o painel não publica lá: ele sobe pelo Studio). */
+export const REVISAO_YOUTUBE = [
+  'Assista inteiro com som antes de aprovar.',
+  'Samba-enredo no fundo: o YouTube pode reivindicar a música mesmo com a licença.',
+  'Depois de aprovar, baixe o vídeo e suba pelo YouTube Studio com a descrição desta peça.',
+];
+
+/** Transforma o envio do motor numa peça de vídeo do YouTube (16:9, não publica sozinha). */
+function pecaDoYoutube(e: EnvioMotor, quando: number): NovoConteudo {
+  const creditos = creditosDoYoutube(e.fontes);
+  const base = `${e.legenda}\n\nCréditos das imagens:\n`;
+  const legenda = (base + creditos).slice(0, YT_DESCRICAO_MAX);
+  const min = Math.floor(e.duracaoSeg / 60);
+  const seg = Math.round(e.duracaoSeg % 60);
+  return {
+    chave: `motor:${e.jobId}`,
+    titulo: e.titulo,
+    formato: 'youtube',
+    plataformas: ['youtube'],
+    pilar: 'noticia',
+    quadro: e.quadro ?? 'por_dentro',
+    escola: e.escola,
+    legenda,
+    hashtags: e.hashtags.slice(0, 15),
+    roteiro: e.roteiro,
+    midias: [
+      {
+        descricao: `Vídeo do YouTube do motor, ${min}min${String(seg).padStart(2, '0')}, ${e.largura}x${e.altura}, com ${e.fontes.length} imagens do Commons`.slice(0, 200),
+        url: e.videoUrl,
+        direitos: 'licenciada',
+      },
+    ],
+    fontes: e.fontes.slice(0, 10).map((f) => ({ nome: `Wikimedia Commons: ${f.autor} (${f.licenca})`.slice(0, 120), url: f.paginaUrl })),
+    quando,
+    origem: 'importado',
+    revisao: [...new Set([...e.pendencias, ...REVISAO_YOUTUBE])].slice(0, 15),
+  };
+}
+
+/** Transforma o envio do motor numa peça nova: Reel (padrão) ou vídeo do YouTube. */
 export function pecaDoMotor(e: EnvioMotor, quando: number): NovoConteudo {
+  if (e.tipo === 'youtube') return pecaDoYoutube(e, quando);
   const midia: Midia = {
     descricao: `Vídeo do motor (${e.modelo}), ${Math.round(e.duracaoSeg)} s, a partir de "${e.fonte.titulo || 'arquivo do Commons'}" de ${e.fonte.autor} (${e.fonte.licenca})`.slice(0, 200),
     url: e.videoUrl,

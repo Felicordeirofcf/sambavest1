@@ -109,7 +109,8 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
   const texto = textoParaCopiar(c);
   const falta = c.status === 'rascunho' ? pendenciasParaRevisao(c, agora) : [];
   const alertas = avisos(c);
-  const videoReel = c.formato === 'reel' ? videoDaPeca(c) : undefined;
+  const videoReel = c.formato === 'reel' || c.formato === 'youtube' ? videoDaPeca(c) : undefined;
+  const ehYoutube = c.formato === 'youtube';
   const mostraImagens = geraTelas(c.formato) || reelComImagem(c);
   const mod = c.producao?.modalidade;
   const gv = c.geracao?.video;
@@ -501,9 +502,14 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
 
           {videoReel && (
             <div id="video" className="scroll-mt-20">
-            <Cartao titulo="Vídeo do Reel">
-              <video src={videoReel} controls playsInline preload="metadata" className="mx-auto max-h-[70vh] w-full max-w-xs rounded-lg bg-black" />
+            <Cartao titulo={ehYoutube ? 'Vídeo do YouTube' : 'Vídeo do Reel'}>
+              <video src={videoReel} controls playsInline preload="metadata" className={`mx-auto max-h-[70vh] w-full rounded-lg bg-black ${ehYoutube ? 'max-w-3xl' : 'max-w-xs'}`} />
               <p className="mt-2 text-xs text-slate-500">Assista inteiro antes de aprovar. Os itens em “Conferir” aparecem nos avisos da peça.</p>
+              {ehYoutube && (
+                <p className="mt-2 text-sm text-slate-700">
+                  O painel não publica no YouTube. Depois de aprovar, <a href={videoReel} download className="font-semibold text-blue-700 underline">baixe o vídeo</a> e suba pelo YouTube Studio, colando a legenda desta peça na descrição (já tem os créditos das imagens).
+                </p>
+              )}
             </Cartao>
             </div>
           )}

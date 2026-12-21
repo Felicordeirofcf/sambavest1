@@ -67,6 +67,7 @@ export function podePublicarPelaApi(c: Conteudo): string | null {
   const completar = c.status === 'publicado' && !!c.faltou?.length;
   if (c.status !== 'aprovado' && c.status !== 'programado' && c.status !== 'falha' && !completar) return 'Só peça aprovada pode ser publicada.';
   if (c.formato === 'canal') return 'O canal do WhatsApp não tem API de publicação: envie pelo celular.';
+  if (c.formato === 'youtube') return 'O painel não publica no YouTube: baixe o vídeo e suba pelo YouTube Studio.';
   if (c.midias.some((m) => m.direitos === 'verificar')) return 'Há mídia com direitos a verificar.';
   const modalidade = bloqueioDePublicacaoDaModalidade(c, Date.now());
   if (modalidade) return modalidade;
