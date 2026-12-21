@@ -89,10 +89,12 @@ export function pecasParaRefazer(pecas: Conteudo[], agora: number, refeitas: Set
  */
 export function modalidadeParaVideo(c: Conteudo, agora: number): Escolha {
   // A legenda costuma chamar para a loja ("camisa", "loja"): o assunto do vídeo sai do título e do roteiro.
-  const pauta = { ...pautaDaPeca(c), texto: [c.titulo, ...(c.roteiro || [])].join('\n') };
+  // Produto relacionado serve à legenda; o vídeo só é de camisa quando o título ou o roteiro falam da camisa.
+  const sobreCamisa = /\b(camisas?|camisetas?|uniformes?|cole[çc][ãa]o)\b/i.test([c.titulo, ...(c.roteiro || [])].join(' '));
+  const pauta = { ...pautaDaPeca(c), texto: [c.titulo, ...(c.roteiro || [])].join('\n'), ...(sobreCamisa ? {} : { produto: undefined }) };
   let e = escolherModalidade(pauta, agora);
   // Divulgação de camisas só com a camisa escolhida (produto relacionado); sem ela o vídeo não tem o que mostrar.
-  if (e.modalidade === 'camisas' && !c.produto) e = escolherModalidade({ ...pauta, produto: undefined, texto: pauta.texto.replace(/\b(camisas?|camisetas?|cole[çc][ãa]o|vitrine|loja)\b/gi, ' ') }, agora);
+  if (e.modalidade === 'camisas' && (!c.produto || !sobreCamisa)) e = escolherModalidade({ ...pauta, produto: undefined, texto: pauta.texto.replace(/\b(camisas?|camisetas?|cole[çc][ãa]o|vitrine|loja)\b/gi, ' ') }, agora);
   if (MODALIDADES[e.modalidade].etapa === 1) return e;
   return { modalidade: 'noticia', motivo: `${e.motivo} Sem material enviado, começa como notícia.`, confianca: 'baixa' };
 }

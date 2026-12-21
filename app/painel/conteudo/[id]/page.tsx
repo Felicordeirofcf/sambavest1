@@ -22,9 +22,10 @@ import { autoLigado } from '../../../../lib/growth/metaConexao';
 import { entraNoAutomatico } from '../../../../lib/growth/autoPublicarLogica';
 import { DIREITOS, FORMATOS, PILARES, PLATAFORMAS, QUADROS, avisos, pendenciasParaRevisao, sugerirHashtags, textoParaCopiar } from '../../../../lib/growth/conteudoLogica';
 import {
+  aprovarPecaAcao,
   decidirPecaAcao,
   duplicarPecaAcao,
-  enviarPecaAcao,
+  outraVersaoAcao,
   gerarAmbosAcao,
   gerarImagemAcao,
   gerarVideoAcao,
@@ -187,32 +188,48 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
           <Cartao titulo="O que fazer agora">
             {c.status === 'rascunho' && (
               <div className="space-y-3">
-                {falta.length > 0 ? (
+                {c.formato === 'reel' && naFilaMotor ? (
+                  <p className="text-sm text-slate-700">O motor está fazendo o vídeo. Quando ficar pronto, ele aparece aqui para você aprovar ou pedir outra versão.</p>
+                ) : falta.length > 0 ? (
                   <>
-                    <p className="text-sm text-slate-700">Antes de enviar para aprovação:</p>
+                    <p className="text-sm text-slate-700">Falta para aprovar:</p>
                     <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
                       {falta.map((f) => (
                         <li key={f}>{f}</li>
                       ))}
                     </ul>
-                    <Link href={`/painel/conteudo/${c.id}?editar=1`} className={botaoSecundario}>Completar eu mesmo</Link>
-                    <SugerirIA acao={sugerirPecaAcao} disponivel={iaPronta} aberto peca={c} />
                   </>
                 ) : (
-                  <>
-                    {alertasPeca.length > 0 && (
-                      <ul className="space-y-1 text-sm text-amber-800">
-                        {alertasPeca.map((a) => (
-                          <li key={a}>• {a}</li>
-                        ))}
-                      </ul>
-                    )}
-                    <form action={enviarPecaAcao}>
-                      <input type="hidden" name="id" value={c.id} />
-                      <BotaoEnviando texto="Enviar para aprovação" enviando="Enviando…" className={botaoPrincipal} />
-                    </form>
-                  </>
+                  alertasPeca.length > 0 && (
+                    <ul className="space-y-1 text-sm text-amber-800">
+                      {alertasPeca.map((a) => (
+                        <li key={a}>• {a}</li>
+                      ))}
+                    </ul>
+                  )
                 )}
+                <div className="flex flex-wrap items-end gap-2">
+                  {falta.length === 0 && (
+                    <form action={aprovarPecaAcao}>
+                      <input type="hidden" name="id" value={c.id} />
+                      <BotaoEnviando texto="Aprovar" enviando="Aprovando…" className={botaoPrincipal} />
+                    </form>
+                  )}
+                  {!(c.formato === 'reel' && naFilaMotor) && (
+                    <form action={outraVersaoAcao} className="flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="id" value={c.id} />
+                      <input name="nota" placeholder="O que mudar (opcional)" aria-label="O que mudar" className={`${campo} w-64`} />
+                      <BotaoEnviando texto={falta.length ? 'Completar com IA' : 'Pedir outra versão'} enviando="A IA está escrevendo…" className={falta.length ? botaoPrincipal : botaoSecundario} />
+                    </form>
+                  )}
+                </div>
+                <details className="text-sm">
+                  <summary className="cursor-pointer text-slate-500">Mais opções</summary>
+                  <div className="mt-3 space-y-3">
+                    <Link href={`/painel/conteudo/${c.id}?editar=1`} className={botaoSecundario}>Editar eu mesmo</Link>
+                    <SugerirIA acao={sugerirPecaAcao} disponivel={iaPronta} aberto={false} peca={c} />
+                  </div>
+                </details>
               </div>
             )}
             {c.status === 'revisao' && (
@@ -235,13 +252,11 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                     <input type="hidden" name="acao" value="aprovar" />
                     <BotaoEnviando texto="Aprovar" enviando="Aprovando…" className={botaoPrincipal} />
                   </form>
-                  <form action={decidirPecaAcao} className="flex flex-wrap items-end gap-2">
+                  <form action={outraVersaoAcao} className="flex flex-wrap items-end gap-2">
                     <input type="hidden" name="id" value={c.id} />
-                    <input type="hidden" name="acao" value="nova_versao" />
-                    <input name="nota" placeholder="O que precisa mudar" aria-label="O que precisa mudar" className={`${campo} w-64`} />
-                    <button className={botaoSecundario}>Pedir ajuste</button>
+                    <input name="nota" placeholder="O que mudar (opcional)" aria-label="O que mudar" className={`${campo} w-64`} />
+                    <BotaoEnviando texto="Pedir outra versão" enviando="A IA está escrevendo…" className={botaoSecundario} />
                   </form>
-                  <Link href="/painel/aprovacoes" className="text-sm text-slate-500 underline">Ver na Central de aprovações</Link>
                 </div>
               </div>
             )}
@@ -337,7 +352,7 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
             <Cartao titulo="Produção">
               <div className="space-y-4 text-sm">
                 <p className="text-slate-700">
-                  {mod ? `${MODALIDADES[mod].rotulo} · ${MODALIDADES[mod].duracao[0]} a ${MODALIDADES[mod].duracao[1]} s` : 'Sem modalidade: escolha uma em Editar > Produção para gerar vídeo.'}
+                  {mod ? `${MODALIDADES[mod].rotulo} · ${MODALIDADES[mod].duracao[0]} a ${MODALIDADES[mod].duracao[1]} s` : 'O painel escolhe a modalidade e pede o vídeo sozinho.'}
                   {c.producao?.audio ? ` · ${AUDIOS[c.producao.audio]}` : ''}
                   {c.producao?.sigilo ? ` · ${SIGILOS[c.producao.sigilo]}` : ''}
                 </p>
@@ -364,6 +379,10 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                     {c.producao.produtoLoja.preco ? ` · ${c.producao.produtoLoja.preco}` : ''} · {c.producao.produtoLoja.disponivel ? 'em estoque' : 'esgotado'} ({dataHora(c.producao.produtoLoja.lidoEm)})
                   </p>
                 )}
+                {videoReel && <a href="#video" className={botaoPrincipal}>Ver o vídeo</a>}
+                <details>
+                  <summary className="cursor-pointer text-slate-500">Mais opções</summary>
+                  <div className="mt-3 space-y-4">
                 <div className="flex flex-wrap gap-2">
                   <BotaoPeca id={c.id} acao={gerarImagemAcao} texto="Gerar imagem" enviando="Gerando…" />
                   {!naFilaMotor && (
@@ -396,6 +415,8 @@ export default async function Peca({ params, searchParams }: { params: Promise<{
                     {c.status !== 'rascunho' && <p className="mt-2 text-xs text-amber-800">Trocar agora faz a peça voltar para rascunho e precisar de nova aprovação.</p>}
                   </div>
                 )}
+                  </div>
+                </details>
               </div>
             </Cartao>
           )}
