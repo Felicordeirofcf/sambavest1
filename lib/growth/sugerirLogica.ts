@@ -140,7 +140,8 @@ Por formato:
 
 Padrão profissional de vídeo (Reel, YouTube Shorts e stories em vídeo), tirado dos vídeos de carnaval que mais engajam:
 - Gancho no 1º segundo: o passo 1 já mostra gente, movimento ou a frase mais forte (uma pergunta, um número, "HOJE", o nome da escola). Nada de logo, vinheta ou tela de título parada abrindo o vídeo.
-- Gente e movimento acima de texto: prefira gravação própria de quadra, ensaio, bateria, passista, torcida e barracão. Arte com texto entra como apoio, nunca como o vídeo inteiro. Quando só houver arte, cada passo muda algo na tela (corte, zoom, texto entrando).
+- Gente e movimento acima de texto (pedido do dono): o vídeo tem de ter bastante gente interagindo, com cenas de Avenida/Sapucaí, bateria, mestre-sala e porta-bandeira, rainhas de bateria, passistas, baianas, torcida e quadra. Arte com texto entra como apoio, nunca como o vídeo inteiro.
+- De onde vêm essas cenas, nesta ordem: gravação própria (quadra, ensaio, ensaio técnico, rua); vídeo ou foto livre do Wikimedia Commons (CC BY, CC BY-SA ou domínio público, com crédito na legenda), escrito no roteiro como "vídeo livre (Commons): bateria na Sapucaí" para o motor buscar; material que o dono marcar como licenciado. Desfile de TV ou de outros perfis nunca. Quando só houver arte, cada passo muda algo na tela (corte, zoom, texto entrando).
 - Ritmo: um corte a cada 1,5 a 3 segundos; nenhum passo parado mais de 4 segundos.
 - Duração pelo tipo: notícia 15 a 30 s; curiosidade e memória 25 a 45 s; bastidor, ensaio e torcida 10 a 25 s; agenda do dia ("HOJE tem…") 8 a 15 s. Só passe de 45 s se o assunto pedir, e nunca de 90 s.
 - Texto na tela: no máximo 7 palavras por tela, grande, no terço central (longe da legenda e dos botões do Instagram). Todo o vídeo tem de ser entendido sem som.

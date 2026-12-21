@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Conteudo } from '../lib/growth/conteudoLogica.ts';
-import { GRADE_SEMANA, MAX_POR_SEMANA, chaveDaVaga, ideiaDaVaga, quandoDaVaga, semanaAlvo, vagaOcupada, vagasVazias } from '../lib/growth/rascunhosSemanaLogica.ts';
+import { pecasParaRefazer, GRADE_SEMANA, MAX_POR_SEMANA, chaveDaVaga, ideiaDaVaga, quandoDaVaga, semanaAlvo, vagaOcupada, vagasVazias } from '../lib/growth/rascunhosSemanaLogica.ts';
 
 const SP = (s: string) => Date.parse(`${s}-03:00`);
 const SEG = SP('2026-12-28T00:00:00'); // segunda seguinte ao domingo 27/12
@@ -46,4 +46,18 @@ test('vagasVazias: em ordem e respeitando o teto da semana', () => {
   assert.ok(quandoDaVaga(SEG, todas[0]) <= quandoDaVaga(SEG, todas[1]));
   const feitas = Array.from({ length: 24 }, (_, i) => peca({ chave: `agente:2026-12-28:x${i}`, status: 'arquivado' }));
   assert.equal(vagasVazias(SEG, feitas).length, 1);
+});
+
+test('pecasParaRefazer: Reel e Stories desta semana, rascunho ou revisão, daqui para a frente', () => {
+  const agora = SP('2026-12-21T09:00:00');
+  const ps = [
+    peca({ id: 'a', formato: 'reel', status: 'rascunho', quando: SP('2026-12-21T18:30:00') }),
+    peca({ id: 'b', formato: 'stories', status: 'revisao', quando: SP('2026-12-21T15:00:00') }),
+    peca({ id: 'c', formato: 'reel', status: 'aprovado', quando: SP('2026-12-26T18:30:00') }),
+    peca({ id: 'd', formato: 'carrossel', status: 'rascunho', quando: SP('2026-12-21T12:30:00') }),
+    peca({ id: 'e', formato: 'reel', status: 'rascunho', quando: SP('2026-12-21T08:00:00') }),
+    peca({ id: 'f', formato: 'reel', status: 'rascunho', quando: SP('2026-12-28T18:30:00') }),
+    peca({ id: 'g', formato: 'reel', status: 'rascunho', quando: SP('2026-12-22T18:30:00') }),
+  ];
+  assert.deepEqual(pecasParaRefazer(ps, agora, new Set(['g'])).map((c) => c.id), ['b', 'a']);
 });

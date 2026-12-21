@@ -3,8 +3,8 @@
 // Travas: AGENTE_RASCUNHOS=true na Vercel, só domingo das 8h em diante, no máximo 3 por rodada e 25 por
 // semana, uma rodada por vez. Só RASCUNHO: nada vai para aprovação, nada é aprovado nem publicado.
 import { adquirirTrava, kvGet, kvSet, liberarTrava } from '../automacao/kv';
-import { criarPecaUnica, listarConteudo } from './conteudo';
-import { chaveDaVaga, ideiaDaVaga, MAX_POR_RODADA, quandoDaVaga, semanaAlvo, vagasVazias, type Vaga } from './rascunhosSemanaLogica';
+import { criarPecaUnica, editarPeca, listarConteudo, pedirVideoDaPeca } from './conteudo';
+import { chaveDaVaga, ideiaDaVaga, MAX_POR_RODADA, pecasParaRefazer, quandoDaVaga, semanaAlvo, vagasVazias, type Vaga } from './rascunhosSemanaLogica';
 import { lerSugestao, sugerirPeca } from './sugerirIA';
 
 export const modeloRascunhos = () => process.env.AGENTE_RASCUNHOS_MODELO?.trim() || 'claude-sonnet-5-5';
@@ -92,3 +92,80 @@ export async function rotinaRascunhosSemana(o: { prazo: number; seco?: boolean; 
 }
 
 export const ultimasRodadas = async () => (await kvGet<Rodada[]>(K_RODADAS).catch(() => null)) || [];
+
+// ---------- Refazer as peças desta semana no padrão novo (pedido do Felipe em 21/12/2026) ----------
+
+const K_REFEITAS = 'growth:agente:refeitas';
+const K_BACKUP = (id: string) => `growth:agente:refazer:backup:${id}`;
+
+export type ItemRefeito = { id: string; titulo: string; formato: string; ok: boolean; erro?: string; video?: string };
+
+/**
+ * Reescreve o roteiro (Reel e Stories desta semana, em rascunho ou revisão) com a IA no padrão novo, até 3 por
+ * rodada. Guarda a versão antiga por 30 dias. Com `video`, pede vídeo novo ao motor para os Reels já refeitos.
+ * Peça em revisão volta a rascunho ao ser editada (como no painel). Nada é aprovado nem publicado.
+ */
+export async function refazerSemana(o: { prazo: number; video?: boolean; agora?: number }): Promise<{ itens: ItemRefeito[]; restam: number; videos: ItemRefeito[]; pulada?: string }> {
+  const agora = o.agora ?? Date.now();
+  if (!(await adquirirTrava(TRAVA, 290))) return { itens: [], restam: -1, videos: [], pulada: 'outra rodada em andamento' };
+  try {
+    const refeitasLista = (await kvGet<string[]>(K_REFEITAS).catch(() => null)) || [];
+    const refeitas = new Set(refeitasLista);
+    const pecas = await listarConteudo();
+    const fila = pecasParaRefazer(pecas, agora, refeitas);
+    const itens: ItemRefeito[] = [];
+    for (const c of fila.slice(0, MAX_POR_RODADA)) {
+      if (o.prazo - Date.now() < 90_000) break;
+      await kvSet(K_BACKUP(c.id), { em: Date.now(), roteiro: c.roteiro, legenda: c.legenda, fontes: c.fontes, midias: c.midias, revisao: c.revisao }, 30 * 86_400).catch(() => undefined);
+      const r = await sugerirPeca(
+        {
+          formato: c.formato,
+          pilar: c.pilar,
+          escola: c.escola || '',
+          produto: c.produto || '',
+          ideia: `Reescreva o roteiro desta peça no padrão profissional de vídeo, mantendo o assunto "${c.titulo}" e os fatos já com fonte.`,
+          fato: c.fontes.map((f) => [f.nome, f.url, f.data].filter(Boolean).join(' - ')).join('\n').slice(0, 4000),
+          buscar: false,
+          rascunho: { id: c.id, titulo: c.titulo, quadro: c.quadro, plataformas: c.plataformas, quando: c.quando, legenda: c.legenda || '', roteiro: [], telas: c.telas || [], fontes: c.fontes || [] },
+        },
+        Date.now(),
+        { modelo: modeloRascunhos() }
+      );
+      const s = r.ok ? await lerSugestao(r.id) : null;
+      const roteiro = s?.valores.roteiro?.filter((l) => l.trim()) || [];
+      if (!s || !roteiro.length) {
+        itens.push({ id: c.id, titulo: c.titulo, formato: c.formato, ok: false, erro: r.ok ? 'IA sem roteiro' : r.erro });
+        continue;
+      }
+      const urls = new Set(c.fontes.map((f) => f.url).filter(Boolean));
+      const fontes = [...c.fontes, ...(s.valores.fontes || []).filter((f) => !f.url || !urls.has(f.url))];
+      const descricoes = new Set(c.midias.map((m) => m.descricao));
+      const midias = [...c.midias, ...(s.valores.midias || []).filter((m) => !descricoes.has(m.descricao))].slice(0, 12);
+      const ed = await editarPeca(c.id, {
+        roteiro,
+        fontes,
+        midias,
+        revisao: [...new Set(['Roteiro refeito no padrão novo de vídeo em 21/12: confira antes de enviar.', ...(c.revisao || []), ...s.avisos])].slice(0, 15),
+      });
+      if (ed.ok) refeitas.add(c.id);
+      itens.push({ id: c.id, titulo: c.titulo, formato: c.formato, ok: ed.ok, erro: ed.ok ? undefined : ed.erro });
+    }
+    await kvSet(K_REFEITAS, [...refeitas].slice(-200), 30 * 86_400).catch(() => undefined);
+
+    const videos: ItemRefeito[] = [];
+    if (o.video) {
+      const atuais = await listarConteudo();
+      for (const c of atuais.filter((x) => refeitas.has(x.id) && x.formato === 'reel' && x.status === 'rascunho' && !!x.producao?.modalidade)) {
+        const v = c.geracao?.video;
+        if (v && (v.status === 'na_fila' || v.status === 'gerando')) continue;
+        if (v && v.pedidoEm > Date.parse('2026-12-21T12:00:00Z')) continue; // já pediu vídeo depois de refazer
+        const pv = await pedirVideoDaPeca(c.id);
+        videos.push({ id: c.id, titulo: c.titulo, formato: c.formato, ok: pv.ok, erro: pv.ok ? undefined : pv.erro, video: pv.ok ? `v${pv.conteudo.geracao?.video?.versao}` : undefined });
+      }
+    }
+    const restam = pecasParaRefazer(await listarConteudo(), agora, refeitas).length;
+    return { itens, restam, videos };
+  } finally {
+    await liberarTrava(TRAVA).catch(() => undefined);
+  }
+}

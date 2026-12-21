@@ -68,3 +68,15 @@ export function ideiaDaVaga(semana: number, v: Vaga): string {
   };
   return `Peça do agente de Conteúdo para ${quando}. ${dica[v.formato]} Escolha o assunto sem repetir o que já está no calendário e variando as escolas.`;
 }
+
+/**
+ * Peças desta semana para refazer no padrão novo (pedido do Felipe em 21/12/2026: "ficou com o motor antigo"):
+ * Reel e Stories, ainda em rascunho ou em revisão, com horário daqui para a frente até domingo, que ainda não foram refeitas.
+ * Aprovada, programada e publicada ficam de fora (refazer tiraria a aprovação).
+ */
+export function pecasParaRefazer(pecas: Conteudo[], agora: number, refeitas: Set<string>): Conteudo[] {
+  const fim = inicioDaSemana(agora) + 7 * DIA_MS;
+  return pecas
+    .filter((c) => (c.formato === 'reel' || c.formato === 'stories') && (c.status === 'rascunho' || c.status === 'revisao') && !!c.quando && c.quando >= agora && c.quando < fim && !refeitas.has(c.id))
+    .sort((a, b) => (a.quando || 0) - (b.quando || 0));
+}
