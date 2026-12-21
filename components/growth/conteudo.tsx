@@ -30,7 +30,7 @@ export function SeloStatus({ s }: { s: StatusConteudo }) {
   return <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${COR_STATUS[s]}`}>{STATUS_CONTEUDO[s]}</span>;
 }
 
-const ICONE_FORMATO = { reel: '▶', carrossel: '▦', post: '■', stories: '◔', canal: '✉' } as const;
+const ICONE_FORMATO = { reel: '▶', carrossel: '▦', post: '■', stories: '◔', canal: '✉', youtube: '▷' } as const;
 
 export const hora = (ms: number) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
 export const diaLongo = (dia: string) =>

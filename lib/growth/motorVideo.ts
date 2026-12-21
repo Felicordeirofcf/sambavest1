@@ -47,7 +47,8 @@ export async function receberVideo(body: unknown, agora = Date.now()): Promise<R
   const e = validarEnvio(body);
   if ('erro' in e) return { status: 400, corpo: e };
   const lista = await listarConteudo();
-  const ocupados = lista.filter((c) => c.formato === 'reel' && c.quando && c.status !== 'arquivado').map((c) => c.quando!);
+  const formato = e.tipo === 'youtube' ? 'youtube' : 'reel';
+  const ocupados = lista.filter((c) => c.formato === formato && c.quando && c.status !== 'arquivado').map((c) => c.quando!);
   const quando = proximoHorarioReel(ocupados, agora);
   const nova = pecaDoMotor(e, quando);
   const r = await criarPecaUnica({ ...nova, chave: nova.chave! });

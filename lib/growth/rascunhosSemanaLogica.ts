@@ -67,6 +67,7 @@ export function ideiaDaVaga(semana: number, v: Vaga): string {
     carrossel: 'Carrossel de história, curiosidade ou notícia explicada, que dê vontade de salvar e mandar.',
     post: 'Post de uma arte só, de pergunta para a comunidade ou dado marcante.',
     canal: 'Mensagem curta para o canal do WhatsApp com a notícia ou o assunto do dia.',
+    youtube: 'Vídeo longo do YouTube, deitado, com capítulos.',
   };
   return `Peça do agente de Conteúdo para ${quando}. ${dica[v.formato]} Escolha o assunto sem repetir o que já está no calendário e variando as escolas.`;
 }

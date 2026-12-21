@@ -260,6 +260,7 @@ export async function aprovarPecaAcao(f: FormData) {
   const r = await decidirAprovacao(c.aprovacaoId, 'aprovar', {});
   if (!r.ok) voltar(`/painel/conteudo/${id}`, r.erro, 'erro');
   await auditar('growthConteudoDecidir', `aprovar: ${c.titulo}`);
+  if (c.formato === 'youtube') voltar(`/painel/conteudo/${id}`, 'Aprovada. O painel não publica no YouTube: baixe o vídeo e suba pelo YouTube Studio com a descrição da peça.');
   const sozinha = (await autoLigado().catch(() => false)) && (await estadoPublicacao()).ligada;
   voltar(
     `/painel/conteudo/${id}`,
