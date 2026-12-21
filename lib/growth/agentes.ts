@@ -3,9 +3,9 @@
 // e-mail pelo conector do Gmail: não precisam da senha do painel nem de chave nenhuma, e não conseguem
 // mudar nada na loja. Regras puras em agentesLogica.ts.
 import { config, integracoes } from '../automacao/config';
-import { adquirirTrava, kvSet } from '../automacao/kv';
+import { adquirirTrava, kvGet, kvSet } from '../automacao/kv';
 import { enviarEmail } from '../automacao/notificacoes';
-import { diaSPAgentes, MARCA_RESUMO, montarEmail, problemaDoEnvio, resumirConteudo, resumirConversas, slotDevido, type Destaque, type Secao } from './agentesLogica';
+import { diaSPAgentes, MARCA_RESUMO, montarEmail, problemaDoEnvio, resumirConteudo, resumirConversas, resumirRedes, slotDevido, type Destaque, type Secao } from './agentesLogica';
 
 const DIA = 86_400_000;
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -159,13 +159,61 @@ async function conteudo(agora: number): Promise<Coleta> {
   return { linhas, destaques };
 }
 
-/** Monta as 4 seções (cada uma falha sozinha, sem derrubar as outras). */
+async function redes(agora: number): Promise<Coleta> {
+  const s = await import('./social');
+  const [com, conv, num] = await Promise.all([s.lerComentarios(), s.lerConversas(), s.lerNumerosRedes()]);
+  const comentarios = [...com.instagram.itens, ...com.facebook.itens];
+  const conversas = [...conv.instagram.itens, ...conv.facebook.itens];
+  if (com.instagram.erro && com.facebook.erro && num.instagram.erro) throw new Error(com.instagram.erro);
+  const r = resumirRedes(comentarios, conversas, num.instagram.itens, agora);
+  // Seguidores: guarda o 1º número de cada dia para comparar com ontem.
+  const hoje = diaSPAgentes(agora);
+  const ontem = diaSPAgentes(agora - DIA);
+  type Snap = { ig?: number; fb?: number };
+  const chave = (d: string) => `growth:agentes:seguidores:${d}`;
+  const [snapHoje, snapOntem] = await Promise.all([kvGet<Snap>(chave(hoje)).catch(() => null), kvGet<Snap>(chave(ontem)).catch(() => null)]);
+  if (!snapHoje && (num.instagram.seguidores !== undefined || num.facebook.seguidores !== undefined)) {
+    await kvSet(chave(hoje), { ig: num.instagram.seguidores, fb: num.facebook.seguidores }, 40 * 86_400).catch(() => {});
+  }
+  const variacao = (agoraN?: number, antes?: number) => (agoraN === undefined || antes === undefined ? '' : ` (${agoraN - antes >= 0 ? '+' : ''}${agoraN - antes} desde ontem)`);
+  const l: string[] = [];
+  l.push(`Comentários sem resposta da loja (últimos 12 posts de cada rede, até 3 dias): ${r.totalSemResposta}`);
+  for (const g of r.semResposta) l.push(`${g.rede} · post "${g.post}": ${g.qtd} sem resposta, o mais antigo há ${g.maisAntigoH} h`);
+  for (const [rede, x] of [['Instagram', com.instagram], ['Facebook', com.facebook]] as const) if (x.erro) l.push(`Comentários do ${rede}: não lidos (${x.erro})`);
+  const errosDm = [conv.instagram.erro && `Instagram: ${conv.instagram.erro}`, conv.facebook.erro && `Messenger: ${conv.facebook.erro}`].filter(Boolean);
+  l.push(`Mensagens diretas esperando resposta (janela de 24 h aberta): ${r.dmsEsperando}${r.dmMaisAntigaH !== null ? `, a mais antiga há ${r.dmMaisAntigaH} h` : ''}${errosDm.length ? ` · não lidas: ${errosDm.join('; ')}` : ''}`);
+  l.push(
+    num.instagram.seguidores !== undefined
+      ? `Seguidores no Instagram: ${num.instagram.seguidores}${variacao(num.instagram.seguidores, snapOntem?.ig)}`
+      : `Seguidores no Instagram: não lidos${num.instagram.erro ? ` (${num.instagram.erro})` : ''}`
+  );
+  l.push(
+    num.facebook.seguidores !== undefined
+      ? `Seguidores no Facebook: ${num.facebook.seguidores}${variacao(num.facebook.seguidores, snapOntem?.fb)}`
+      : `Seguidores no Facebook: não lidos${num.facebook.erro ? ` (${num.facebook.erro})` : ''}`
+  );
+  l.push(`Posts do Instagram nas últimas 48 h: ${r.posts48h.length}${r.medianaCurtidas !== null ? ` (mediana dos 12 últimos: ${r.medianaCurtidas} curtidas)` : ''}`);
+  for (const p of r.posts48h) l.push(`post "${p.resumo}": ${p.curtidas ?? '?'} curtidas, ${p.comentarios ?? '?'} comentários${p.destaque ? ' · DESTAQUE: bem acima da média' : ''}`);
+  l.push(num.mencoes.erro ? `Marcações da loja: não lidas (${num.mencoes.erro})` : `Marcações da loja em posts de outros (últimas 24 h): ${num.mencoes.itens.filter((m) => m.em > agora - DIA).length}`);
+  l.push('Alcance e salvamentos: aguardando integração (precisa da permissão de estatísticas do Instagram)');
+  l.push('Detalhes no painel: Atendimento > Instagram e Facebook');
+  const destaques: Destaque[] = [
+    { rotulo: 'Comentários sem resposta', valor: String(r.totalSemResposta), tom: r.totalSemResposta ? 'atencao' : 'ok' },
+    { rotulo: 'Mensagens diretas esperando', valor: errosDm.length === 2 ? 'sem leitura' : String(r.dmsEsperando), tom: r.dmsEsperando ? 'atencao' : 'neutro' },
+    { rotulo: 'Seguidores Instagram', valor: num.instagram.seguidores !== undefined ? `${num.instagram.seguidores}${snapOntem?.ig !== undefined ? ` (${num.instagram.seguidores - snapOntem.ig >= 0 ? '+' : ''}${num.instagram.seguidores - snapOntem.ig})` : ''}` : 'sem leitura' },
+    { rotulo: 'Posts em destaque (48 h)', valor: String(r.posts48h.filter((p) => p.destaque).length), tom: r.posts48h.some((p) => p.destaque) ? 'ok' : 'neutro' },
+  ];
+  return { linhas: l, destaques };
+}
+
+/** Monta as 5 seções (cada uma falha sozinha, sem derrubar as outras). */
 export async function montarResumoAgentes(agora = Date.now()) {
   const secoes = await Promise.all([
     secao('Anúncios', () => anuncios(agora)),
     secao('Atendimento', () => atendimento(agora)),
     secao('Pedidos', () => pedidos(agora)),
     secao('Conteúdo', () => conteudo(agora)),
+    secao('Redes sociais', () => redes(agora)),
   ]);
   return { secoes, ...montarEmail(secoes, agora) };
 }

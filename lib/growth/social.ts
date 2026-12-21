@@ -139,6 +139,69 @@ export async function lerConversas(): Promise<{ instagram: Leitura<Conversa>; fa
   return { instagram, facebook };
 }
 
+// ---------- Números públicos das redes (para o resumo dos agentes, só leitura) ----------
+
+const msDe = (t?: string) => {
+  const n = t ? Date.parse(t) : NaN;
+  return Number.isFinite(n) ? n : 0;
+};
+const curto = (t: string | undefined, n: number) => {
+  const x = (t || '').replace(/\s+/g, ' ').trim();
+  if (!x) return '(sem legenda)';
+  return x.length > n ? `${x.slice(0, n - 1)}…` : x;
+};
+
+export type PostNumeros = { id: string; resumo: string; em: number; curtidas: number | null; comentarios: number | null; tipo?: string };
+export type NumerosRedes = {
+  instagram: Leitura<PostNumeros> & { seguidores?: number };
+  facebook: { seguidores?: number; erro?: string };
+  mencoes: Leitura<{ id: string; em: number }>;
+};
+
+/** Seguidores e curtidas/comentários dos 12 posts mais novos do Instagram (instagram_basic). Alcance e salvamentos pedem outra permissão. */
+export async function lerNumerosRedes(): Promise<NumerosRedes> {
+  const cred = await credenciais().catch(() => null);
+  if (!cred) {
+    const erro = 'Conecte a Meta em Conectar Meta.';
+    return { instagram: { itens: [], erro }, facebook: { erro }, mencoes: { itens: [], erro } };
+  }
+  type IgPerfilNum = { followers_count?: number };
+  type IgPost = { id: string; caption?: string; timestamp?: string; like_count?: number; comments_count?: number; media_type?: string };
+  const ig: Promise<NumerosRedes['instagram']> = cred.igId
+    ? Promise.all([
+        graph<IgPerfilNum>(cred.token, cred.igId, { fields: 'followers_count' }),
+        graph<{ data: IgPost[] }>(cred.token, `${cred.igId}/media`, { fields: 'id,caption,timestamp,like_count,comments_count,media_type', limit: '12' }),
+      ]).then(
+        ([perfil, midias]) => ({
+          seguidores: perfil.followers_count,
+          itens: midias.data.map((m) => ({
+            id: m.id,
+            resumo: curto(m.caption, 60),
+            em: msDe(m.timestamp),
+            curtidas: typeof m.like_count === 'number' ? m.like_count : null,
+            comentarios: typeof m.comments_count === 'number' ? m.comments_count : null,
+            tipo: m.media_type,
+          })),
+        }),
+        (e) => ({ itens: [], erro: motivo(e, 'comentarios') }),
+      )
+    : Promise.resolve({ itens: [], erro: 'A Página conectada não tem Instagram profissional ligado.' });
+  const fb: Promise<NumerosRedes['facebook']> = cred.paginaId
+    ? graph<{ followers_count?: number; fan_count?: number }>(cred.token, cred.paginaId, { fields: 'followers_count,fan_count' }).then(
+        (r) => ({ seguidores: r.followers_count ?? r.fan_count }),
+        (e) => ({ erro: motivo(e, 'comentarios') }),
+      )
+    : Promise.resolve({ erro: 'Sem Página na conexão.' });
+  const mencoes: Promise<NumerosRedes['mencoes']> = cred.igId
+    ? graph<{ data: { id: string; timestamp?: string }[] }>(cred.token, `${cred.igId}/tags`, { fields: 'id,timestamp', limit: '15' }).then(
+        (r) => ({ itens: r.data.map((m) => ({ id: m.id, em: msDe(m.timestamp) })) }),
+        (e) => ({ itens: [], erro: motivo(e, 'comentarios') }),
+      )
+    : Promise.resolve({ itens: [], erro: 'Sem Instagram ligado à Página.' });
+  const [instagram, facebook, m] = await Promise.all([ig, fb, mencoes]);
+  return { instagram, facebook, mencoes: m };
+}
+
 // ---------- Responder (só com o clique do Felipe) ----------
 
 const ID_VALIDO = /^[0-9_]{5,80}$/;
