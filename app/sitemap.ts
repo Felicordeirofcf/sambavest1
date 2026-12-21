@@ -13,6 +13,7 @@ const ESTATICAS: { rota: string; prioridade: number; frequencia: MetadataRoute.S
   { rota: '/contato', prioridade: 0.4, frequencia: 'yearly' },
   { rota: '/trocas-e-devolucoes', prioridade: 0.3, frequencia: 'yearly' },
   { rota: '/politica-de-privacidade', prioridade: 0.2, frequencia: 'yearly' },
+  { rota: '/exclusao-de-dados', prioridade: 0.1, frequencia: 'yearly' },
   { rota: '/rastrear-pedido', prioridade: 0.3, frequencia: 'monthly' },
 ];
 
