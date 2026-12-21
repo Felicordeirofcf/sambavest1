@@ -3,7 +3,7 @@
 // Travas: AGENTE_RASCUNHOS=true na Vercel, só domingo das 8h em diante, no máximo 3 por rodada e 25 por
 // semana, uma rodada por vez. Só RASCUNHO: nada vai para aprovação, nada é aprovado nem publicado.
 import { adquirirTrava, kvGet, kvSet, liberarTrava } from '../automacao/kv';
-import { criarPecaUnica, editarPeca, garantirModalidade, listarConteudo, pedirVideoDaPeca } from './conteudo';
+import { criarPecaUnica, editarPeca, garantirModalidade, lerConteudo, listarConteudo, pedirVideoDaPeca } from './conteudo';
 import { MODALIDADES } from './modalidadesLogica';
 import { chaveDaVaga, ideiaDaVaga, MAX_POR_RODADA, modalidadeParaVideo, pecasParaRefazer, quandoDaVaga, semanaAlvo, vagasVazias, type Vaga } from './rascunhosSemanaLogica';
 import { lerSugestao, sugerirPeca } from './sugerirIA';
@@ -256,4 +256,74 @@ export async function corrigirModalidades(): Promise<{ corrigidas: number; video
     }
   }
   return { corrigidas, videos };
+}
+
+// ---------- Painel no automático (Felipe, 21/12/2026: "gerar tudo automático pra eu apenas aprovar ou não") ----------
+
+const sem = (t: string) => t.trim().toLowerCase();
+
+/**
+ * "Pedir outra versão": a IA reescreve roteiro e legenda (com o pedido do dono, se houver), o painel escolhe a
+ * modalidade e, no Reel, pede vídeo novo ao motor. Só rascunho. Nada é aprovado nem publicado.
+ */
+export async function outraVersaoDaPeca(id: string, nota = ''): Promise<{ ok: true; video: boolean } | { ok: false; erro: string }> {
+  const c = await lerConteudo(id);
+  if (!c) return { ok: false, erro: 'Peça não encontrada.' };
+  if (c.status !== 'rascunho') return { ok: false, erro: 'Só rascunho ganha outra versão. Peça ajuste na aprovação primeiro.' };
+  if (c.formato === 'reel' || c.formato === 'stories') {
+    const pedido = nota.trim() ? ` O dono pediu: "${nota.trim().slice(0, 300)}".` : '';
+    const r = await sugerirPeca(
+      {
+        formato: c.formato,
+        pilar: c.pilar,
+        escola: c.escola || '',
+        produto: c.produto || '',
+        ideia: `Faça outra versão desta peça sobre "${c.titulo}", com roteiro e legenda novos no padrão profissional de vídeo.${pedido} Mantenha só os fatos que já têm fonte.`,
+        fato: c.fontes.map((f) => [f.nome, f.url, f.data].filter(Boolean).join(' - ')).join('\n').slice(0, 4000),
+        buscar: false,
+        rascunho: { id: c.id, titulo: c.titulo, quadro: c.quadro, plataformas: c.plataformas, quando: c.quando, legenda: '', roteiro: [], telas: c.telas || [], fontes: c.fontes || [] },
+      },
+      Date.now(),
+      { modelo: modeloRascunhos() }
+    );
+    const s = r.ok ? await lerSugestao(r.id) : null;
+    const roteiro = s?.valores.roteiro?.filter((l) => l.trim()) || [];
+    if (!s || !roteiro.length) return { ok: false, erro: r.ok ? 'A IA não conseguiu escrever a nova versão. Tente de novo.' : r.erro };
+    const nomes = new Set(c.fontes.map((f) => `${f.url || ''}|${sem(f.nome)}|${f.data || ''}`));
+    const ed = await editarPeca(id, {
+      roteiro,
+      ...(s.valores.legenda?.trim() ? { legenda: s.valores.legenda.trim() } : {}),
+      ...(s.valores.hashtags?.length ? { hashtags: s.valores.hashtags } : {}),
+      fontes: [...c.fontes, ...(s.valores.fontes || []).filter((f) => !nomes.has(`${f.url || ''}|${sem(f.nome)}|${f.data || ''}`))],
+      revisao: [...new Set([`Outra versão feita pela IA${nota.trim() ? ` (pedido: ${nota.trim().slice(0, 120)})` : ''}: confira antes de aprovar.`, ...s.avisos])].slice(0, 15),
+    });
+    if (!ed.ok) return { ok: false, erro: ed.erro };
+  }
+  if (c.formato !== 'reel') return { ok: true, video: false };
+  await garantirModalidade(id);
+  const atual = await lerConteudo(id);
+  const v = atual?.geracao?.video;
+  if (v && (v.status === 'na_fila' || v.status === 'gerando')) return { ok: true, video: true };
+  const pv = await pedirVideoDaPeca(id);
+  return pv.ok ? { ok: true, video: true } : { ok: false, erro: pv.erro };
+}
+
+/**
+ * Rodada automática (cron a cada 30 min): Reel em rascunho dos próximos 8 dias, com roteiro, ganha modalidade e
+ * vídeo sozinho. Vídeo que falhou não é pedido de novo aqui (fica o botão "Pedir outra versão").
+ */
+export async function prepararPecas(o: { prazo: number; agora?: number; max?: number }): Promise<{ videos: number; modalidades: number }> {
+  const agora = o.agora ?? Date.now();
+  let videos = 0;
+  let modalidades = 0;
+  const alvo = (await listarConteudo()).filter(
+    (c) => c.formato === 'reel' && c.status === 'rascunho' && c.roteiro.length > 0 && !!c.quando && c.quando > agora && c.quando < agora + 8 * 86_400_000 && !c.geracao?.video
+  );
+  for (const c of alvo.sort((a, b) => (a.quando || 0) - (b.quando || 0)).slice(0, o.max ?? 4)) {
+    if (o.prazo - Date.now() < 30_000) break;
+    if (!c.producao?.modalidade && (await garantirModalidade(c.id))) modalidades++;
+    const pv = await pedirVideoDaPeca(c.id);
+    if (pv.ok) videos++;
+  }
+  return { videos, modalidades };
 }

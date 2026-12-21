@@ -74,6 +74,7 @@ import { avisoStoriesManuais, estadoPublicacao, publicarAgora } from '../../../l
 import { autoLigado } from '../../../lib/growth/metaConexao';
 import { lerPedido } from '../../../lib/growth/sugerirLogica';
 import { lerSugestao, sugerirPeca } from '../../../lib/growth/sugerirIA';
+import { outraVersaoDaPeca } from '../../../lib/growth/rascunhosSemana';
 
 const txt = (f: FormData, k: string) => String(f.get(k) || '').trim();
 const num = (f: FormData, k: string) => {
@@ -242,6 +243,47 @@ export async function decidirPecaAcao(f: FormData) {
     : 'Aprovada. Agora é agendar no Business Suite e marcar como programada.';
   const msg = acao === 'aprovar' ? aprovada : acao === 'recusar' ? 'Recusada. A peça voltou para rascunho.' : 'Pedido de ajuste registrado. A peça voltou para rascunho.';
   voltar(`/painel/conteudo/${id}`, msg);
+}
+
+/** Aprovar direto do rascunho: envia e aprova num clique (o pedido fica registrado na Central de aprovações). */
+export async function aprovarPecaAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  let c = await lerConteudo(id);
+  if (!c) voltar('/painel/conteudo', 'Peça não encontrada.', 'erro');
+  if (c.status === 'rascunho') {
+    const e = await enviarParaAprovacao(id, c.quando ? fmtQuando(c.quando) : 'sem horário');
+    if (!e.ok) voltar(`/painel/conteudo/${id}`, e.erro, 'erro');
+    c = e.conteudo;
+  }
+  if (c.status !== 'revisao' || !c.aprovacaoId) voltar(`/painel/conteudo/${id}`, 'Esta peça não está pronta para aprovar.', 'erro');
+  const r = await decidirAprovacao(c.aprovacaoId, 'aprovar', {});
+  if (!r.ok) voltar(`/painel/conteudo/${id}`, r.erro, 'erro');
+  await auditar('growthConteudoDecidir', `aprovar: ${c.titulo}`);
+  const sozinha = (await autoLigado().catch(() => false)) && (await estadoPublicacao()).ligada;
+  voltar(
+    `/painel/conteudo/${id}`,
+    sozinha ? `Aprovada. ${c.quando ? 'Sai sozinha no horário marcado.' : 'Marque um horário para ela sair sozinha.'}` : 'Aprovada. Agora é agendar no Business Suite e marcar como programada.'
+  );
+}
+
+/** Pedir outra versão: a IA refaz roteiro e legenda (com o pedido, se houver) e, no Reel, pede vídeo novo. */
+export async function outraVersaoAcao(f: FormData) {
+  await exigirLogin();
+  const id = txt(f, 'id');
+  const nota = txt(f, 'nota');
+  let c = await lerConteudo(id);
+  if (!c) voltar('/painel/conteudo', 'Peça não encontrada.', 'erro');
+  // Em revisão: registra o ajuste (volta a rascunho) e refaz em seguida.
+  if (c.status === 'revisao' && c.aprovacaoId) {
+    const d = await decidirAprovacao(c.aprovacaoId, 'nova_versao', { nota: nota || 'Outra versão pedida pelo painel.' });
+    if (!d.ok) voltar(`/painel/conteudo/${id}`, d.erro, 'erro');
+    c = await lerConteudo(id);
+  }
+  const r = await outraVersaoDaPeca(id, nota);
+  if (!r.ok) voltar(`/painel/conteudo/${id}`, r.erro, 'erro');
+  await auditar('growthConteudoIA', `outra versão: ${c?.titulo || id}`);
+  voltar(`/painel/conteudo/${id}`, r.video ? 'Nova versão escrita e vídeo pedido ao motor. Ele aparece aqui quando o PC fizer.' : 'Nova versão escrita. Confira abaixo.');
 }
 
 const MSG_STATUS: Partial<Record<AcaoConteudo, string>> = {
