@@ -5,6 +5,7 @@
 import { adquirirTrava, kvGet, kvSet, liberarTrava } from '../automacao/kv';
 import { criarPecaUnica, editarPeca, garantirModalidade, lerConteudo, listarConteudo, pedirVideoDaPeca } from './conteudo';
 import { MODALIDADES } from './modalidadesLogica';
+import { lerProdutoDaLoja } from './produtoLoja';
 import { chaveDaVaga, ideiaDaVaga, MAX_POR_RODADA, modalidadeParaVideo, pecasParaRefazer, quandoDaVaga, semanaAlvo, vagasVazias, type Vaga } from './rascunhosSemanaLogica';
 import { lerSugestao, sugerirPeca } from './sugerirIA';
 
@@ -95,6 +96,23 @@ export async function rotinaRascunhosSemana(o: { prazo: number; seco?: boolean; 
 
 export const ultimasRodadas = async () => (await kvGet<Rodada[]>(K_RODADAS).catch(() => null)) || [];
 
+
+/** Pede vídeo ao motor; na Divulgação de camisas lê a camisa na loja antes (o motor precisa do nome e das fotos). */
+export async function pedirVideoAuto(id: string): Promise<{ ok: true } | { ok: false; erro: string }> {
+  const c = await lerConteudo(id);
+  if (!c) return { ok: false, erro: 'Peça não encontrada.' };
+  if (c.producao?.modalidade !== 'camisas') {
+    const r = await pedirVideoDaPeca(id);
+    return r.ok ? { ok: true } : { ok: false, erro: r.erro };
+  }
+  if (!c.produto) return { ok: false, erro: 'Escreva no campo Produto o nome da camisa como está na loja.' };
+  const p = await lerProdutoDaLoja(c.produto).catch(() => null);
+  if (!p) return { ok: false, erro: `Não achei "${c.produto}" na loja. Confira o nome do produto.` };
+  if (!p.disponivel) return { ok: false, erro: `"${p.nome}" está esgotada na loja: o vídeo não divulga produto indisponível.` };
+  const r = await pedirVideoDaPeca(id, p);
+  return r.ok ? { ok: true } : { ok: false, erro: r.erro };
+}
+
 // ---------- Refazer as peças desta semana no padrão novo (pedido do Felipe em 21/12/2026) ----------
 
 const K_REFEITAS = 'growth:agente:refeitas';
@@ -162,8 +180,8 @@ export async function refazerSemana(o: { prazo: number; video?: boolean; agora?:
         const v = c.geracao?.video;
         if (v && (v.status === 'na_fila' || v.status === 'gerando')) continue;
         if (v && v.pedidoEm > Date.parse('2026-12-21T12:00:00Z')) continue; // já pediu vídeo depois de refazer
-        const pv = await pedirVideoDaPeca(c.id);
-        videos.push({ id: c.id, titulo: c.titulo, formato: c.formato, ok: pv.ok, erro: pv.ok ? undefined : pv.erro, video: pv.ok ? `v${pv.conteudo.geracao?.video?.versao}` : undefined });
+        const pv = await pedirVideoAuto(c.id);
+        videos.push({ id: c.id, titulo: c.titulo, formato: c.formato, ok: pv.ok, erro: pv.ok ? undefined : pv.erro, video: pv.ok ? 'pedido' : undefined });
       }
     }
     const restam = pecasParaRefazer(await listarConteudo(), agora, refeitas).length;
@@ -241,7 +259,11 @@ export async function corrigirModalidades(): Promise<{ corrigidas: number; video
   let videos = 0;
   for (const c of (await listarConteudo()).filter((x) => refeitas.has(x.id) && x.formato === 'reel' && x.status === 'rascunho' && x.producao?.modalidade === 'camisas')) {
     const e = modalidadeParaVideo(c, Date.now());
-    if (e.modalidade === 'camisas') continue;
+    if (e.modalidade === 'camisas') {
+      // É vídeo de camisa de verdade: pede de novo lendo a camisa na loja.
+      if (c.geracao?.video?.status === 'falhou' && (await pedirVideoAuto(c.id)).ok) videos++;
+      continue;
+    }
     const ed = await editarPeca(c.id, {
       producao: { ...(c.producao || {}), modalidade: e.modalidade },
       revisao: [`Modalidade escolhida pelo painel: ${MODALIDADES[e.modalidade].rotulo}. ${e.motivo}`, ...(c.revisao || []).filter((l) => !l.startsWith('Modalidade escolhida pelo painel:'))].slice(0, 15),
@@ -251,7 +273,7 @@ export async function corrigirModalidades(): Promise<{ corrigidas: number; video
     // Vídeo que o motor já fez (ou falhou) como camisas: pede de novo. Na fila, o motor lê a modalidade nova ao pegar.
     const v = ed.conteudo.geracao?.video;
     if (v && (v.status === 'pronto' || v.status === 'falhou')) {
-      const pv = await pedirVideoDaPeca(c.id);
+      const pv = await pedirVideoAuto(c.id);
       if (pv.ok) videos++;
     }
   }
@@ -304,7 +326,7 @@ export async function outraVersaoDaPeca(id: string, nota = ''): Promise<{ ok: tr
   const atual = await lerConteudo(id);
   const v = atual?.geracao?.video;
   if (v && (v.status === 'na_fila' || v.status === 'gerando')) return { ok: true, video: true };
-  const pv = await pedirVideoDaPeca(id);
+  const pv = await pedirVideoAuto(id);
   return pv.ok ? { ok: true, video: true } : { ok: false, erro: pv.erro };
 }
 
@@ -322,7 +344,7 @@ export async function prepararPecas(o: { prazo: number; agora?: number; max?: nu
   for (const c of alvo.sort((a, b) => (a.quando || 0) - (b.quando || 0)).slice(0, o.max ?? 4)) {
     if (o.prazo - Date.now() < 30_000) break;
     if (!c.producao?.modalidade && (await garantirModalidade(c.id))) modalidades++;
-    const pv = await pedirVideoDaPeca(c.id);
+    const pv = await pedirVideoAuto(c.id);
     if (pv.ok) videos++;
   }
   return { videos, modalidades };
