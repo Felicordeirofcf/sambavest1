@@ -2,7 +2,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Exclusão de dados | Samba Vest',
+  title: 'Exclusão de dados',
   description: 'Como pedir a exclusão dos dados que a Samba Vest lê do Instagram e do Facebook.',
 };
 
