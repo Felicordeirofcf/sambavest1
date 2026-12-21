@@ -56,9 +56,10 @@ async function anuncios(agora: number): Promise<Coleta> {
   if (e.orcamentoDia) l.push(`Orçamento diário somado: ${brl(e.orcamentoDia)}`);
   const ligados = lista.filter((a) => a.status === 'ACTIVE');
   l.push(`Anúncios ligados (7 dias de dados): ${ligados.length ? ligados.map((a) => `${a.nome} [${a.status}] gasto 7d ${brl(a.gasto)}`).join('; ') : 'nenhum'}`);
-  // Anúncio velho e parado com problema não interessa: só os ligados, com gasto ou criados nos últimos 30 dias.
+  // Anúncio velho que não gasta nada com problema não interessa (os de jul/2025 ficam "ligados" sem entregar):
+  // só os que gastaram nos 7 dias ou foram criados nos últimos 30 dias.
   const problema = lista.filter(
-    (a) => ['DISAPPROVED', 'WITH_ISSUES', 'PENDING_REVIEW', 'IN_PROCESS'].includes(a.status) && (a.chave === 'ACTIVE' || a.gasto > 0 || a.criadoEm > agora - 30 * DIA)
+    (a) => ['DISAPPROVED', 'WITH_ISSUES', 'PENDING_REVIEW', 'IN_PROCESS'].includes(a.status) && (a.gasto > 0 || a.criadoEm > agora - 30 * DIA)
   );
   if (problema.length) l.push(`Anúncios reprovados, com problema ou em análise: ${problema.map((a) => `${a.nome} [${a.status}]${a.motivoReprovacao ? ` motivo: ${a.motivoReprovacao}` : ''}`).join('; ')}`);
   for (const c of e.conjuntos.filter((c) => c.problemas?.length)) l.push(`Conjunto ${c.nome}: ${c.problemas!.join('; ')}`);
