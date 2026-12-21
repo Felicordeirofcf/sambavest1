@@ -632,3 +632,11 @@ WordPress: fica em `/pagamento/pix/<pedido>?k=<chave do pedido>` no sambavest.co
   grátis para 2 camisas, uma vez). Nenhuma ação é executada sem o sim do dono.
 - Dados em chaves `growth:*` do mesmo Upstash. Nada novo para configurar.
 - `GROWTH_DESLIGADO=true` pula esse passo e devolve o painel antigo.
+
+## Resumo para os agentes do Claude
+
+Os agentes fixos (Anúncios, Atendimento, Pedidos, Conteúdo) leem um resumo só de leitura que o site manda
+por e-mail, sem dados pessoais de clientes. Para ligar: na Vercel, crie `AGENTES_EMAIL` com o e-mail que
+os agentes leem e faça um novo deploy. Horários: 7h20, 8h20, 9h20, 11h20, 14h20, 17h20 e 20h20 (São Paulo),
+pelo passo "Resumo para os agentes" do GitHub Actions. Para mandar um na hora: Actions → Automação da loja →
+Run workflow → tarefa `agentes-agora`.

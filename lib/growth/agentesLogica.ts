@@ -1,0 +1,188 @@
+// Resumo para os agentes fixos (rotinas do Claude que leem o e-mail do Felipe).
+// Regras puras: horários de envio, leitura das conversas, do calendário e dos envios, e o texto do e-mail.
+// O e-mail NÃO leva dado pessoal de cliente (nome, telefone, endereço, e-mail, CPF): só nº de pedido,
+// contagens, tempos e títulos de peças. Os agentes repassam o resumo no chat do Felipe.
+import type { Conteudo } from './conteudoLogica.ts';
+
+const FUSO = 'America/Sao_Paulo';
+const MIN = 60_000;
+const HORA = 60 * MIN;
+const DIA = 24 * HORA;
+
+/** Marca no topo do e-mail: os agentes procuram por ela (e pela versão). */
+export const MARCA_RESUMO = 'RESUMO-AGENTES v1';
+export const ASSUNTO_BASE = 'Resumo para os agentes';
+
+/**
+ * Horários (São Paulo) em que sai um resumo, ~40 min antes de cada agente:
+ * Conteúdo 8h, Anúncios 9h, Pedidos 10h, Atendimento 9h/12h/15h/18h/21h.
+ */
+export const SLOTS_AGENTES = ['07:20', '08:20', '09:20', '11:20', '14:20', '17:20', '20:20'] as const;
+
+function partesSP(ms: number) {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms));
+  const g = (t: string) => p.find((x) => x.type === t)?.value || '00';
+  return { dia: `${g('year')}-${g('month')}-${g('day')}`, hora: Number(g('hour')), minuto: Number(g('minute')) };
+}
+
+export const diaSPAgentes = (ms: number) => partesSP(ms).dia;
+
+/** "21/12 08:20" no horário de São Paulo. */
+export function quandoSP(ms: number): string {
+  const { dia, hora, minuto } = partesSP(ms);
+  return `${dia.slice(8, 10)}/${dia.slice(5, 7)} ${String(hora).padStart(2, '0')}:${String(minuto).padStart(2, '0')}`;
+}
+
+/**
+ * Último horário de envio que já passou hoje (até 3 h atrás), ou null. A chave `dia:slot` evita mandar
+ * duas vezes: quem chama grava a chave e só manda se ela ainda não existia.
+ */
+export function slotDevido(agora: number): { chave: string; slot: string } | null {
+  const { dia, hora, minuto } = partesSP(agora);
+  const atual = hora * 60 + minuto;
+  let escolhido: string | null = null;
+  for (const s of SLOTS_AGENTES) {
+    const [h, m] = s.split(':').map(Number);
+    const inicio = h * 60 + m;
+    if (atual >= inicio && atual - inicio <= 180) escolhido = s;
+  }
+  return escolhido ? { chave: `${dia}:${escolhido}`, slot: escolhido } : null;
+}
+
+// ---------------- Atendimento (WhatsApp) ----------------
+
+export type ConversaResumo = {
+  mensagens: { de: 'cliente' | 'robo' | 'loja' | 'aviso'; em: number }[];
+  ultimaDoClienteEm?: number;
+  humanoAte?: number;
+  soHumano?: boolean;
+  naoLidas: number;
+  pedidos?: number[];
+};
+
+export type ItemConversa = {
+  ref: string;
+  esperandoMin: number;
+  comPessoa: boolean;
+  janelaFechaEmH: number | null;
+  pedidos: number[];
+};
+
+export type ResumoAtendimento = {
+  lidas: number;
+  paradas: ItemConversa[];
+  comPessoaSemResposta: number;
+  comPessoaTotal: number;
+};
+
+/** Parada = a última mensagem é do cliente e ninguém respondeu há `minParada` minutos (até 3 dias). */
+export function resumirConversas(lista: ConversaResumo[], agora: number, minParada = 30): ResumoAtendimento {
+  const paradas: ItemConversa[] = [];
+  let comPessoaTotal = 0;
+  let comPessoaSemResposta = 0;
+  lista.forEach((c, i) => {
+    const comPessoa = Boolean(c.soHumano || (c.humanoAte && c.humanoAte > agora));
+    if (comPessoa) comPessoaTotal++;
+    const ultima = c.mensagens.filter((m) => m.de !== 'aviso').at(-1);
+    if (!ultima || ultima.de !== 'cliente') return;
+    const esperando = agora - ultima.em;
+    if (esperando < minParada * MIN || esperando > 3 * DIA) return;
+    if (comPessoa) comPessoaSemResposta++;
+    const fecha = c.ultimaDoClienteEm ? c.ultimaDoClienteEm + DIA - agora : null;
+    paradas.push({
+      ref: `conversa ${i + 1}`,
+      esperandoMin: Math.round(esperando / MIN),
+      comPessoa,
+      janelaFechaEmH: fecha === null ? null : Math.max(0, Math.round((fecha / HORA) * 10) / 10),
+      pedidos: (c.pedidos || []).slice(0, 3),
+    });
+  });
+  paradas.sort((a, b) => b.esperandoMin - a.esperandoMin);
+  return { lidas: lista.length, paradas: paradas.slice(0, 12), comPessoaSemResposta, comPessoaTotal };
+}
+
+// ---------------- Conteúdo ----------------
+
+export type ItemPeca = { titulo: string; formato: string; horario: string | null; status: string; nota?: string };
+export type ResumoConteudo = {
+  hoje: ItemPeca[];
+  esperandoAprovacao: ItemPeca[];
+  falhas: ItemPeca[];
+  atrasadas: ItemPeca[];
+};
+
+const STATUS_NOME: Record<string, string> = {
+  rascunho: 'rascunho',
+  revisao: 'em revisão (espera aprovação)',
+  aprovado: 'aprovado',
+  programado: 'programado',
+  publicado: 'publicado',
+  falha: 'falhou',
+  arquivado: 'arquivado',
+};
+
+function item(c: Conteudo, nota?: string): ItemPeca {
+  return {
+    titulo: c.titulo.slice(0, 90),
+    formato: c.formato,
+    horario: c.quando ? quandoSP(c.quando) : null,
+    status: STATUS_NOME[c.status] || c.status,
+    ...(nota ? { nota } : {}),
+  };
+}
+
+export function resumirConteudo(lista: Conteudo[], agora: number): ResumoConteudo {
+  const hoje = diaSPAgentes(agora);
+  const doDia = lista.filter((c) => c.quando && diaSPAgentes(c.quando) === hoje && c.status !== 'arquivado').sort((a, b) => (a.quando || 0) - (b.quando || 0));
+  const proximas = (c: Conteudo) => !c.quando || c.quando > agora - DIA;
+  return {
+    hoje: doDia.map((c) => item(c, c.faltou?.length ? `faltou em ${c.faltou.map((f) => f.plataforma).join(', ')}` : undefined)).slice(0, 15),
+    esperandoAprovacao: lista.filter((c) => c.status === 'revisao' && proximas(c)).map((c) => item(c)).slice(0, 15),
+    falhas: lista
+      .filter((c) => (c.status === 'falha' || (c.status === 'publicado' && c.faltou?.length)) && c.atualizadoEm > agora - 2 * DIA)
+      .map((c) => item(c, c.faltou?.length ? `faltou em ${c.faltou.map((f) => f.plataforma).join(', ')}` : 'falhou'))
+      .slice(0, 10),
+    atrasadas: lista
+      .filter((c) => c.quando && c.quando < agora - 2 * HORA && c.quando > agora - 2 * DIA && (c.status === 'aprovado' || c.status === 'programado'))
+      .map((c) => item(c))
+      .slice(0, 10),
+  };
+}
+
+// ---------------- Pedidos (envio) ----------------
+
+/** Status do Melhor Envio que pedem atenção depois de postado. */
+export const STATUS_ENVIO_PROBLEMA: Record<string, string> = {
+  undelivered: 'não entregue (voltou ou endereço com problema)',
+  paused: 'envio pausado',
+  suspended: 'envio suspenso',
+  canceled: 'envio cancelado',
+  expired: 'etiqueta vencida',
+};
+
+export function problemaDoEnvio(status: string): string | null {
+  return STATUS_ENVIO_PROBLEMA[status] || null;
+}
+
+// ---------------- Texto do e-mail ----------------
+
+export type Secao = { titulo: string; ok: boolean; linhas: string[]; erro?: string };
+
+const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+/** Tira dígitos longos (telefone, CPF) e e-mails de um texto livre, por garantia. */
+export function semDadoPessoal(t: string): string {
+  return t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[e-mail]').replace(/\+?\d[\d\s().-]{8,}\d/g, '[número]');
+}
+
+export function montarEmail(secoes: Secao[], agora: number): { assunto: string; html: string; texto: string } {
+  const quando = quandoSP(agora);
+  const cab = [MARCA_RESUMO, `Gerado em: ${quando} (horário de São Paulo)`, 'Só leitura. Sem dados pessoais de clientes.'];
+  const blocos = secoes.map((s) => {
+    const status = s.ok ? 'LIDO' : `NÃO LIDO: ${semDadoPessoal(s.erro || 'erro desconhecido')}`;
+    return [`== ${s.titulo.toUpperCase()} (${status}) ==`, ...s.linhas.map((l) => `- ${semDadoPessoal(l)}`)];
+  });
+  const texto = [...cab, '', ...blocos.flatMap((b) => [...b, ''])].join('\n');
+  const html = `<pre style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:pre-wrap">${esc(texto)}</pre>`;
+  return { assunto: `${ASSUNTO_BASE} · ${quando}`, html, texto };
+}
