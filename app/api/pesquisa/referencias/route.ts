@@ -3,9 +3,11 @@
 // Só leitura: não grava nada no KV, não publica, não responde ninguém.
 import { NextResponse } from 'next/server';
 import { credenciais, VERSAO_GRAPH } from '@/lib/growth/metaConexao';
+import { lerSugestao, sugerirPeca } from '@/lib/growth/sugerirIA';
+import type { Formato } from '@/lib/growth/conteudoLogica';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const CAMPOS_MIDIA = 'id,caption,media_type,media_product_type,timestamp,like_count,comments_count,permalink,media_url,thumbnail_url';
 
@@ -20,6 +22,22 @@ async function graph(caminho: string, params: Record<string, string>) {
 
 export async function GET(req: Request) {
   if (process.env.VERCEL_ENV !== 'preview') return NextResponse.json({ erro: 'Só na prévia.' }, { status: 404 });
+  const url0 = new URL(req.url);
+  // Exemplo da IA com o padrão novo de vídeo (só na prévia): gera a sugestão, não cria peça.
+  const exemplo = url0.searchParams.get('exemplo');
+  if (exemplo === 'reel' || exemplo === 'stories') {
+    const r = await sugerirPeca({
+      formato: exemplo as Formato,
+      pilar: 'noticia',
+      escola: url0.searchParams.get('escola') || '',
+      produto: '',
+      ideia: url0.searchParams.get('ideia') || '',
+      fato: '',
+      buscar: url0.searchParams.get('buscar') !== '0',
+    });
+    if (!r.ok) return NextResponse.json(r, { status: 502 });
+    return NextResponse.json(await lerSugestao(r.id));
+  }
   const cred = await credenciais();
   if (!cred?.igId) return NextResponse.json({ erro: 'Sem conexão Meta com Instagram.' }, { status: 503 });
   const url = new URL(req.url);
