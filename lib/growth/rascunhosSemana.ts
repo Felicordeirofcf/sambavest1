@@ -239,8 +239,9 @@ export async function corrigirModalidades(): Promise<{ corrigidas: number; video
   const refeitas = new Set((await kvGet<string[]>(K_REFEITAS).catch(() => null)) || []);
   let corrigidas = 0;
   let videos = 0;
-  for (const c of (await listarConteudo()).filter((x) => refeitas.has(x.id) && x.formato === 'reel' && x.status === 'rascunho' && x.producao?.modalidade === 'camisas' && !x.produto)) {
+  for (const c of (await listarConteudo()).filter((x) => refeitas.has(x.id) && x.formato === 'reel' && x.status === 'rascunho' && x.producao?.modalidade === 'camisas')) {
     const e = modalidadeParaVideo(c, Date.now());
+    if (e.modalidade === 'camisas') continue;
     const ed = await editarPeca(c.id, {
       producao: { ...(c.producao || {}), modalidade: e.modalidade },
       revisao: [`Modalidade escolhida pelo painel: ${MODALIDADES[e.modalidade].rotulo}. ${e.motivo}`, ...(c.revisao || []).filter((l) => !l.startsWith('Modalidade escolhida pelo painel:'))].slice(0, 15),

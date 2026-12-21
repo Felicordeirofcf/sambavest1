@@ -75,4 +75,6 @@ test('modalidadeParaVideo: lê o conteúdo e fica nas modalidades que o motor fa
   const n = modalidadeParaVideo(peca({ ...base, titulo: 'O que é um griô?', legenda: 'Garanta sua camisa na loja!', roteiro: ['0-2s | bateria | O QUE É UM GRIÔ? | som ambiente'] } as Partial<Conteudo>), agora);
   assert.notEqual(n.modalidade, 'camisas');
   assert.notEqual(modalidadeParaVideo(peca({ ...base, titulo: 'Seu presente é a camisa da escola?' } as Partial<Conteudo>), agora).modalidade, 'camisas');
+  // Produto na legenda, assunto de cultura: não é vídeo de camisa.
+  assert.notEqual(modalidadeParaVideo(peca({ ...base, titulo: 'Quem é Zeneida?', produto: 'Camisa Beija-Flor 2027' } as Partial<Conteudo>), agora).modalidade, 'camisas');
 });
