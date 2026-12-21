@@ -48,9 +48,12 @@ async function anuncios(agora: number): Promise<string[]> {
     l.push(`Limite de gastos da conta: faltam ${brl(falta)} de ${brl(conta.limite)}${e.gastoDia ? ` (~${Math.floor(falta / e.gastoDia)} dia(s) no ritmo de ${brl(e.gastoDia)}/dia)` : ''}`);
   } else l.push('Limite de gastos da conta: sem limite');
   if (e.orcamentoDia) l.push(`Orçamento diário somado: ${brl(e.orcamentoDia)}`);
-  const ligados = lista.filter((a) => a.chave === 'ACTIVE');
+  const ligados = lista.filter((a) => a.status === 'ACTIVE');
   l.push(`Anúncios ligados (7 dias de dados): ${ligados.length ? ligados.map((a) => `${a.nome} [${a.status}] gasto 7d ${brl(a.gasto)}`).join('; ') : 'nenhum'}`);
-  const problema = lista.filter((a) => ['DISAPPROVED', 'WITH_ISSUES', 'PENDING_REVIEW', 'IN_PROCESS'].includes(a.status));
+  // Anúncio velho e parado com problema não interessa: só os ligados, com gasto ou criados nos últimos 30 dias.
+  const problema = lista.filter(
+    (a) => ['DISAPPROVED', 'WITH_ISSUES', 'PENDING_REVIEW', 'IN_PROCESS'].includes(a.status) && (a.chave === 'ACTIVE' || a.gasto > 0 || a.criadoEm > agora - 30 * DIA)
+  );
   if (problema.length) l.push(`Anúncios reprovados, com problema ou em análise: ${problema.map((a) => `${a.nome} [${a.status}]${a.motivoReprovacao ? ` motivo: ${a.motivoReprovacao}` : ''}`).join('; ')}`);
   for (const c of e.conjuntos.filter((c) => c.problemas?.length)) l.push(`Conjunto ${c.nome}: ${c.problemas!.join('; ')}`);
   if (pedidos) {
@@ -75,7 +78,7 @@ async function atendimento(agora: number): Promise<string[]> {
   ];
   for (const p of r.paradas) {
     l.push(
-      `${p.ref}: esperando ${p.esperandoMin} min${p.comPessoa ? ', passada para pessoa' : ''}${p.janelaFechaEmH !== null ? `, janela de 24h fecha em ${p.janelaFechaEmH} h` : ''}${p.pedidos.length ? `, pedido(s) #${p.pedidos.join(', #')}` : ''}`
+      `${p.ref}: esperando ${p.esperandoMin} min${p.comPessoa ? ', passada para pessoa' : ''}${p.janelaFechaEmH === null ? '' : p.janelaFechaEmH === 0 ? ', janela de 24h já fechou' : `, janela de 24h fecha em ${p.janelaFechaEmH} h`}${p.pedidos.length ? `, pedido(s) #${p.pedidos.join(', #')}` : ''}`
     );
   }
   l.push('Detalhes no painel: Atendimento > WhatsApp');

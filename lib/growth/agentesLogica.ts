@@ -172,7 +172,9 @@ const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /** Tira dígitos longos (telefone, CPF) e e-mails de um texto livre, por garantia. */
 export function semDadoPessoal(t: string): string {
-  return t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[e-mail]').replace(/\+?\d[\d\s().-]{8,}\d/g, '[número]');
+  return t
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[e-mail]')
+    .replace(/\+?\(?\d[\d\s()-]{8,}\d/g, (m) => (m.replace(/\D/g, '').length >= 10 && !/\d{4}-\d{2}-\d{2}/.test(m) ? '[número]' : m));
 }
 
 export function montarEmail(secoes: Secao[], agora: number): { assunto: string; html: string; texto: string } {

@@ -85,4 +85,6 @@ test('e-mail leva a marca, a hora e tira telefone e e-mail por garantia', () => 
   assert.ok(!e.texto.includes('x@y.com'));
   assert.equal(e.assunto, 'Resumo para os agentes · 21/12 08:20');
   assert.equal(semDadoPessoal('R$ 1.234,56'), 'R$ 1.234,56');
+  assert.equal(semDadoPessoal('Publicação 2025-07-29 10:30'), 'Publicação 2025-07-29 10:30');
+  assert.equal(semDadoPessoal('liga (21) 99695-9903'), 'liga [número]');
 });
