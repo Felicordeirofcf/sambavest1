@@ -161,6 +161,25 @@ function tipoAdesivo(descricao: string): TipoAdesivo | undefined {
 /** Lê um passo da sequência dos stories. */
 export function interpretarStory(linha: string, tituloPeca?: string): Tela {
   const original = linha.replace(/\s+/g, ' ').trim();
+  // Formato do padrão de vídeo (21/12/2026): "0-6s | o que aparece | texto na tela | áudio".
+  // A tela mostra o texto na tela; o tempo e o áudio não entram na imagem.
+  const partes = original.split('|').map((x) => x.trim());
+  if (partes.length >= 3 && /^\d{1,3}\s*[-–]\s*\d{1,3}\s*s$/i.test(partes[0])) {
+    const descricao = partes[1];
+    const textoTela = partes[2].replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
+    const tipoP = tipoAdesivo(descricao + ' ' + textoTela);
+    if (!tipoP && textoTela) {
+      let titulo = semPontoFinal(textoTela);
+      let chamada: string | undefined;
+      const dp = titulo.indexOf(': ');
+      if (dp > 0 && dp <= 40) {
+        chamada = titulo.slice(0, dp).trim();
+        titulo = titulo.slice(dp + 2).trim();
+      }
+      return { chamada, titulo: maiuscula(titulo), itens: [], original };
+    }
+    if (tipoP) return interpretarStory(`${descricao} "${textoTela}"`, tituloPeca);
+  }
   const semPrefixo = original.replace(/^(tela|story|stories|passo|card)\s*\d+\s*[:.\-–]\s*/i, '').trim();
   const iFala = semPrefixo.search(/\b(fala|narra[çc][ãa]o|legenda na tela|voz)\s*:/i);
   const descricao = iFala >= 0 ? semPrefixo.slice(0, iFala).trim() : semPrefixo;

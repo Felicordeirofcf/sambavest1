@@ -26,6 +26,17 @@ export async function GET(req: Request) {
   const url0 = new URL(req.url);
   // Exemplo da IA com o padrão novo de vídeo (só na prévia): gera a sugestão, não cria peça.
   // Agente de rascunhos em modo seco (só prévia): gera as sugestões da semana pedida e devolve, sem criar peça.
+  // Lista só de leitura das peças desta semana (prévia): título, formato, status, horário, vídeo.
+  if (url0.searchParams.get('semana_atual') === '1') {
+    const { listarConteudo } = await import('@/lib/growth/conteudo');
+    const { inicioDaSemana } = await import('@/lib/growth/conteudoLogica');
+    const ini = inicioDaSemana(Date.now());
+    const lista = (await listarConteudo())
+      .filter((c) => c.quando && c.quando >= ini && c.quando < ini + 7 * 86_400_000)
+      .sort((a, b) => (a.quando || 0) - (b.quando || 0))
+      .map((c) => ({ id: c.id, titulo: c.titulo, formato: c.formato, status: c.status, quando: new Date(c.quando!).toISOString(), modalidade: c.producao?.modalidade, video: c.geracao?.video, roteiro: c.roteiro.slice(0, 2) }));
+    return NextResponse.json(lista);
+  }
   const semanaSeca = url0.searchParams.get('rascunhos_seco');
   if (semanaSeca && /^\d{4}-\d{2}-\d{2}$/.test(semanaSeca)) {
     const r = await rotinaRascunhosSemana({ prazo: Date.now() + 270_000, seco: true, semana: Date.parse(`${semanaSeca}T00:00:00-03:00`), max: Number(url0.searchParams.get('max') || 2) });

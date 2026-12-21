@@ -113,3 +113,13 @@ test('telasComFigurinha aponta os passos com figurinha do Instagram', () => {
   assert.deepEqual(telasComFigurinha(['Abertura com o escudo', 'Responde no direct: qual escola você defende?', 'Enquete: Portela ou Mangueira?', 'Caixinha de perguntas sobre o desfile']), [3, 4]);
   assert.deepEqual(telasComFigurinha(['Abertura', 'Comenta no post de hoje']), []);
 });
+
+test('interpretarStory: formato do padrão de vídeo usa o texto na tela', () => {
+  const t = interpretarStory('0-6s | gravação própria: bateria da Mangueira passando na rua | MANGUEIRA NA RUA | som ambiente da bateria');
+  assert.equal(t.titulo, 'MANGUEIRA NA RUA');
+  assert.equal(t.adesivo, undefined);
+  const q = interpretarStory("24-30s | Arte da loja com texto entrando | 'Responde no direct: qual escola você defende?' | música livre baixinha");
+  assert.equal(q.chamada, 'Responde no direct');
+  assert.equal(q.titulo, 'Qual escola você defende?');
+  assert.ok(!t.titulo.includes('|'));
+});
