@@ -2,6 +2,8 @@
 // Pedido do Felipe em 21/12/2026: o agente cria as peças no padrão profissional para ele só aprovar.
 // Tudo entra como RASCUNHO: nada é enviado para aprovação, aprovado ou publicado por aqui.
 import { campoDoMs, diaSP, inicioDaSemana, type Conteudo, type Formato } from './conteudoLogica.ts';
+import { escolherModalidade, pautaDaPeca, type Escolha } from './distribuicaoLogica.ts';
+import { MODALIDADES } from './modalidadesLogica.ts';
 
 const DIA_MS = 86_400_000;
 
@@ -79,4 +81,14 @@ export function pecasParaRefazer(pecas: Conteudo[], agora: number, refeitas: Set
   return pecas
     .filter((c) => (c.formato === 'reel' || c.formato === 'stories') && (c.status === 'rascunho' || c.status === 'revisao') && !!c.quando && c.quando >= agora && c.quando < fim && !refeitas.has(c.id) && !/^repost/i.test((c.titulo || '').trim()))
     .sort((a, b) => (a.quando || 0) - (b.quando || 0));
+}
+
+/**
+ * Modalidade do vídeo lida do próprio conteúdo (título, legenda, roteiro, datas das fontes), pela mesma regra do painel.
+ * O motor só faz as da etapa 1: entrevista e bastidores sem material enviado viram notícia.
+ */
+export function modalidadeParaVideo(c: Conteudo, agora: number): Escolha {
+  const e = escolherModalidade(pautaDaPeca(c), agora);
+  if (MODALIDADES[e.modalidade].etapa === 1) return e;
+  return { modalidade: 'noticia', motivo: `${e.motivo} Sem material enviado, começa como notícia.`, confianca: 'baixa' };
 }

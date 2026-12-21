@@ -34,6 +34,7 @@ import {
   escolherCortesDaPeca,
   pedirCortesDaPeca,
   usarModalidadeSugerida,
+  garantirModalidade,
   copiarPecasDaProducao,
   criarDemosDaEtapa1,
   criarPeca,
@@ -403,6 +404,7 @@ async function roteiroPelaIA(id: string): Promise<string | null> {
 async function pedirVideoOuVoltar(id: string): Promise<void> {
   const semRoteiro = await roteiroPelaIA(id);
   if (semRoteiro) voltar(`/painel/conteudo/${id}`, semRoteiro, 'erro');
+  await garantirModalidade(id); // sem modalidade, o painel escolhe pelo conteúdo e deixa o motivo em "O que fazer agora"
   const { produto, erro } = await produtoParaVideo(id);
   if (erro) voltar(`/painel/conteudo/${id}`, erro, 'erro');
   const r = await pedirVideoDaPeca(id, produto);

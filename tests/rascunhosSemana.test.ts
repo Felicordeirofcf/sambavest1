@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Conteudo } from '../lib/growth/conteudoLogica.ts';
-import { pecasParaRefazer, GRADE_SEMANA, MAX_POR_SEMANA, chaveDaVaga, ideiaDaVaga, quandoDaVaga, semanaAlvo, vagaOcupada, vagasVazias } from '../lib/growth/rascunhosSemanaLogica.ts';
+import { modalidadeParaVideo, pecasParaRefazer, GRADE_SEMANA, MAX_POR_SEMANA, chaveDaVaga, ideiaDaVaga, quandoDaVaga, semanaAlvo, vagaOcupada, vagasVazias } from '../lib/growth/rascunhosSemanaLogica.ts';
 
 const SP = (s: string) => Date.parse(`${s}-03:00`);
 const SEG = SP('2026-12-28T00:00:00'); // segunda seguinte ao domingo 27/12
@@ -61,4 +61,14 @@ test('pecasParaRefazer: Reel e Stories desta semana, rascunho ou revisão, daqui
     peca({ id: 'h', titulo: 'Repost do reel com maior retenção', formato: 'reel', status: 'rascunho', quando: SP('2026-12-25T18:30:00') }),
   ];
   assert.deepEqual(pecasParaRefazer(ps, agora, new Set(['g'])).map((c) => c.id), ['b', 'a']);
+});
+
+test('modalidadeParaVideo: lê o conteúdo e fica nas modalidades que o motor faz', () => {
+  const agora = SP('2026-12-21T10:00:00');
+  const base = { roteiro: [], legenda: '', fontes: [], midias: [], telas: [] };
+  assert.equal(modalidadeParaVideo(peca({ ...base, titulo: 'R$ 1 milhão por escola', fontes: [{ nome: 'Diário do Rio', data: '2026-12-07' }] } as Partial<Conteudo>), agora).modalidade, 'noticia');
+  assert.equal(modalidadeParaVideo(peca({ ...base, titulo: 'Camisa oficial da Grande Rio chegou', produto: 'Camisa Grande Rio' } as Partial<Conteudo>), agora).modalidade, 'camisas');
+  const m = modalidadeParaVideo(peca({ ...base, titulo: 'Bastidores do barracão' } as Partial<Conteudo>), agora);
+  assert.ok(['noticia', 'memoria', 'curiosidade', 'camisas'].includes(m.modalidade));
+  assert.ok(m.motivo.length > 0);
 });

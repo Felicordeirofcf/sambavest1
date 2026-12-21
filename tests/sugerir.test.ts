@@ -163,6 +163,13 @@ test('ideias de mídia: escudo licenciado, gravação própria, adesivo fora, te
   assert.ok(!ehAdesivoInstagram('Gravação própria do ensaio'));
 });
 
+test('direitoDaIdeia: vídeo ou foto livre do Commons entra como licenciada; NC/ND e TV não', () => {
+  assert.equal(direitoDaIdeia('Vídeo livre do Wikimedia Commons (CC BY, CC BY-SA ou domínio público): Sapucaí, bateria'), 'licenciada');
+  assert.equal(direitoDaIdeia('foto livre (Commons): passistas'), 'licenciada');
+  assert.equal(direitoDaIdeia('Vídeo do Commons CC BY-NC da bateria'), 'verificar');
+  assert.equal(direitoDaIdeia('Vídeo livre de trecho da TV'), 'verificar');
+});
+
 test('direitoDaIdeia: áudio ou letra de samba-enredo segue a verificar', () => {
   assert.equal(direitoDaIdeia('Áudio do samba-enredo 2027 de fundo'), 'verificar');
   assert.equal(direitoDaIdeia('Gravação própria cantando a letra do samba'), 'verificar');
