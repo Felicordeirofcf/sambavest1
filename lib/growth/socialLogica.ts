@@ -217,8 +217,15 @@ export function conversasDe(lista: ConversaBruta[], rede: RedeSocial, meusIds: s
  * Traduz o erro da Meta para a tela. Códigos 10, 200 e afins são falta de permissão ou de acesso
  * avançado; 190 é token vencido.
  */
+/** "API access blocked": a Meta travou o app (ou a conta) inteiro, não é uma permissão que falta. */
+export const BLOQUEIO_META =
+  'A Meta bloqueou o acesso deste app à API ("API access blocked"). Não é permissão faltando: até leituras simples voltam recusadas. Veja o aviso no painel do app em developers.facebook.com e a Qualidade da conta no Meta Business Suite.';
+
+export const bloqueadoPelaMeta = (mensagem: string) => /api access blocked/i.test(mensagem);
+
 export function explicarErroMeta(mensagem: string, codigo?: number, parte: 'comentarios' | 'mensagens' = 'comentarios'): string {
   if (codigo === 190) return 'A conexão com a Meta venceu. Toque em Conectar de novo, em Conectar Meta.';
+  if (bloqueadoPelaMeta(mensagem)) return BLOQUEIO_META;
   const semAcesso = codigo === 10 || codigo === 200 || (codigo !== undefined && codigo >= 200 && codigo < 300) || codigo === 3 || /permission|capability|advanced access/i.test(mensagem);
   if (semAcesso) {
     return parte === 'mensagens'

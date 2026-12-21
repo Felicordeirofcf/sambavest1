@@ -97,6 +97,10 @@ test('erro da Meta vira frase para a tela', () => {
   assert.match(explicarErroMeta('(#10) Application does not have permission', 10, 'mensagens'), /Acesso avançado/);
   assert.match(explicarErroMeta('(#200) Permissions error', 200), /permissão/);
   assert.match(explicarErroMeta('algo estranho', 1), /A Meta respondeu: algo estranho/);
+  // "API access blocked" é a Meta travando o app, não permissão faltando (vale para as duas partes).
+  assert.match(explicarErroMeta('API access blocked.', 200), /bloqueou o acesso/);
+  assert.match(explicarErroMeta('(#200) API access blocked.', 200, 'mensagens'), /bloqueou o acesso/);
+  assert.doesNotMatch(explicarErroMeta('API access blocked.', 200), /falta de permissão/);
 });
 
 test('autor do Instagram: username, depois from{username}, senão aviso honesto', async () => {

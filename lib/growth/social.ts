@@ -46,8 +46,11 @@ async function graph<T>(token: string, caminho: string, params: Record<string, s
   return j;
 }
 
-const motivo = (e: unknown, parte: 'comentarios' | 'mensagens') =>
-  e instanceof ErroMeta ? explicarErroMeta(e.message, e.codigo, parte) : `Não deu para ler: ${e instanceof Error ? e.message : String(e)}`;
+const motivo = (e: unknown, parte: 'comentarios' | 'mensagens') => {
+  // Só a mensagem e o código da Meta (sem token nem conteúdo de cliente), para achar a causa nos logs.
+  console.error('[social] leitura recusada', parte, e instanceof ErroMeta ? e.codigo : '', e instanceof Error ? e.message : String(e));
+  return e instanceof ErroMeta ? explicarErroMeta(e.message, e.codigo, parte) : `Não deu para ler: ${e instanceof Error ? e.message : String(e)}`;
+};
 
 export type EstadoSocial = {
   conectada: boolean;
@@ -55,6 +58,8 @@ export type EstadoSocial = {
   igUsuario?: string;
   /** Escopos que o token da Página tem; null quando a consulta falhou. */
   escopos: string[] | null;
+  /** Por que a consulta dos escopos falhou (texto para a tela). */
+  erroEscopos?: string;
   responderLigado: boolean;
 };
 
@@ -64,15 +69,21 @@ export async function estadoSocial(): Promise<EstadoSocial> {
   if (!cred) return { conectada: false, escopos: null, responderLigado };
   const app = appMeta();
   let escopos: string[] | null = null;
+  let erroEscopos: string | undefined;
   if (app) {
     try {
       const r = await graph<{ data?: { scopes?: string[] } }>(`${app.id}|${app.segredo}`, 'debug_token', { input_token: cred.token });
       escopos = r.data?.scopes ?? null;
-    } catch {
+      if (!escopos) erroEscopos = 'A Meta não devolveu a lista de permissões do token.';
+    } catch (e) {
       escopos = null;
+      console.error('[social] debug_token recusado', e instanceof ErroMeta ? e.codigo : '', e instanceof Error ? e.message : String(e));
+      erroEscopos = e instanceof ErroMeta ? explicarErroMeta(e.message, e.codigo) : `Não deu para conferir: ${e instanceof Error ? e.message : String(e)}`;
     }
+  } else {
+    erroEscopos = 'Falta META_APP_ID e META_APP_SECRET na Vercel.';
   }
-  return { conectada: true, paginaNome: resumo?.paginaNome, igUsuario: resumo?.igUsuario, escopos, responderLigado };
+  return { conectada: true, paginaNome: resumo?.paginaNome, igUsuario: resumo?.igUsuario, escopos, erroEscopos, responderLigado };
 }
 
 export type Leitura<T> = { itens: T[]; erro?: string };
