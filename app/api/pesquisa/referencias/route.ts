@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server';
 import { credenciais, VERSAO_GRAPH } from '@/lib/growth/metaConexao';
 import { lerSugestao, sugerirPeca } from '@/lib/growth/sugerirIA';
 import type { Formato } from '@/lib/growth/conteudoLogica';
+import { rotinaRascunhosSemana } from '@/lib/growth/rascunhosSemana';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -24,6 +25,12 @@ export async function GET(req: Request) {
   if (process.env.VERCEL_ENV !== 'preview') return NextResponse.json({ erro: 'Só na prévia.' }, { status: 404 });
   const url0 = new URL(req.url);
   // Exemplo da IA com o padrão novo de vídeo (só na prévia): gera a sugestão, não cria peça.
+  // Agente de rascunhos em modo seco (só prévia): gera as sugestões da semana pedida e devolve, sem criar peça.
+  const semanaSeca = url0.searchParams.get('rascunhos_seco');
+  if (semanaSeca && /^\d{4}-\d{2}-\d{2}$/.test(semanaSeca)) {
+    const r = await rotinaRascunhosSemana({ prazo: Date.now() + 270_000, seco: true, semana: Date.parse(`${semanaSeca}T00:00:00-03:00`), max: Number(url0.searchParams.get('max') || 2) });
+    return NextResponse.json(r);
+  }
   const exemplo = url0.searchParams.get('exemplo');
   if (exemplo === 'reel' || exemplo === 'stories') {
     const r = await sugerirPeca({

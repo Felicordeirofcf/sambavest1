@@ -57,10 +57,10 @@ function paginasDaBusca(conteudo: Anthropic.Beta.Messages.BetaContentBlock[]): s
   return urls;
 }
 
-export async function sugerirPeca(p: PedidoSugestao, agora = Date.now()): Promise<Resultado> {
+export async function sugerirPeca(p: PedidoSugestao, agora = Date.now(), opcoes: { modelo?: string } = {}): Promise<Resultado> {
   if (!iaSugestaoDisponivel()) return { ok: false, erro: 'Aguardando integração: falta a chave da IA (ANTHROPIC_API_KEY) na Vercel.' };
   const pecas = await listarConteudo().catch(() => []);
-  const modelo = modeloSugestao();
+  const modelo = opcoes.modelo || modeloSugestao();
   const client = new Anthropic({ apiKey: config.whatsapp.ia.chave, timeout: 100_000, maxRetries: 0 });
   const tools: Anthropic.Beta.Messages.BetaToolUnion[] = [
     {
