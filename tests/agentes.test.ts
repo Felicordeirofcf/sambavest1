@@ -88,3 +88,15 @@ test('e-mail leva a marca, a hora e tira telefone e e-mail por garantia', () => 
   assert.equal(semDadoPessoal('Publicação 2025-07-29 10:30'), 'Publicação 2025-07-29 10:30');
   assert.equal(semDadoPessoal('liga (21) 99695-9903'), 'liga [número]');
 });
+
+test('PDF: tira emoji, gera arquivo e o e-mail bonito tem os cartões', async () => {
+  const { gerarPdfResumo, textoPdf } = await import('../lib/growth/agentesPdf.ts');
+  const { htmlBonito } = await import('../lib/growth/agentesLogica.ts');
+  assert.equal(textoPdf('Marquês 🔴⚪️ Sapucaí'), 'Marquês Sapucaí');
+  const secoes = [{ titulo: 'Pedidos', ok: true, linhas: ['Pagos sem rastreio: 0'], destaques: [{ rotulo: 'Pagos a enviar', valor: '0', tom: 'ok' as const }] }];
+  const pdf = await gerarPdfResumo(secoes, sp('2026-12-21T08:20'));
+  assert.equal(Buffer.from(pdf.slice(0, 5)).toString(), '%PDF-');
+  const html = htmlBonito(secoes, sp('2026-12-21T08:20'));
+  assert.ok(html.includes('Pagos a enviar'));
+  assert.ok(html.includes('Resumo da loja'));
+});
