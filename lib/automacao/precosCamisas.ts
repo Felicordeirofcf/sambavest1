@@ -5,7 +5,7 @@
 //   precos-camisas          → simulação: só mostra o que mudaria
 //   precos-camisas-aplicar  → aplica: preço normal 149,90 em cada variação e tira o preço
 //                             promocional (e o agendamento dele), para não sobrar um R$ 99 antigo.
-// O perfume fica de fora (ele tem preço próprio: R$ 69,90 avulso, R$ 29,90 levando camisa).
+// O perfume fica de fora (ele tem preço próprio: R$ 69,90 avulso, R$ 44,90 levando camisa).
 // O retorno vai para o log do GitHub: só nomes de produto, preços públicos e contagens.
 import { ehCamisa, PRECO_CAMISA } from '../combo';
 import { wc } from './woocommerce';

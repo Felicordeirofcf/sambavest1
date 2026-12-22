@@ -3,7 +3,7 @@
 // Oferta do combo. Roda em dois lugares:
 //
 // - checkout: embaixo de "3. Seus Produtos", quando ainda sobra vaga de combo (camisa antiga:
-//   uma por camisa 2027; perfume a R$ 29,90: um por camisa);
+//   uma por camisa 2027; perfume a R$ 44,90: um por camisa);
 // - página do produto (modo="produto"): embaixo do botão de comprar, em qualquer camisa, mesmo
 //   com a sacola vazia. Numa 2027 aparecem as antigas e o perfume; nas outras, só o perfume.
 //

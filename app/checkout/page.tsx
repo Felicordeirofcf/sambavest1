@@ -10,7 +10,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { podeOtimizar } from '../../lib/imagem';
 import { descontoPixItem } from '../../lib/pix';
-import { calcularCombo, ehPerfume } from '../../lib/combo';
+import { calcularCombo, ehPerfume, PRECO_COMBO_PERFUME } from '../../lib/combo';
 import BumpCombo from '../../components/checkout/BumpCombo';
 import { marcarEtapa, origemAtual } from '../../components/analytics/Etapa';
 import { rastrear, dadosItens } from '../../lib/pixel';
@@ -288,7 +288,7 @@ export default function CheckoutPage() {
     const temAntiga = activeItems.some((it: any, i: number) => combos[i].unidades > 0 && !ehPerfume(it));
     const temPerfume = activeItems.some((it: any, i: number) => combos[i].unidades > 0 && ehPerfume(it));
     if (temAntiga && temPerfume) return 'Combo 2027 + Clássica e perfume';
-    if (temPerfume) return 'Perfume por R$ 29,90';
+    if (temPerfume) return `Perfume por R$ ${PRECO_COMBO_PERFUME.toFixed(2).replace('.', ',')}`;
     return 'Combo 2027 + Clássica';
   })();
 
@@ -306,7 +306,9 @@ export default function CheckoutPage() {
       )
     : 0;
 
-  const pctPix = subtotal > 0 ? descontoPix / subtotal : 0;
+  // Sobre o valor já com combo: senão o resumo mostrava 6% ou 7% num Pix que é de 10%.
+  const basePix = subtotal - descontoCombo;
+  const pctPix = basePix > 0 ? descontoPix / basePix : 0;
   // true quando todos os itens da sacola tem o mesmo desconto (nenhum de fora)
   const descontoUniforme =
     activeItems.length > 0 &&
