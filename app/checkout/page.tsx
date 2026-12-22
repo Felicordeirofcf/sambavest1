@@ -287,9 +287,9 @@ export default function CheckoutPage() {
   const rotuloCombo = (() => {
     const temAntiga = activeItems.some((it: any, i: number) => combos[i].unidades > 0 && !ehPerfume(it));
     const temPerfume = activeItems.some((it: any, i: number) => combos[i].unidades > 0 && ehPerfume(it));
-    if (temAntiga && temPerfume) return 'Combo 2027 + enredo antigo e perfume';
+    if (temAntiga && temPerfume) return 'Combo 2027 + Clássica e perfume';
     if (temPerfume) return 'Perfume por R$ 29,90';
-    return 'Combo 2027 + enredo antigo';
+    return 'Combo 2027 + Clássica';
   })();
 
   // 💰 Desconto do Pix, item a item: produtos de preço já promocional ficam de fora (lib/pix.ts).

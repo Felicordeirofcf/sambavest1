@@ -151,16 +151,16 @@ export const CENARIOS: Cenario[] = [
     compararCom: '2 camisas 2027',
   },
   {
-    rotulo: '2027 + enredo antigo (R$ 199,90)',
+    rotulo: '2027 + Clássica (R$ 199,90)',
     itens: [camisa2027(), antiga()],
     compararCom: '1 camisa 2027',
-    nota: 'A antiga entra por R$ 50,00. No cartao (R$ 199,90) dispara o frete gratis; no Pix (R$ 179,91) nao.',
+    nota: 'A Clássica entra por R$ 50,00. No cartao (R$ 199,90) dispara o frete gratis; no Pix (R$ 179,91) nao.',
   },
   {
-    rotulo: '2027 + enredo antigo + perfume',
+    rotulo: '2027 + Clássica + perfume',
     itens: [camisa2027(), antiga(), perfume()],
-    compararCom: '2027 + enredo antigo (R$ 199,90)',
-    nota: 'Cada tipo tem vaga propria: a antiga a R$ 50,00 e o perfume a R$ 29,90 no mesmo pedido.',
+    compararCom: '2027 + Clássica (R$ 199,90)',
+    nota: 'Cada tipo tem vaga propria: a Clássica a R$ 50,00 e o perfume a R$ 29,90 no mesmo pedido.',
   },
   {
     rotulo: '2 Grande Rio + perfume',

@@ -87,10 +87,10 @@ export default async function ComboSection() {
             Leve as duas
           </span>
           <h2 className="mt-4 text-2xl font-extrabold uppercase tracking-tight text-white md:text-4xl">
-            2027 + enredo antigo por R$ {reais(PRECO_COMBO_PAR)}
+            Combo 2027 + Clássica por R$ {reais(PRECO_COMBO_PAR)}
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-sm text-white/70 md:text-base">
-            Uma camisa do Carnaval 2027 e uma de enredo antigo (2026, 2025, 2024...) saem por{' '}
+            Uma camisa do Carnaval 2027 e uma Clássica, de enredo de anos anteriores (2026, 2025, 2024...), saem por{' '}
             <strong className="text-[#F4A024]">R$ {reais(PRECO_COMBO_PAR)} as duas</strong>, com 10% a menos no
             Pix. O desconto entra sozinho na sacola, sem cupom, e o frete é grátis a partir de R$ <LimiteFrete />.
           </p>
@@ -118,7 +118,7 @@ export default async function ComboSection() {
                       />
                     )}
                     <span className="absolute left-2 top-2 rounded bg-[#0B1B34]/85 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">
-                      {i === 0 ? '2027' : 'Enredo antigo'}
+                      {i === 0 ? '2027' : 'Clássica'}
                     </span>
                   </div>
                 ))}
@@ -159,7 +159,7 @@ export default async function ComboSection() {
                     href={`/produto/${b.slug}`}
                     className="rounded-lg border-2 border-[#0B1B34] px-3 py-2.5 text-center text-[11px] font-extrabold uppercase tracking-wide text-[#0B1B34] transition hover:bg-[#0B1B34] hover:text-white"
                   >
-                    Escolher a antiga
+                    Escolher a Clássica
                   </Link>
                 </div>
               </div>

@@ -363,7 +363,7 @@ function Cenarios() {
       <Cartao titulo="O que a tabela mostra">
         <ul className="space-y-3 text-sm text-slate-700">
           <li>
-            <b className="text-slate-900">O combo da home depende da forma de pagamento.</b> A antiga entra por{' '}
+            <b className="text-slate-900">O combo da home depende da forma de pagamento.</b> A Clássica entra por{' '}
             {brl(PRECO_COMBO_ANTIGA)} ({brl(PRECO_COMBO_ANTIGA - PREMISSAS.custoCamisa)} brutos) e, no cartão, o combo
             passa do mínimo e dispara um frete de {brl(PREMISSAS.freteMedio)}. No cartão isso dá{' '}
             {brl(comboCartao.liquido - soCamisa.liquido)} contra vender a camisa sozinha. No Pix vira{' '}
@@ -453,7 +453,7 @@ export default async function MargemPage({ searchParams }: { searchParams: Promi
           Essas premissas vivem em <code className="rounded bg-slate-100 px-1 py-0.5">lib/painel/margem.ts</code> e
           valem para as duas abas <b>e para a tela de Anúncios</b>, que lê daqui desde 08/12. Cada uma aceita
           variável de ambiente, então dá para corrigir sem deploy. O resto sai das regras do checkout: combo da
-          antiga a {brl(PRECO_COMBO_ANTIGA)} (2027 + antiga por R$ 199,90),
+          Clássica a {brl(PRECO_COMBO_ANTIGA)} (2027 + Clássica por R$ 199,90),
           perfume a {brl(PRECO_COMBO_PERFUME)}, Pix {pct(DESCONTO_PIX_PADRAO)}, frete grátis a partir de R${' '}
           {FREE_SHIPPING_THRESHOLD}.
         </p>

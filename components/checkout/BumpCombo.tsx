@@ -113,7 +113,7 @@ export default function BumpCombo({
   const so = vagaAntiga > 0 ? 'antiga' : 'perfume';
   const titulo =
     so === 'antiga'
-      ? `2027 + enredo antigo: as duas por R$ ${reais(PRECO_COMBO_PAR)}`
+      ? `Combo 2027 + Clássica: as duas por R$ ${reais(PRECO_COMBO_PAR)}`
       : `Perfume Grande Rio por R$ ${reais(PRECO_COMBO_PERFUME)}`;
 
   return (
@@ -129,8 +129,8 @@ export default function BumpCombo({
       <p className="mb-5 text-xs text-gray-500">
         {so === 'antiga' ? (
           <>
-            Levando {noProduto ? 'esta camisa' : 'sua camisa'} do Carnaval 2027, uma camisa de enredo antigo
-            (2026, 2025, 2024...) entra e as duas saem por R$ {reais(PRECO_COMBO_PAR)}.
+            Levando {noProduto ? 'esta camisa' : 'sua camisa'} do Carnaval 2027, uma camisa Clássica (enredos de
+            2026, 2025, 2024...) entra e as duas saem por R$ {reais(PRECO_COMBO_PAR)}.
             {vagaPerfume > 0 && <> O perfume oficial da Grande Rio sai por R$ {reais(PRECO_COMBO_PERFUME)}.</>}
           </>
         ) : (
