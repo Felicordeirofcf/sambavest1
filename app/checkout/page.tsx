@@ -10,8 +10,9 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { podeOtimizar } from '../../lib/imagem';
 import { descontoPixItem } from '../../lib/pix';
-import { calcularCombo, ehPerfume, PRECO_COMBO_PERFUME } from '../../lib/combo';
+import { calcularCombo, valorCombo, PRECO_COMBO_PERFUME } from '../../lib/combo';
 import BumpCombo from '../../components/checkout/BumpCombo';
+import EscadaAviso from '../../components/checkout/EscadaAviso';
 import { marcarEtapa, origemAtual } from '../../components/analytics/Etapa';
 import { rastrear, dadosItens } from '../../lib/pixel';
 import { faseBF, PERIODO_BF } from '../../lib/blackfridayPeriodo';
@@ -278,18 +279,19 @@ export default function CheckoutPage() {
     activeItems.map((i: any) => ({ name: i.name, price: i.price, quantity: i.quantity }))
   );
   const descontoCombo = combos.reduce(
-    (acc: number, linha, i: number) => acc + linha.unidades * (activeItems[i].price - linha.preco),
+    (acc: number, linha, i: number) => acc + linha.unidades * activeItems[i].price - valorCombo(linha),
     0
   );
   
   // O combo cobre a camisa antiga E o perfume. Com rótulo fixo "Combo 2027 + antiga" o
   // resumo mentia para quem levava só o perfume (foi o que apareceu no checkout em 08/12).
   const rotuloCombo = (() => {
-    const temAntiga = activeItems.some((it: any, i: number) => combos[i].unidades > 0 && !ehPerfume(it));
-    const temPerfume = activeItems.some((it: any, i: number) => combos[i].unidades > 0 && ehPerfume(it));
-    if (temAntiga && temPerfume) return 'Combo 2027 + Clássica e perfume';
-    if (temPerfume) return `Perfume por R$ ${PRECO_COMBO_PERFUME.toFixed(2).replace('.', ',')}`;
-    return 'Combo 2027 + Clássica';
+    const tipos = new Set(combos.filter((l) => l.unidades > 0).map((l) => l.tipo));
+    const partes: string[] = [];
+    if (tipos.has('escada')) partes.push('Leve mais, pague menos');
+    if (tipos.has('classica')) partes.push('Combo 2027 + Clássica');
+    if (tipos.has('perfume')) partes.push(partes.length ? 'perfume' : `Perfume por R$ ${PRECO_COMBO_PERFUME.toFixed(2).replace('.', ',')}`);
+    return partes.length ? partes.join(' e ') : 'Combo';
   })();
 
   // 💰 Desconto do Pix, item a item: produtos de preço já promocional ficam de fora (lib/pix.ts).
@@ -300,7 +302,7 @@ export default function CheckoutPage() {
     ? activeItems.reduce(
         (acc: number, item: any, i: number) =>
           acc +
-          (item.price * (item.quantity - combos[i].unidades) + combos[i].preco * combos[i].unidades) *
+          (item.price * (item.quantity - combos[i].unidades) + valorCombo(combos[i])) *
             descontoPixItem({ name: item.name }),
         0
       )
@@ -321,7 +323,7 @@ export default function CheckoutPage() {
     if (!contaParaMinimoFrete(item.name)) return acc;
     const noCombo = combos[i].unidades;
     // Antes do desconto do Pix (Felipe, 22/12/2026), igual ao servidor.
-    return acc + noCombo * combos[i].preco + (item.quantity - noCombo) * item.price;
+    return acc + valorCombo(combos[i]) + (item.quantity - noCombo) * item.price;
   }, 0);
 
   // O frete grátis depende do subtotal atual (ex.: trocar Pix por cartão muda o subtotal),
@@ -687,7 +689,7 @@ export default function CheckoutPage() {
                             R$ {item.price.toFixed(2).replace('.', ',')}
                           </span>
                           R$ {combos[i].preco.toFixed(2).replace('.', ',')}
-                          <span className="text-[10px] text-[#C8102E] ml-1 font-bold">(combo)</span>
+                          <span className="text-[10px] text-[#C8102E] ml-1 font-bold">{combos[i].tipo === 'escada' ? '(leve mais)' : '(combo)'}</span>
                         </p>
                       ) : (
                         <p className="text-sm font-bold text-[#1E2233]">
@@ -700,6 +702,14 @@ export default function CheckoutPage() {
                 ))
               )}
             </div>
+
+            <EscadaAviso
+              itens={activeItems.map((i: { name: string; price: number; quantity: number }) => ({
+                name: i.name,
+                price: i.price,
+                quantity: i.quantity,
+              }))}
+            />
 
             <BumpCombo
               itens={activeItems.map((i: { id: number | string; name: string; price: number; quantity: number }) => ({
