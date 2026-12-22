@@ -408,6 +408,9 @@ export default function ProductClient({
     // Espera um instante antes de sair da página: sem isso o evento "Adicionar ao carrinho" do pixel da
     // Meta pode se perder na troca de página (a campanha original otimiza justamente esse evento).
     // "Escolher mais": volta para a vitrine (na Black, /categoria/todos leva para a página da Black)
+    // Em "escolher outra", a sacola abre já na vitrine (o estado aberto fica guardado): sem isso a
+    // página só pulava para a vitrine e parecia que a camisa não tinha entrado (Felipe, 22/12/2026).
+    if (!irParaPagamento) useCartStore.getState().openCart();
     setTimeout(() => window.location.assign(irParaPagamento ? '/checkout' : '/categoria/todos'), 450);
   };
 

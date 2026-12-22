@@ -56,7 +56,7 @@ export function ehAntiga(item: { name?: string | null }): boolean {
   return RE_ANTIGA.test(nome) && !RE_NOVA.test(nome) && !ehPerfume(item) && !ehRetroItem(item);
 }
 
-/** Qualquer camisa (tudo o que nao e perfume): libera o perfume a R$ 29,90. */
+/** Qualquer camisa (tudo o que nao e perfume): libera o perfume a R$ 44,90. */
 export function ehCamisa(item: { name?: string | null }): boolean {
   return !!(item.name || '').trim() && !ehPerfume(item);
 }

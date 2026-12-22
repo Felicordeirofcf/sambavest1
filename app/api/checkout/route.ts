@@ -194,7 +194,7 @@ export async function POST(request: Request) {
     // Pix: 10% fora da Black Friday, 0% durante (o preço já é o da Black).
     // O desconto é por item: produtos de preço já promocional ficam de fora (lib/pix.ts).
     const metodoTemDesconto = metodo.desconto > 0;
-    // Combo: 2027 + enredo antigo por R$ 199,90 e perfume por R$ 29,90 com camisa (lib/combo.ts).
+    // Combo: 2027 + enredo antigo por R$ 199,90 e perfume por R$ 44,90 com camisa (lib/combo.ts).
     // Calculado aqui, no servidor, a partir do preço do WooCommerce --- o navegador não decide.
     const combos = calcularCombo(
       produtos.map((p) => ({ name: p.name, price: Number(p.price), quantity: quantidades.get(p.id)! }))
