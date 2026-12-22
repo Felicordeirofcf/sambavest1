@@ -29,14 +29,14 @@ export const PRECO_COMBO_PERFUME = 44.9;
 // 3 por R$ 329,90, com o Pix 10% valendo em cima ("R$ 329,90 com Pix 10%"). "Atuais" sao as
 // camisas de enredo 2027 e a Retro 80 ("Entra na escada"). As Classicas (enredos antigos)
 // continuam no combo 2027 + Classica e nao entram na escada.
-// Comeca em 26/12/2026 (antes vale so o combo). Na previa da Vercel ja aparece, para ele ver.
+// No ar desde 22/12/2026 (Felipe: "Publicar agora"; antes estava marcada para 26/12).
 
 /** Duas camisas atuais. */
 export const PRECO_ESCADA_2 = 249.9;
 /** Tres camisas atuais. */
 export const PRECO_ESCADA_3 = 329.9;
 /** Inicio da escada, horario de Sao Paulo. Troca por NEXT_PUBLIC_ESCADA_INICIO sem deploy de codigo. */
-export const INICIO_ESCADA = '2026-12-26T00:00:00-03:00';
+export const INICIO_ESCADA = '2026-12-22T00:00:00-03:00';
 
 export function ehPrevia(): boolean {
   if (typeof process !== 'undefined' && process.env?.VERCEL_ENV === 'preview') return true;

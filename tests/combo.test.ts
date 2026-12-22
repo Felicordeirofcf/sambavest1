@@ -8,7 +8,7 @@ const retro = (q = 1) => ({ name: 'CAMISA RETRO 80 ANOS', price: 149.9, quantity
 const perfume = (q = 1) => ({ name: 'PERFUME OFICIAL GRANDE RIO - DESODORANTE COLÔNIA 100ML', price: 69.9, quantity: q });
 
 type It = { name: string; price: number; quantity: number };
-// Os testes antigos rodam sem a escada (como antes de 26/12); os da escada ligam explicitamente.
+// Os testes antigos rodam sem a escada (como antes de 22/12); os da escada ligam explicitamente.
 const total = (itens: It[], escada = false) => {
   const linhas = calcularCombo(itens, { escada });
   return Math.round(itens.reduce((s, it, i) => s + valorCombo(linhas[i]) + (it.quantity - linhas[i].unidades) * it.price, 0) * 100) / 100;
@@ -105,9 +105,9 @@ test('escada não vale se sair mais cara que as camisas no preço delas', () => 
   assert.equal(total([gr99], true), 297);
 });
 
-test('escada desligada antes de 26/12/2026, ligada a partir dele', () => {
-  assert.equal(escadaAtiva(Date.parse('2026-12-25T23:59:00-03:00')), false);
-  assert.equal(escadaAtiva(Date.parse('2026-12-26T00:00:00-03:00')), true);
+test('escada desligada antes de 22/12/2026, ligada a partir dele', () => {
+  assert.equal(escadaAtiva(Date.parse('2026-12-21T23:59:00-03:00')), false);
+  assert.equal(escadaAtiva(Date.parse('2026-12-22T00:00:00-03:00')), true);
   assert.equal(total([nova(2)], false), 299.8);
 });
 
