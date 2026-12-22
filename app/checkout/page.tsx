@@ -308,7 +308,9 @@ export default function CheckoutPage() {
       )
     : 0;
 
-  const pctPix = subtotal > 0 ? descontoPix / subtotal : 0;
+  // Percentual sobre o valor já com combo/escada: sobre o subtotal cheio, 10% aparecia como 8%.
+  const baseDoPix = subtotal - descontoCombo;
+  const pctPix = baseDoPix > 0 ? descontoPix / baseDoPix : 0;
   // true quando todos os itens da sacola tem o mesmo desconto (nenhum de fora)
   const descontoUniforme =
     activeItems.length > 0 &&
