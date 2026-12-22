@@ -8,6 +8,7 @@ import AboutAtelie from '../components/home/AboutAtelie';
 import ComboSection from '../components/home/ComboSection';
 import InstagramReels from '../components/home/InstagramReels'; // 📱 Importação da seção de Reels do Instagram
 import { mapaLimitado } from '../lib/limite';
+import { perfumeNoFim } from '../lib/ordemVitrine';
 
 const featuredCategories = [
   {
@@ -134,7 +135,8 @@ async function getProdutosWooCommerce() {
 
 export default async function HomePage() {
   const products = await getProdutosWooCommerce();
-  const lancamentos = Array.isArray(products) ? products : [];
+  // Perfume no fim da grade, camisas na ordem do WooCommerce (Felipe, 22/12/2026)
+  const lancamentos = Array.isArray(products) ? perfumeNoFim(products) : [];
 
   return (
     <>
