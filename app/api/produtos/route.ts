@@ -1,5 +1,6 @@
 // app/api/produtos/route.ts
 import { NextResponse } from 'next/server';
+import { precoVitrine } from '../../../lib/combo';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +37,7 @@ export async function GET() {
       id: prod.id,
       name: prod.name,
       slug: prod.slug,
-      price: Number(prod.price || prod.regular_price || 0),
+      price: precoVitrine(Number(prod.price || prod.regular_price || 0), prod.name),
       images: prod.images.map((img: any) => img.src),
       type: prod.type, // 'simple' ou 'variable'
       description: prod.description,

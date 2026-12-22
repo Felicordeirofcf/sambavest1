@@ -1,5 +1,6 @@
 // app/api/produtos/[id]/variations/route.ts
 import { NextResponse } from 'next/server';
+import { precoVitrine } from '../../../../../lib/combo';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -53,7 +54,7 @@ export async function GET(
     const variacoesFormatadas = variations.map((v: any) => ({
       id: v.id,                       // 🎯 ID EXATO DA VARIAÇÃO PARA O CARRINHO E PEDIDO!
       parent_id: Number(id),          // ID do produto pai
-      price: Number(v.price || v.regular_price || 0),
+      price: precoVitrine(Number(v.price || v.regular_price || 0)),
       regular_price: Number(v.regular_price || 0),
       sale_price: Number(v.sale_price || 0),
       stock_status: v.stock_status,   // 'instock', 'outofstock'

@@ -25,7 +25,7 @@ const METODOS: Record<string, { gateway: string; titulo: string; desconto: numbe
 };
 
 import { descontoPixAtual, descontoPixItem, DESCONTO_PIX_PADRAO } from '../../../lib/pix';
-import { calcularCombo } from '../../../lib/combo';
+import { calcularCombo, precoVitrine, valorCombo } from '../../../lib/combo';
 import { contaParaMinimoFrete } from '../../../lib/shipping';
 import { documentoValido } from '../../../lib/documento';
 import { registrarFalha } from '../../../lib/automacao/monitor';
@@ -194,13 +194,14 @@ export async function POST(request: Request) {
     // Pix: 10% fora da Black Friday, 0% durante (o preço já é o da Black).
     // O desconto é por item: produtos de preço já promocional ficam de fora (lib/pix.ts).
     const metodoTemDesconto = metodo.desconto > 0;
-    // Combo: 2027 + enredo antigo por R$ 199,90 e perfume por R$ 44,90 com camisa (lib/combo.ts).
+    // Combo: 2027 + Clássica por R$ 199,90, escada das atuais (2 por 249,90, 3 por 329,90, desde
+    // 22/12/2026) e perfume por R$ 44,90 com camisa (lib/combo.ts).
     // Calculado aqui, no servidor, a partir do preço do WooCommerce --- o navegador não decide.
     const combos = calcularCombo(
-      produtos.map((p) => ({ name: p.name, price: Number(p.price), quantity: quantidades.get(p.id)! }))
+      produtos.map((p) => ({ name: p.name, price: precoVitrine(Number(p.price), p.name), quantity: quantidades.get(p.id)! }))
     );
     const lineItems = produtos.map((p, indice) => {
-      const preco = Number(p.price);
+      const preco = precoVitrine(Number(p.price), p.name);
       if (p.status !== 'publish' || !p.purchasable || p.stock_status === 'outofstock' || !(preco > 0)) {
         throw new ErroCheckout(`"${p.name}" não está disponível para compra no momento.`);
       }
@@ -219,14 +220,14 @@ export async function POST(request: Request) {
       // Desde 22/12/2026 o Pix vale em cima de tudo, combo incluído (Felipe: "sim"). O perfume
       // continua sem Pix porque descontoPixItem devolve 0 para ele (lib/pix.ts).
       const combo = combos[indice];
-      const noCombo = centavos(combo.preco * combo.unidades * (1 - descontoDoItem));
+      const noCombo = centavos(valorCombo(combo) * (1 - descontoDoItem));
       const fora = centavos(preco * (quantity - combo.unidades) * (1 - descontoDoItem));
       const comDesconto = centavos(noCombo + fora);
       subtotalProdutos += comDesconto;
       // O perfume não soma para o mínimo do frete grátis (contaParaMinimoFrete, lib/shipping.ts).
       // Desde 22/12/2026 o mínimo conta o valor ANTES do desconto do Pix (Felipe: "Contar antes do
       // Pix"): assim o combo de R$ 199,90 ganha frete grátis no Pix e no cartão.
-      if (contaParaMinimoFrete(p.name)) subtotalMinimoFrete += centavos(combo.preco * combo.unidades + preco * (quantity - combo.unidades));
+      if (contaParaMinimoFrete(p.name)) subtotalMinimoFrete += centavos(valorCombo(combo) + preco * (quantity - combo.unidades));
       const parentId = Number(p.parent_id || 0);
       return {
         product_id: parentId > 0 ? parentId : p.id,

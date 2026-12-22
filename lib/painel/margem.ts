@@ -7,7 +7,7 @@
 // O que NAO vem do codigo sao as premissas abaixo: custo de compra, taxa do gateway,
 // custo da nota e frete medio. Esses quatro numeros ficam aqui, num lugar so.
 
-import { calcularCombo, ehPerfume } from '../combo';
+import { calcularCombo, ehPerfume, valorCombo } from '../combo';
 import { STATUS_PAGO, type PedidoResumo } from './dados';
 import { descontoPixItem } from '../pix';
 import { ganhaFreteGratis, contaParaMinimoFrete } from '../shipping';
@@ -88,10 +88,10 @@ export function calcular(itens: Peca[], metodo: 'pix' | 'cartao'): Resultado {
     const fora = item.quantity - noCombo;
     const pix = metodo === 'pix' ? descontoPixItem({ name: item.name }) : 0;
     // Pix vale tambem nas unidades de combo desde 22/12/2026 (perfume segue sem Pix).
-    const linha = (noCombo * combos[i].preco + fora * item.price) * (1 - pix);
+    const linha = (valorCombo(combos[i]) + fora * item.price) * (1 - pix);
     receita += linha;
     // O minimo do frete gratis conta o valor antes do Pix (22/12/2026), como o checkout.
-    if (contaParaMinimoFrete(item.name)) baseFrete += noCombo * combos[i].preco + fora * item.price;
+    if (contaParaMinimoFrete(item.name)) baseFrete += valorCombo(combos[i]) + fora * item.price;
     custoProdutos += custoDa(item) * item.quantity;
   });
 

@@ -12,7 +12,8 @@ import { podeOtimizar } from '../../../lib/imagem';
 import { WHATSAPP_NUMBER } from '../../../lib/whatsapp';
 import { ehRetro } from '../../../lib/shipping';
 import { LimiteFrete, TextoFreteGratis } from '../../../components/frete/LimiteFrete';
-import { ehCamisa, ehNova } from '../../../lib/combo';
+import { ehAtual, ehCamisa, ehNova } from '../../../lib/combo';
+import EscadaAviso from '../../../components/checkout/EscadaAviso';
 import BumpCombo from '../../../components/checkout/BumpCombo';
 import { medidaDoProduto, escadaDaEscola } from '../../../lib/medidasCamisas';
 
@@ -743,6 +744,11 @@ export default function ProductClient({
                 </p>
               </div>
             )}
+
+            {/* Escada das atuais acima do botão de comprar, empurrando o pacote de 3 (Felipe, 22/12/2026:
+                "Tem que mostrar tentar empurrar 3 camisas"). O maior vazamento do funil é esta página
+                (3,3% vão para a sacola em 7 dias). */}
+            {ehAtual({ name: product?.name }) && <EscadaAviso modo="produto" escuro={bk} />}
 
             <button
               ref={botaoRef}

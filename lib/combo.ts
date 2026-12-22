@@ -25,6 +25,56 @@ export const PRECO_COMBO_ANTIGA = Math.round((PRECO_COMBO_PAR - PRECO_CAMISA) * 
 /** Perfume oficial da Grande Rio levado junto com uma camisa (qualquer uma): R$ 44,90 (Felipe, 22/12/2026). Avulso: R$ 69,90. */
 export const PRECO_COMBO_PERFUME = 44.9;
 
+// Escada das camisas atuais (Felipe, 22/12/2026): 1 por R$ 149,90, 2 por R$ 249,90 e
+// 3 por R$ 329,90, com o Pix 10% valendo em cima ("R$ 329,90 com Pix 10%"). "Atuais" sao as
+// camisas de enredo 2027 e a Retro 80 ("Entra na escada"). As Classicas (enredos antigos)
+// continuam no combo 2027 + Classica e nao entram na escada.
+// No ar desde 22/12/2026 (Felipe: "Publicar agora"; antes estava marcada para 26/12).
+
+/** Duas camisas atuais. */
+export const PRECO_ESCADA_2 = 249.9;
+/** Tres camisas atuais. */
+export const PRECO_ESCADA_3 = 329.9;
+/** Inicio da escada, horario de Sao Paulo. Troca por NEXT_PUBLIC_ESCADA_INICIO sem deploy de codigo. */
+export const INICIO_ESCADA = '2026-12-22T00:00:00-03:00';
+
+export function ehPrevia(): boolean {
+  if (typeof process !== 'undefined' && process.env?.VERCEL_ENV === 'preview') return true;
+  if (typeof window !== 'undefined') return /\.vercel\.app$/.test(window.location.hostname);
+  return false;
+}
+
+/** A escada esta valendo? Na previa da Vercel, sempre (para conferir antes do dia). */
+export function escadaAtiva(agora = Date.now()): boolean {
+  if (ehPrevia()) return true;
+  const inicio = Date.parse(
+    (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_ESCADA_INICIO) || INICIO_ESCADA
+  );
+  return Number.isFinite(inicio) && agora >= inicio;
+}
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * Só na prévia da Vercel: mostra e cobra as camisas a R$ 149,90, o preço novo, mesmo antes de o
+ * WooCommerce (que é o mesmo da loja no ar) ser atualizado. Sem isso a prévia misturava a
+ * Grande Rio a R$ 99 com a escada a 149,90 (Felipe, 22/12/2026). Na loja no ar não muda nada:
+ * lá o preço é sempre o do WooCommerce.
+ */
+export function precoVitrine(preco: number, nome?: string | null): number {
+  if (!ehPrevia() || !(preco > 0)) return preco;
+  if (nome && RE_PERFUME.test(nome)) return preco;
+  return PRECO_CAMISA;
+}
+
+/** Preco de N camisas atuais na escada: trios a 329,90, sobra de 2 a 249,90, sobra de 1 a 149,90. */
+export function precoEscada(n: number): number {
+  if (!(n > 0)) return 0;
+  const trios = Math.floor(n / 3);
+  const resto = n % 3;
+  return r2(trios * PRECO_ESCADA_3 + (resto === 2 ? PRECO_ESCADA_2 : resto === 1 ? PRECO_CAMISA : 0));
+}
+
 /** O nome do produto carrega o ano do enredo; e o unico dado que a sacola guarda alem de id e preco. */
 const RE_NOVA = /\b2027\b/;
 /** Enredos de 2000 a 2026. */
@@ -51,6 +101,11 @@ export function ehNova(item: { name?: string | null }): boolean {
 }
 
 /** Camisa de enredo de ano anterior. A Retro nao conta, mesmo que o nome traga um ano. */
+/** Camisa que entra na escada: enredo 2027 ou Retro. */
+export function ehAtual(item: { name?: string | null }): boolean {
+  return !ehPerfume(item) && (ehNova(item) || ehRetroItem(item));
+}
+
 export function ehAntiga(item: { name?: string | null }): boolean {
   const nome = item.name || '';
   return RE_ANTIGA.test(nome) && !RE_NOVA.test(nome) && !ehPerfume(item) && !ehRetroItem(item);
@@ -64,17 +119,33 @@ export function ehCamisa(item: { name?: string | null }): boolean {
 export type LinhaCombo = {
   /** Quantas unidades daquela linha entram no preco de combo. */
   unidades: number;
-  /** Preco unitario cobrado nessas unidades (antes do Pix). */
+  /** Preco unitario cobrado nessas unidades (antes do Pix). Na escada e a media, para exibir. */
   preco: number;
+  /** Valor exato das `unidades` (antes do Pix), quando nao e preco x unidades (escada). */
+  total?: number;
+  /** De onde vem o abatimento, para o rotulo do resumo. */
+  tipo?: 'classica' | 'perfume' | 'escada';
+};
+
+/** Valor cobrado pelas unidades de combo de uma linha, antes do Pix. Use sempre esta funcao. */
+export function valorCombo(linha: LinhaCombo): number {
+  return typeof linha.total === 'number' ? linha.total : linha.preco * linha.unidades;
+}
+
+export type OpcoesCombo = {
+  /** Liga ou desliga a escada; sem isto, segue escadaAtiva(agora). */
+  escada?: boolean;
+  agora?: number;
 };
 
 /**
  * Para cada item da sacola, quantas unidades entram no combo e por quanto.
  * Devolve um array na mesma ordem dos itens recebidos.
  */
-export function calcularCombo(itens: ItemCombo[]): LinhaCombo[] {
+export function calcularCombo(itens: ItemCombo[], opcoes: OpcoesCombo = {}): LinhaCombo[] {
   const contar = (f: (i: ItemCombo) => boolean) => itens.reduce((s, i) => s + (f(i) ? i.quantity : 0), 0);
   const novas = contar(ehNova);
+  const comEscada = opcoes.escada ?? escadaAtiva(opcoes.agora ?? Date.now());
   const camisas = contar(ehCamisa);
   const linhas: LinhaCombo[] = itens.map((item) => ({ unidades: 0, preco: item.price }));
 
@@ -83,29 +154,68 @@ export function calcularCombo(itens: ItemCombo[]): LinhaCombo[] {
    * Cada tipo tem a SUA cota: antiga = uma por camisa 2027; perfume = um por camisa levada.
    * A trava `item.price > precoCombo` impede o "combo" de sair mais caro que o avulso.
    */
-  const preencher = (elegivel: (item: ItemCombo) => boolean, precoCombo: number, cota: number) => {
+  const preencher = (
+    elegivel: (item: ItemCombo) => boolean,
+    precoCombo: number,
+    cota: number,
+    tipo: 'classica' | 'perfume'
+  ): number => {
     let vagas = cota;
     itens.forEach((item, i) => {
       if (vagas <= 0) return;
       if (!elegivel(item) || !(item.price > precoCombo)) return;
       const unidades = Math.min(vagas, item.quantity);
       vagas -= unidades;
-      linhas[i] = { unidades, preco: precoCombo };
+      linhas[i] = { unidades, preco: precoCombo, tipo };
     });
+    return cota - vagas;
   };
 
-  preencher(ehAntiga, PRECO_COMBO_ANTIGA, novas);
-  preencher(ehPerfume, PRECO_COMBO_PERFUME, camisas);
+  const classicasNoCombo = preencher(ehAntiga, PRECO_COMBO_ANTIGA, novas, 'classica');
+
+  // Escada: cada camisa 2027 que ja abriu uma Classica no combo paga o preco dela e fica
+  // fora da escada (sem isso, 2 de 2027 + 1 Classica sairiam por 299,90, o pacote de 3
+  // que da prejuizo no Pix). O resto das camisas atuais entra na escada.
+  if (comEscada) {
+    let reservadas = classicasNoCombo;
+    const naEscada = itens.map((item) => {
+      if (!ehAtual(item)) return 0;
+      let unidades = item.quantity;
+      if (ehNova(item) && reservadas > 0) {
+        const tira = Math.min(reservadas, unidades);
+        reservadas -= tira;
+        unidades -= tira;
+      }
+      return unidades;
+    });
+    const n = naEscada.reduce((s, u) => s + u, 0);
+    const cheio = r2(naEscada.reduce((s, u, i) => s + u * itens[i].price, 0));
+    const valor = precoEscada(n);
+    // Trava: a escada so vale quando sai mais barata que as camisas no preco delas.
+    if (n >= 2 && valor < cheio - 0.004) {
+      let restante = valor;
+      const indices = naEscada.map((u, i) => (u > 0 ? i : -1)).filter((i) => i >= 0);
+      indices.forEach((i, k) => {
+        const unidades = naEscada[i];
+        const parte =
+          k === indices.length - 1 ? r2(restante) : r2((valor * unidades * itens[i].price) / cheio);
+        restante = r2(restante - parte);
+        linhas[i] = { unidades, preco: r2(parte / unidades), total: parte, tipo: 'escada' };
+      });
+    }
+  }
+
+  preencher(ehPerfume, PRECO_COMBO_PERFUME, camisas, 'perfume');
 
   return linhas;
 }
 
 /** Vagas de combo ainda livres na sacola, por tipo (para as ofertas do checkout). */
-export function vagasCombo(itens: ItemCombo[]): { antiga: number; perfume: number } {
-  const linhas = calcularCombo(itens);
+export function vagasCombo(itens: ItemCombo[], opcoes: OpcoesCombo = {}): { antiga: number; perfume: number } {
+  const linhas = calcularCombo(itens, opcoes);
   const soma = (f: (i: ItemCombo) => boolean) => itens.reduce((s, i) => s + (f(i) ? i.quantity : 0), 0);
   const usadas = (f: (i: ItemCombo) => boolean) =>
-    linhas.reduce((s, l, i) => s + (f(itens[i]) ? l.unidades : 0), 0);
+    linhas.reduce((s, l, i) => s + (f(itens[i]) && l.tipo !== 'escada' ? l.unidades : 0), 0);
   return {
     antiga: soma(ehNova) - usadas(ehAntiga),
     perfume: soma(ehCamisa) - usadas(ehPerfume),
@@ -113,9 +223,22 @@ export function vagasCombo(itens: ItemCombo[]): { antiga: number; perfume: numbe
 }
 
 /** Quanto a sacola inteira economiza com o combo (sem contar Pix nem frete). */
-export function economiaCombo(itens: ItemCombo[]): number {
-  return calcularCombo(itens).reduce(
-    (s, linha, i) => s + linha.unidades * (itens[i].price - linha.preco),
+export function economiaCombo(itens: ItemCombo[], opcoes: OpcoesCombo = {}): number {
+  return calcularCombo(itens, opcoes).reduce(
+    (s, linha, i) => s + linha.unidades * itens[i].price - valorCombo(linha),
     0
   );
+}
+
+/**
+ * Para o empurrao "leve mais uma": quantas camisas atuais a sacola tem na escada e
+ * quanto a proxima camisa atual custaria a mais.
+ */
+export function proximoDegrau(itens: ItemCombo[], opcoes: OpcoesCombo = {}): { naEscada: number; proxima: number } | null {
+  if (!(opcoes.escada ?? escadaAtiva(opcoes.agora ?? Date.now()))) return null;
+  const linhas = calcularCombo(itens, { ...opcoes, escada: true });
+  const naEscadaComDesconto = linhas.reduce((s, l) => s + (l.tipo === 'escada' ? l.unidades : 0), 0);
+  // Sem escada aplicada (1 camisa so), conta as atuais que existem.
+  const atuais = naEscadaComDesconto || itens.reduce((s, i) => s + (ehAtual(i) ? i.quantity : 0), 0);
+  return { naEscada: atuais, proxima: r2(precoEscada(atuais + 1) - precoEscada(atuais)) };
 }
