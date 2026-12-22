@@ -33,16 +33,16 @@ test('uma antiga por camisa 2027: a segunda antiga paga cheio', () => {
   assert.equal(total([nova(2), antiga(2)]), 399.8);
 });
 
-test('perfume a R$ 29,90 com qualquer camisa, um por camisa', () => {
-  assert.equal(total([retro(), perfume()]), 179.8);
-  assert.equal(total([antiga(), perfume()]), 179.8);
-  assert.equal(total([nova(), perfume(2)]), 249.7);
+test('perfume a R$ 44,90 com qualquer camisa, um por camisa', () => {
+  assert.equal(total([retro(), perfume()]), 194.8);
+  assert.equal(total([antiga(), perfume()]), 194.8);
+  assert.equal(total([nova(), perfume(2)]), 264.7);
   assert.equal(total([perfume()]), 69.9);
 });
 
 test('combo e perfume no mesmo pedido', () => {
-  assert.equal(total([nova(), antiga(), perfume(2)]), 259.7);
-  assert.equal(Math.round(economiaCombo([nova(), antiga(), perfume()]) * 100) / 100, 139.9);
+  assert.equal(total([nova(), antiga(), perfume(2)]), 289.7);
+  assert.equal(Math.round(economiaCombo([nova(), antiga(), perfume()]) * 100) / 100, 124.9);
 });
 
 test('vagas livres por tipo', () => {

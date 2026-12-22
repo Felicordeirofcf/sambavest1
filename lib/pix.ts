@@ -16,7 +16,7 @@ export function descontoPixAtual(agora = Date.now()): number {
 export const SEM_DESCONTO_PIX: { sku: string; nome: RegExp }[] = [
   // A Grande Rio 2027 (SKU GR27) ficou aqui enquanto custava R$ 99 de lancamento. Com todas as
   // camisas a R$ 149,90 (Felipe, 22/12/2026: "sim todas"), ela volta a ter os 10% do Pix.
-  // Perfume: e item de bump promocional (R$ 29,90 junto com uma camisa; era R$ 49,90). Dar 10% em
+  // Perfume: e item de bump promocional (R$ 44,90 junto com uma camisa; era R$ 49,90). Dar 10% em
   // cima disso deixava R$ 4,01 liquidos. Ate 08/12 ele ficava de fora so nas telas (casava
   // pelo nome "GRANDE RIO") e o servidor cobrava 10% a menos pelo SKU GR-PERFUME-100 --- o
   // cliente nao via desconto nenhum e a loja pagava por ele assim mesmo.

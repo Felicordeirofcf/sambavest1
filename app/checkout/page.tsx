@@ -318,8 +318,8 @@ export default function CheckoutPage() {
   const subtotalMinimoFrete = activeItems.reduce((acc: number, item: any, i: number) => {
     if (!contaParaMinimoFrete(item.name)) return acc;
     const noCombo = combos[i].unidades;
-    const pix = isPixSelected ? descontoPixItem({ name: item.name }) : 0;
-    return acc + (noCombo * combos[i].preco + (item.quantity - noCombo) * item.price) * (1 - pix);
+    // Antes do desconto do Pix (Felipe, 22/12/2026), igual ao servidor.
+    return acc + noCombo * combos[i].preco + (item.quantity - noCombo) * item.price;
   }, 0);
 
   // O frete grátis depende do subtotal atual (ex.: trocar Pix por cartão muda o subtotal),

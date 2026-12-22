@@ -224,7 +224,9 @@ export async function POST(request: Request) {
       const comDesconto = centavos(noCombo + fora);
       subtotalProdutos += comDesconto;
       // O perfume não soma para o mínimo do frete grátis (contaParaMinimoFrete, lib/shipping.ts).
-      if (contaParaMinimoFrete(p.name)) subtotalMinimoFrete += comDesconto;
+      // Desde 22/12/2026 o mínimo conta o valor ANTES do desconto do Pix (Felipe: "Contar antes do
+      // Pix"): assim o combo de R$ 199,90 ganha frete grátis no Pix e no cartão.
+      if (contaParaMinimoFrete(p.name)) subtotalMinimoFrete += centavos(combo.preco * combo.unidades + preco * (quantity - combo.unidades));
       const parentId = Number(p.parent_id || 0);
       return {
         product_id: parentId > 0 ? parentId : p.id,

@@ -1,14 +1,14 @@
-// Combo "1 camisa de enredo 2027 + 1 camisa de enredo antigo por R$ 199,90" e perfume
-// por R$ 29,90 levando camisa.
+// Combo "1 camisa de enredo 2027 + 1 Clássica (enredo antigo) por R$ 199,90" e perfume
+// por R$ 44,90 levando camisa.
 //
 // Regra unica, usada pelo servidor (que e quem cobra, app/api/checkout/route.ts) e pelas
 // telas. Politica do Felipe (22/12/2026):
 //   - todas as camisas a R$ 149,90 (o preco mora no WooCommerce: lib/automacao/precosCamisas.ts);
 //   - 1 camisa 2027 + 1 camisa de enredo antigo (2026, 2025, 2024, 2023...) = R$ 199,90 as duas.
 //     A Retro (Viradouro Retro 80 anos) NAO e "antiga": e linha a parte e fica fora do combo;
-//   - perfume oficial Grande Rio por R$ 29,90 para quem leva camisa (um por camisa);
+//   - perfume oficial Grande Rio por R$ 44,90 para quem leva camisa (um por camisa);
 //   - desconto do Pix (10%) continua valendo em cima desses precos, combo incluido.
-//     O perfume segue sem Pix (lib/pix.ts).
+//     O perfume segue sem Pix (lib/pix.ts). O minimo do frete gratis conta o valor antes do Pix.
 //
 // Como o combo e cobrado: a camisa 2027 sai no preco dela e a antiga sai por
 // PRECO_COMBO_ANTIGA = 199,90 - 149,90. Uma antiga por camisa 2027 levada.
@@ -22,8 +22,8 @@ export const PRECO_COMBO_PAR = 199.9;
 /** A camisa antiga dentro do combo: R$ 199,90 - R$ 149,90 = R$ 50,00. */
 export const PRECO_COMBO_ANTIGA = Math.round((PRECO_COMBO_PAR - PRECO_CAMISA) * 100) / 100;
 
-/** Perfume oficial da Grande Rio levado junto com uma camisa (qualquer uma): R$ 29,90. Avulso: R$ 69,90. */
-export const PRECO_COMBO_PERFUME = 29.9;
+/** Perfume oficial da Grande Rio levado junto com uma camisa (qualquer uma): R$ 44,90 (Felipe, 22/12/2026). Avulso: R$ 69,90. */
+export const PRECO_COMBO_PERFUME = 44.9;
 
 /** O nome do produto carrega o ano do enredo; e o unico dado que a sacola guarda alem de id e preco. */
 const RE_NOVA = /\b2027\b/;

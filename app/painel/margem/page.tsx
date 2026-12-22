@@ -364,11 +364,11 @@ function Cenarios() {
         <ul className="space-y-3 text-sm text-slate-700">
           <li>
             <b className="text-slate-900">O combo da home depende da forma de pagamento.</b> A Clássica entra por{' '}
-            {brl(PRECO_COMBO_ANTIGA)} ({brl(PRECO_COMBO_ANTIGA - PREMISSAS.custoCamisa)} brutos) e, no cartão, o combo
-            passa do mínimo e dispara um frete de {brl(PREMISSAS.freteMedio)}. No cartão isso dá{' '}
+            {brl(PRECO_COMBO_ANTIGA)} ({brl(PRECO_COMBO_ANTIGA - PREMISSAS.custoCamisa)} brutos) e o combo passa
+            do mínimo do frete grátis (contado antes do Pix), o que dispara um frete de {brl(PREMISSAS.freteMedio)}. No cartão isso dá{' '}
             {brl(comboCartao.liquido - soCamisa.liquido)} contra vender a camisa sozinha. No Pix vira{' '}
-            {brl(comboPix.liquido - soCamisaPix.liquido)}: o Pix também desconta o combo, e o total fica abaixo do
-            mínimo do frete grátis.
+            {brl(comboPix.liquido - soCamisaPix.liquido)}: o Pix também desconta o combo, e a loja banca o frete
+            nos dois.
           </li>
           <li>
             <b className="text-slate-900">O perfume é o item de menor percentual e o de melhor retorno.</b>{' '}

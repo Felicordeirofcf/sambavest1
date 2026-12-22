@@ -90,7 +90,8 @@ export function calcular(itens: Peca[], metodo: 'pix' | 'cartao'): Resultado {
     // Pix vale tambem nas unidades de combo desde 22/12/2026 (perfume segue sem Pix).
     const linha = (noCombo * combos[i].preco + fora * item.price) * (1 - pix);
     receita += linha;
-    if (contaParaMinimoFrete(item.name)) baseFrete += linha;
+    // O minimo do frete gratis conta o valor antes do Pix (22/12/2026), como o checkout.
+    if (contaParaMinimoFrete(item.name)) baseFrete += noCombo * combos[i].preco + fora * item.price;
     custoProdutos += custoDa(item) * item.quantity;
   });
 
@@ -130,7 +131,7 @@ export const CENARIOS: Cenario[] = [
     rotulo: '1 camisa 2027 + perfume',
     itens: [camisa2027(), perfume()],
     compararCom: '1 camisa 2027',
-    nota: 'Bump a R$ 29,90 (custo do perfume acima disso: rende negativo). Fora da base do frete.',
+    nota: 'Bump a R$ 44,90 levando camisa. Fora da base do frete.',
   },
   { rotulo: '1 Grande Rio', itens: [grandeRio()] },
   {
@@ -154,13 +155,13 @@ export const CENARIOS: Cenario[] = [
     rotulo: '2027 + Clássica (R$ 199,90)',
     itens: [camisa2027(), antiga()],
     compararCom: '1 camisa 2027',
-    nota: 'A Clássica entra por R$ 50,00. No cartao (R$ 199,90) dispara o frete gratis; no Pix (R$ 179,91) nao.',
+    nota: 'A Clássica entra por R$ 50,00. O combo (R$ 199,90 antes do Pix) dispara o frete gratis no Pix e no cartao.',
   },
   {
     rotulo: '2027 + Clássica + perfume',
     itens: [camisa2027(), antiga(), perfume()],
     compararCom: '2027 + Clássica (R$ 199,90)',
-    nota: 'Cada tipo tem vaga propria: a Clássica a R$ 50,00 e o perfume a R$ 29,90 no mesmo pedido.',
+    nota: 'Cada tipo tem vaga propria: a Clássica a R$ 50,00 e o perfume a R$ 44,90 no mesmo pedido.',
   },
   {
     rotulo: '2 Grande Rio + perfume',
