@@ -14,7 +14,7 @@
 // mas a peça real varia por escola: ver PECAS_MEDIDAS abaixo, medido com fita.
 import { DESCONTO_PIX_PADRAO } from '../pix';
 import { FRETE_GRATIS_A_PARTIR_DE } from '../frete';
-import { PRECO_CAMISA, PRECO_COMBO_ANTIGA, PRECO_COMBO_PAR, PRECO_COMBO_PERFUME } from '../combo';
+import { PRECO_CAMISA, PRECO_COMBO_ANTIGA, PRECO_COMBO_PAR, PRECO_COMBO_PERFUME, PRECO_ESCADA_2, PRECO_ESCADA_3, escadaAtiva } from '../combo';
 import { faseBF, PERIODO_BF } from '../blackfridayPeriodo';
 import { config } from './config';
 
@@ -137,6 +137,9 @@ export function regrasComerciais(agora = Date.now(), limite: number = FRETE_GRAT
     : `Pix (aprovação na hora, com ${Math.round(DESCONTO_PIX_PADRAO * 100)}% de desconto) ou cartão de crédito. O desconto do Pix vale em TODAS as camisas (Grande Rio, Beija-Flor, Viradouro, Retrô e as Clássicas) e também no combo. Só o perfume não tem desconto no Pix.`;
   return [
     `PREÇO DAS CAMISAS: todas as camisas custam ${brl(PRECO_CAMISA)} (no Pix, ${brl(avulsaPix)}). Use buscar_produtos para conferir o preço e o estoque de cada uma.`,
+    escadaAtiva(agora)
+      ? `LEVE MAIS, PAGUE MENOS (camisas 2027 e Retrô 80, pode misturar escolas e tamanhos): 1 camisa ${brl(PRECO_CAMISA)}, 2 camisas ${brl(PRECO_ESCADA_2)} AS DUAS, 3 camisas ${brl(PRECO_ESCADA_3)} AS TRÊS. No Pix, mais ${Math.round(DESCONTO_PIX_PADRAO * 100)}% em cima (2 por ${brl(r2(PRECO_ESCADA_2 * pix10))}, 3 por ${brl(r2(PRECO_ESCADA_3 * pix10))}). O desconto entra sozinho na sacola, não existe cupom. As Clássicas não entram aqui: elas têm o combo 2027 + Clássica. Quando o cliente já decidiu uma camisa 2027 ou a Retrô, ofereça UMA vez a segunda: "levando duas, saem por ${brl(PRECO_ESCADA_2)} as duas".`
+      : '',
     `PAGAMENTO: ${pix} Cartão de crédito à vista ou em até 3x COM juros do cartão (o valor de cada parcela aparece na tela de pagamento, antes de confirmar). Nunca diga "sem juros". Não há boleto no site.`,
     `COMBO 2027 + CLÁSSICA: uma camisa de enredo 2027 + uma camisa Clássica (enredos de anos anteriores: 2026, 2025, 2024, 2023...) saem por ${brl(PRECO_COMBO_PAR)} AS DUAS (a Clássica entra por ${brl(PRECO_COMBO_ANTIGA)}), uma Clássica por camisa 2027 levada. Com o cliente diga sempre "Clássica", nunca "antiga". No Pix o combo fica ${brl(comboPix)}. A camisa Retrô (Viradouro Retrô 80 anos) NÃO é Clássica e não entra nesse combo. O desconto entra sozinho na sacola, NÃO existe cupom. Frete do combo: ${comboGanha ? 'ganha frete grátis no Pix e no cartão (o mínimo conta o valor antes do desconto do Pix)' : 'ainda paga frete'}. Nunca prometa frete grátis sem somar as camisas da sacola. Use o combo para fechar venda com quem está em dúvida.`,
     `PERFUME OFICIAL DA GRANDE RIO: levando qualquer camisa, o perfume sai por ${brl(PRECO_COMBO_PERFUME)} no lugar de R$ 69,90 — um perfume por camisa levada, e o desconto entra sozinho na sacola. É bônus, não meta: mencione no máximo UMA vez, só depois de a camisa estar decidida, e só se a conversa estiver tranquila. Se ele não responder ou disser não, nunca mais toque no assunto. O perfume NÃO conta para o mínimo do frete grátis e não tem desconto no Pix.`,

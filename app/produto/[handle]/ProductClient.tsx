@@ -12,7 +12,8 @@ import { podeOtimizar } from '../../../lib/imagem';
 import { WHATSAPP_NUMBER } from '../../../lib/whatsapp';
 import { ehRetro } from '../../../lib/shipping';
 import { LimiteFrete, TextoFreteGratis } from '../../../components/frete/LimiteFrete';
-import { ehCamisa, ehNova } from '../../../lib/combo';
+import { ehAtual, ehCamisa, ehNova } from '../../../lib/combo';
+import EscadaAviso from '../../../components/checkout/EscadaAviso';
 import BumpCombo from '../../../components/checkout/BumpCombo';
 import { medidaDoProduto, escadaDaEscola } from '../../../lib/medidasCamisas';
 
@@ -772,6 +773,10 @@ export default function ProductClient({
             <p className={`mb-4 text-center text-xs font-bold ${bk ? 'text-emerald-300' : 'text-emerald-700'}`}>
               🚚 {ehRetro(product?.name) ? 'Frete grátis nesta camisa' : <TextoFreteGratis />}
             </p>
+
+            {/* Escada das atuais (2 por 249,90, 3 por 329,90) perto do botão: o maior vazamento do
+                funil é a página do produto (3,3% vão para a sacola em 7 dias, 22/12/2026). */}
+            {ehAtual({ name: product?.name }) && <EscadaAviso modo="produto" escuro={bk} />}
 
             {/* Oferta do combo aqui, e não só no checkout: quem desiste antes nunca via. */}
             {ehCamisa({ name: product?.name }) && (
