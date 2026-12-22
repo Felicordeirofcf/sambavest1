@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { PRECO_COMBO_ANTIGA, PRECO_COMBO_PAR } from '../../lib/combo';
+import { PRECO_COMBO_ANTIGA, PRECO_COMBO_PAR, precoVitrine } from '../../lib/combo';
 import { LimiteFrete, TextoFreteGratis } from '../frete/LimiteFrete';
 
 /**
@@ -33,7 +33,7 @@ async function buscarProdutos(): Promise<Map<number, Prod>> {
     if (!res.ok) return mapa;
 
     for (const p of (await res.json()) as any[]) {
-      const preco = Number(p.price || p.regular_price || 0);
+      const preco = precoVitrine(Number(p.price || p.regular_price || 0), p.name);
       if (!(preco > 0)) continue;
       mapa.set(Number(p.id), {
         id: Number(p.id),

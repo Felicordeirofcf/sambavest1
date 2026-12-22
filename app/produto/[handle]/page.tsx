@@ -5,6 +5,7 @@ import ProdutoComModelo from './ProdutoComModelo';
 import { BF, ofertaDoProduto } from '../../../lib/blackfriday';
 import { faseBF } from '../../../lib/blackfridayPeriodo';
 import { config } from '../../../lib/automacao/config';
+import { precoVitrine } from '../../../lib/combo';
 
 // Página guardada em cache (ISR): o cliente recebe a página pronta na hora e ela é refeita em
 // segundo plano no máximo a cada 2 min. Preço e estoque são conferidos de novo na sacola e no checkout.
@@ -118,7 +119,7 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
     if (varImg && !baseImages.includes(varImg)) baseImages.push(varImg);
   });
 
-  const precoProduto = Number(product.price || product.regular_price || 0);
+  const precoProduto = precoVitrine(Number(product.price || product.regular_price || 0), product.name);
 
   // 4️⃣ Formatação do produto
   const productFormatado = {
@@ -159,7 +160,7 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
               parent_id: product.id,
               model: modeloAttr?.option || 'Unissex',
               size: tamanhoAttr?.option || 'Único',
-              price: Number(v.price || product.price || 0),
+              price: precoVitrine(Number(v.price || product.price || 0), product.name),
               regular_price: Number(v.regular_price || 0),
               stock: v.stock_quantity ?? (v.stock_status === 'instock' ? 10 : 0),
               stock_status: v.stock_status || 'instock',

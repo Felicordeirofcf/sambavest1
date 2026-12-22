@@ -10,6 +10,7 @@ import Link from 'next/link';
 import ProductCard from '../../../components/product/ProductCard';
 import { mapaLimitado } from '../../../lib/limite';
 import { FREE_SHIPPING_THRESHOLD } from '../../../lib/shipping';
+import { precoVitrine } from '../../../lib/combo';
 
 // 🛍️ Função ULTRA-RÁPIDA: Sincroniza e busca produtos e variações em paralelo
 async function getProdutosWooCommercePorCategoria(categorySlug: string) {
@@ -37,7 +38,7 @@ async function getProdutosWooCommercePorCategoria(categorySlug: string) {
     // 🚀 Otimização Crítica: Mapeia e busca as variações de todos os produtos em paralelo
     // No máximo 4 consultas de variações ao mesmo tempo (o WooCommerce derruba conexões em rajada)
     const listaExibicao = await mapaLimitado(products as any[], 4, async (prod: any) => {
-        const precoBase = Number(prod.price || prod.regular_price || prod.sale_price || 149.90);
+        const precoBase = precoVitrine(Number(prod.price || prod.regular_price || prod.sale_price || 149.90), prod.name);
         
         // 1. Extração segura da imagem principal
         const imagemPrincipal = prod.images?.[0]?.src || '';
@@ -90,7 +91,7 @@ async function getProdutosWooCommercePorCategoria(categorySlug: string) {
               parent_id: prod.id,
               model: modeloAttr?.option || 'Geral',
               size: tamanhoAttr?.option || 'Único',
-              price: Number(v.price || precoBase),
+              price: precoVitrine(Number(v.price || precoBase), prod.name),
               stock: v.stock_quantity ?? (v.stock_status === 'instock' ? 10 : 0),
               image: v.image?.src || imagemPrincipal
             };

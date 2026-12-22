@@ -25,7 +25,7 @@ const METODOS: Record<string, { gateway: string; titulo: string; desconto: numbe
 };
 
 import { descontoPixAtual, descontoPixItem, DESCONTO_PIX_PADRAO } from '../../../lib/pix';
-import { calcularCombo, valorCombo } from '../../../lib/combo';
+import { calcularCombo, precoVitrine, valorCombo } from '../../../lib/combo';
 import { contaParaMinimoFrete } from '../../../lib/shipping';
 import { documentoValido } from '../../../lib/documento';
 import { registrarFalha } from '../../../lib/automacao/monitor';
@@ -198,10 +198,10 @@ export async function POST(request: Request) {
     // 26/12/2026) e perfume por R$ 44,90 com camisa (lib/combo.ts).
     // Calculado aqui, no servidor, a partir do preço do WooCommerce --- o navegador não decide.
     const combos = calcularCombo(
-      produtos.map((p) => ({ name: p.name, price: Number(p.price), quantity: quantidades.get(p.id)! }))
+      produtos.map((p) => ({ name: p.name, price: precoVitrine(Number(p.price), p.name), quantity: quantidades.get(p.id)! }))
     );
     const lineItems = produtos.map((p, indice) => {
-      const preco = Number(p.price);
+      const preco = precoVitrine(Number(p.price), p.name);
       if (p.status !== 'publish' || !p.purchasable || p.stock_status === 'outofstock' || !(preco > 0)) {
         throw new ErroCheckout(`"${p.name}" não está disponível para compra no momento.`);
       }
