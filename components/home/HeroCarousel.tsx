@@ -50,7 +50,7 @@ type Slide = {
 const slides: Slide[] = [
   {
     badge: 'Grande Rio 2027',
-    title: 'Grande Rio 2027 — Sankofa Tabon, camisa oficial por R$ 99,00',
+    title: 'Grande Rio 2027 — Sankofa Tabon, camisa oficial por R$ 149,90',
     subtitle: '',
     image: '/products/hero-grande-rio-2027.jpg',
     imageMobile: '/products/hero-grande-rio-2027-mobile.jpg',

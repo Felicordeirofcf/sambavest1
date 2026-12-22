@@ -133,6 +133,10 @@ export async function GET(request: Request) {
     if (tarefa === 'precos-black' || tarefa === 'precos-black-aplicar') {
       await rodar('precosBlack', async () => (await import('../../../../lib/automacao/precosBlack')).precosBlack(tarefa === 'precos-black-aplicar'));
     }
+    // Todas as camisas a R$ 149,90 (Felipe, 22/12/2026): simula ou aplica no WooCommerce
+    if (tarefa === 'precos-camisas' || tarefa === 'precos-camisas-aplicar') {
+      await rodar('precosCamisas', async () => (await import('../../../../lib/automacao/precosCamisas')).precosCamisas(tarefa === 'precos-camisas-aplicar'));
+    }
     if (tarefa === 'diagnostico-checkout') await rodar('checkout', async () => (await import('../../../../lib/automacao/diagnosticoCheckout')).diagnosticoCheckout());
     if (tarefa === 'vendas-regiao') await rodar('vendasRegiao', async () => (await import('../../../../lib/automacao/vendasRegiao')).vendasPorRegiao());
     if (tarefa === 'diagnostico-pix') await rodar('pix', async () => (await import('../../../../lib/automacao/diagnosticoCheckout')).sondarFormularioPix());

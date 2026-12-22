@@ -2,10 +2,10 @@
 
 // Oferta do combo. Roda em dois lugares:
 //
-// - checkout: embaixo de "3. Seus Produtos", quando a sacola tem uma camisa de 2027 e ainda
-//   sobra vaga de combo;
-// - página do produto (modo="produto"): embaixo do botão de comprar, numa camisa 2027, mesmo
-//   com a sacola vazia — quem desiste antes do checkout nunca chegava a ver a oferta.
+// - checkout: embaixo de "3. Seus Produtos", quando ainda sobra vaga de combo (camisa antiga:
+//   uma por camisa 2027; perfume a R$ 29,90: um por camisa);
+// - página do produto (modo="produto"): embaixo do botão de comprar, em qualquer camisa, mesmo
+//   com a sacola vazia. Numa 2027 aparecem as antigas e o perfume; nas outras, só o perfume.
 //
 // O card NÃO aplica desconto nenhum: ele adiciona a camisa pelo preço CHEIO, igual à página do
 // produto. Quem abate é calcularCombo (lib/combo.ts), na sacola e no servidor — assim a vitrine
@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import { useCartStore } from '../../store/cartStore';
-import { calcularCombo, ehNova, PRECO_COMBO_ANTIGA } from '../../lib/combo';
+import { PRECO_COMBO_PAR, PRECO_COMBO_PERFUME, vagasCombo } from '../../lib/combo';
 import { podeOtimizar } from '../../lib/imagem';
 import type { OfertaCombo } from '../../app/api/combo-ofertas/route';
 
@@ -25,10 +25,13 @@ type ItemSacola = { id: number | string; name: string; price: number; quantity: 
 export default function BumpCombo({
   itens,
   modo = 'checkout',
+  paginaDe2027 = false,
   tamanhoPreferido = '',
 }: {
   itens: ItemSacola[];
   modo?: 'checkout' | 'produto';
+  /** Só na página do produto: a camisa aberta é de 2027? (libera as antigas, além do perfume) */
+  paginaDe2027?: boolean;
   /** Tamanho que a pessoa já escolheu na 2027: as antigas que o têm vêm primeiro. */
   tamanhoPreferido?: string;
 }) {
@@ -36,16 +39,13 @@ export default function BumpCombo({
   const [ofertas, setOfertas] = useState<OfertaCombo[]>([]);
   const [escolha, setEscolha] = useState<Record<string, { modelo: string; tamanho: string }>>({});
 
-  // Vagas de combo ainda livres: uma por camisa 2027, menos as antigas que já pegaram vaga.
-  const vagas = useMemo(() => {
-    const novas = itens.reduce((s, i) => s + (ehNova(i) ? i.quantity : 0), 0);
-    const usadas = calcularCombo(itens).reduce((s, l) => s + l.unidades, 0);
-    return novas - usadas;
-  }, [itens]);
-
-  // Na página do produto a sacola costuma estar vazia: a vaga é a camisa que ela está prestes
-  // a levar, então a oferta aparece de todo jeito.
-  const temVaga = modo === 'produto' ? true : vagas > 0;
+  // Vagas de combo ainda livres, por tipo (lib/combo.ts). Na página do produto a sacola costuma
+  // estar vazia: a vaga é a camisa que a pessoa está prestes a levar.
+  const vagas = useMemo(() => vagasCombo(itens), [itens]);
+  const noProduto = modo === 'produto';
+  const vagaAntiga = noProduto ? (paginaDe2027 ? 1 : 0) : vagas.antiga;
+  const vagaPerfume = noProduto ? 1 : vagas.perfume;
+  const temVaga = vagaAntiga > 0 || vagaPerfume > 0;
 
   useEffect(() => {
     if (!temVaga || ofertas.length) return;
@@ -71,12 +71,12 @@ export default function BumpCombo({
   // O combo só fecha se a antiga existir no tamanho da pessoa, e o estoque das antigas é
   // desigual. Então quem tem o tamanho dela aparece primeiro.
   const visiveis = useMemo(() => {
-    const disponiveis = ofertas.filter((o) =>
-      o.modelos.some((m) => m.tamanhos.some((t) => !naSacola.has(String(t.id))))
-    );
+    const disponiveis = ofertas
+      .filter((o) => (o.tipo === 'perfume' ? vagaPerfume > 0 : vagaAntiga > 0))
+      .filter((o) => o.modelos.some((m) => m.tamanhos.some((t) => !naSacola.has(String(t.id)))));
     return [...disponiveis].sort((a, b) => Number(temPreferido(b)) - Number(temPreferido(a)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ofertas, naSacola, tamanhoPreferido]);
+  }, [ofertas, naSacola, tamanhoPreferido, vagaAntiga, vagaPerfume]);
 
   if (!temVaga || !visiveis.length) return null;
 
@@ -110,7 +110,11 @@ export default function BumpCombo({
     setEscolha((e) => ({ ...e, [oferta.nome]: { modelo: modelo.modelo, tamanho: '' } }));
   }
 
-  const noProduto = modo === 'produto';
+  const so = vagaAntiga > 0 ? 'antiga' : 'perfume';
+  const titulo =
+    so === 'antiga'
+      ? `2027 + enredo antigo: as duas por R$ ${reais(PRECO_COMBO_PAR)}`
+      : `Perfume Grande Rio por R$ ${reais(PRECO_COMBO_PERFUME)}`;
 
   return (
     <div className={noProduto ? 'mt-6 rounded-lg border border-[#0B1B34]/15 bg-[#FAF7EF] p-5' : 'bg-white p-6 shadow-sm rounded-sm mt-6'}>
@@ -119,21 +123,18 @@ export default function BumpCombo({
           {noProduto ? 'Leve junto' : 'Combo liberado'}
         </span>
         <h3 className="text-sm font-bold uppercase tracking-widest text-[#0B1B34]">
-          Camisa de campeã por R$ {reais(PRECO_COMBO_ANTIGA)}
+          {titulo}
         </h3>
       </div>
       <p className="mb-5 text-xs text-gray-500">
-        {noProduto ? (
+        {so === 'antiga' ? (
           <>
-            Levando esta camisa do Carnaval 2027, uma camisa de enredo campeã sai por R${' '}
-            {reais(PRECO_COMBO_ANTIGA)} no lugar do preço cheio.
+            Levando {noProduto ? 'esta camisa' : 'sua camisa'} do Carnaval 2027, uma camisa de enredo antigo
+            (2026, 2025, 2024...) entra e as duas saem por R$ {reais(PRECO_COMBO_PAR)}.
+            {vagaPerfume > 0 && <> O perfume oficial da Grande Rio sai por R$ {reais(PRECO_COMBO_PERFUME)}.</>}
           </>
         ) : (
-          <>
-            Pela sua camisa do Carnaval 2027,{' '}
-            {vagas === 1 ? 'mais uma camisa de enredo antiga sai' : `mais ${vagas} camisas de enredo antigas saem`} por
-            R$ {reais(PRECO_COMBO_ANTIGA)} no lugar do preço cheio.
-          </>
+          <>Levando camisa, o perfume oficial da Grande Rio sai por R$ {reais(PRECO_COMBO_PERFUME)} no lugar de R$ 69,90.</>
         )}{' '}
         O desconto entra sozinho — não precisa de cupom.
       </p>

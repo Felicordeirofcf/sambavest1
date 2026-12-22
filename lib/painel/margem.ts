@@ -54,8 +54,8 @@ export type Peca = { name: string; price: number; quantity: number };
 /** Catalogo usado nos cenarios. Preco igual ao da loja. */
 export const CATALOGO = {
   camisa2027: (q = 1): Peca => ({ name: 'CAMISA BEIJA-FLOR ENREDO 2027 - ZENEIDA', price: 149.9, quantity: q }),
-  grandeRio: (q = 1): Peca => ({ name: 'CAMISA GRANDE RIO ENREDO 2027 - SANKOFA TABOM', price: 99, quantity: q }),
-  antiga: (q = 1): Peca => ({ name: 'CAMISA SALGUEIRO ENREDO 2025 - LAILA DE TODOS OS SANTOS', price: 99.9, quantity: q }),
+  grandeRio: (q = 1): Peca => ({ name: 'CAMISA GRANDE RIO ENREDO 2027 - SANKOFA TABOM', price: 149.9, quantity: q }),
+  antiga: (q = 1): Peca => ({ name: 'CAMISA SALGUEIRO ENREDO 2025 - LAILA DE TODOS OS SANTOS', price: 149.9, quantity: q }),
   perfume: (q = 1): Peca => ({ name: 'PERFUME OFICIAL GRANDE RIO - DESODORANTE COLONIA 100ML', price: 69.9, quantity: q }),
 };
 
@@ -87,7 +87,8 @@ export function calcular(itens: Peca[], metodo: 'pix' | 'cartao'): Resultado {
     const noCombo = combos[i].unidades;
     const fora = item.quantity - noCombo;
     const pix = metodo === 'pix' ? descontoPixItem({ name: item.name }) : 0;
-    const linha = noCombo * combos[i].preco + fora * item.price * (1 - pix);
+    // Pix vale tambem nas unidades de combo desde 22/12/2026 (perfume segue sem Pix).
+    const linha = (noCombo * combos[i].preco + fora * item.price) * (1 - pix);
     receita += linha;
     if (contaParaMinimoFrete(item.name)) baseFrete += linha;
     custoProdutos += custoDa(item) * item.quantity;
@@ -129,14 +130,14 @@ export const CENARIOS: Cenario[] = [
     rotulo: '1 camisa 2027 + perfume',
     itens: [camisa2027(), perfume()],
     compararCom: '1 camisa 2027',
-    nota: 'Bump a R$ 49,90. Fora da base do frete, entao o pedido nao cai na faixa gratuita.',
+    nota: 'Bump a R$ 29,90 (custo do perfume acima disso: rende negativo). Fora da base do frete.',
   },
   { rotulo: '1 Grande Rio', itens: [grandeRio()] },
   {
     rotulo: '1 Grande Rio + perfume',
     itens: [grandeRio(), perfume()],
     compararCom: '1 Grande Rio',
-    nota: 'A Grande Rio nao tem desconto no Pix, entao Pix e cartao rendem igual.',
+    nota: 'Desde 22/12 a Grande Rio custa R$ 149,90 e tem o desconto do Pix como as outras.',
   },
   {
     rotulo: '2 camisas 2027',
@@ -150,16 +151,16 @@ export const CENARIOS: Cenario[] = [
     compararCom: '2 camisas 2027',
   },
   {
-    rotulo: '2027 + campea (combo da home)',
+    rotulo: '2027 + enredo antigo (R$ 199,90)',
     itens: [camisa2027(), antiga()],
     compararCom: '1 camisa 2027',
-    nota: 'A campea sai R$ 59,90 e rende R$ 14,90 brutos, mas dispara o frete gratis.',
+    nota: 'A antiga entra por R$ 50,00. No cartao (R$ 199,90) dispara o frete gratis; no Pix (R$ 179,91) nao.',
   },
   {
-    rotulo: '2027 + campea + perfume',
+    rotulo: '2027 + enredo antigo + perfume',
     itens: [camisa2027(), antiga(), perfume()],
-    compararCom: '2027 + campea (combo da home)',
-    nota: 'Cada tipo tem vaga propria: a campea a R$ 59,90 e o perfume a R$ 49,90 no mesmo pedido.',
+    compararCom: '2027 + enredo antigo (R$ 199,90)',
+    nota: 'Cada tipo tem vaga propria: a antiga a R$ 50,00 e o perfume a R$ 29,90 no mesmo pedido.',
   },
   {
     rotulo: '2 Grande Rio + perfume',
