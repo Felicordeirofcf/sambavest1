@@ -2,10 +2,11 @@
 // O checkout chama esta rota para mostrar o mesmo total que o servidor vai cobrar.
 import { NextResponse } from 'next/server';
 import { dentroDoLimite, ipDe } from '../../../lib/automacao/kv';
+import { precoVitrine } from '../../../lib/combo';
 
 export const dynamic = 'force-dynamic';
 
-type ProdutoWc = { id: number; price: string; regular_price?: string; status: string; purchasable: boolean; stock_status: string };
+type ProdutoWc = { id: number; name?: string; price: string; regular_price?: string; status: string; purchasable: boolean; stock_status: string };
 
 export async function POST(request: Request) {
   if (!(await dentroDoLimite(`carrinho:${ipDe(request)}`, 60, 600))) {
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
       }
       if (!res.ok) return; // falha temporária: o checkout mantém o preço que tem
       const p = (await res.json()) as ProdutoWc;
-      const preco = Number(p.price) || 0;
+      const preco = precoVitrine(Number(p.price) || 0, p.name);
       itens[id] = {
         preco,
         precoCheio: Number(p.regular_price) || preco,

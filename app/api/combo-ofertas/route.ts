@@ -5,7 +5,7 @@
 // e estoque. O desconto em si NÃO vem daqui: quem aplica é lib/combo.ts, na sacola e no servidor.
 import { NextResponse } from 'next/server';
 import { wc } from '../../../lib/automacao/woocommerce';
-import { ehAntiga, ehPerfume, PRECO_COMBO_ANTIGA, PRECO_COMBO_PERFUME } from '../../../lib/combo';
+import { ehAntiga, ehPerfume, precoVitrine, PRECO_COMBO_ANTIGA, PRECO_COMBO_PERFUME } from '../../../lib/combo';
 import { config } from '../../../lib/automacao/config';
 
 export const dynamic = 'force-dynamic';
@@ -70,7 +70,7 @@ async function montarOfertas(): Promise<OfertaCombo[]> {
   const elegiveis = lista
     .filter((p) => precoDeCombo(p.name) !== null)
     .filter((p) => p.stock_status !== 'outofstock')
-    .filter((p) => Number(p.price || p.regular_price || 0) > (precoDeCombo(p.name) as number))
+    .filter((p) => precoVitrine(Number(p.price || p.regular_price || 0), p.name) > (precoDeCombo(p.name) as number))
     // O perfume rende mais margem que as camisas antigas, entao abre a lista.
     .sort((a, b) => Number(ehPerfume(b)) - Number(ehPerfume(a)))
     .slice(0, MAX_OFERTAS);
@@ -87,7 +87,7 @@ async function montarOfertas(): Promise<OfertaCombo[]> {
       // Produto simples: não tem variação, então não entra no bump (a sacola precisa de um id
       // que o checkout saiba conferir, e aqui o id do próprio produto serve).
       if (p.type !== 'variable') {
-        const preco = Number(p.price || p.regular_price || 0);
+        const preco = precoVitrine(Number(p.price || p.regular_price || 0), p.name);
         return {
           tipo,
           nome,
@@ -112,7 +112,7 @@ async function montarOfertas(): Promise<OfertaCombo[]> {
       const grupos = new Map<string, { id: number; tamanho: string; preco: number; estoque: number | null }[]>();
       for (const v of vs) {
         if (v.stock_status === 'outofstock') continue;
-        const preco = Number(v.price || 0);
+        const preco = precoVitrine(Number(v.price || 0), p.name);
         if (!(preco > precoCombo)) continue;
         const modelo = attr(v, /modelo|tipo|model/) || 'Único';
         const tamanho = attr(v, /tamanho|size/) || 'Único';

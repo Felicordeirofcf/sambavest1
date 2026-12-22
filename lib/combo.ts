@@ -38,7 +38,7 @@ export const PRECO_ESCADA_3 = 329.9;
 /** Inicio da escada, horario de Sao Paulo. Troca por NEXT_PUBLIC_ESCADA_INICIO sem deploy de codigo. */
 export const INICIO_ESCADA = '2026-12-26T00:00:00-03:00';
 
-function ehPrevia(): boolean {
+export function ehPrevia(): boolean {
   if (typeof process !== 'undefined' && process.env?.VERCEL_ENV === 'preview') return true;
   if (typeof window !== 'undefined') return /\.vercel\.app$/.test(window.location.hostname);
   return false;
@@ -54,6 +54,18 @@ export function escadaAtiva(agora = Date.now()): boolean {
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * Só na prévia da Vercel: mostra e cobra as camisas a R$ 149,90, o preço novo, mesmo antes de o
+ * WooCommerce (que é o mesmo da loja no ar) ser atualizado. Sem isso a prévia misturava a
+ * Grande Rio a R$ 99 com a escada a 149,90 (Felipe, 22/12/2026). Na loja no ar não muda nada:
+ * lá o preço é sempre o do WooCommerce.
+ */
+export function precoVitrine(preco: number, nome?: string | null): number {
+  if (!ehPrevia() || !(preco > 0)) return preco;
+  if (nome && RE_PERFUME.test(nome)) return preco;
+  return PRECO_CAMISA;
+}
 
 /** Preco de N camisas atuais na escada: trios a 329,90, sobra de 2 a 249,90, sobra de 1 a 149,90. */
 export function precoEscada(n: number): number {

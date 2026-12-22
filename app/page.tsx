@@ -9,6 +9,7 @@ import ComboSection from '../components/home/ComboSection';
 import InstagramReels from '../components/home/InstagramReels'; // 📱 Importação da seção de Reels do Instagram
 import { mapaLimitado } from '../lib/limite';
 import { perfumeNoFim } from '../lib/ordemVitrine';
+import { precoVitrine } from '../lib/combo';
 
 const featuredCategories = [
   {
@@ -59,7 +60,7 @@ async function getProdutosWooCommerce() {
     // 🚀 Otimização Crítica: Mapeia e busca todas as variações em paralelo para acelerar a abertura da loja
     // No máximo 4 consultas de variações ao mesmo tempo (o WooCommerce derruba conexões em rajada)
     const listaExibicao = await mapaLimitado(products as any[], 4, async (prod: any) => {
-        const precoBase = Number(prod.price || prod.regular_price || prod.sale_price || 149.90);
+        const precoBase = precoVitrine(Number(prod.price || prod.regular_price || prod.sale_price || 149.90), prod.name);
         const imagemPrincipal = prod.images?.[0]?.src || '';
         const productImages = prod.images ? prod.images.map((img: any) => img.src) : [];
 
@@ -107,7 +108,7 @@ async function getProdutosWooCommerce() {
               parent_id: prod.id,
               model: modeloAttr?.option || 'Geral',
               size: tamanhoAttr?.option || 'Único',
-              price: Number(v.price || precoBase),
+              price: precoVitrine(Number(v.price || precoBase), prod.name),
               stock: v.stock_quantity ?? (v.stock_status === 'instock' ? 10 : 0),
               image: v.image?.src || imagemPrincipal
             };
