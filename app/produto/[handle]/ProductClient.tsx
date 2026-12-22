@@ -745,6 +745,11 @@ export default function ProductClient({
               </div>
             )}
 
+            {/* Escada das atuais acima do botão de comprar, empurrando o pacote de 3 (Felipe, 22/12/2026:
+                "Tem que mostrar tentar empurrar 3 camisas"). O maior vazamento do funil é esta página
+                (3,3% vão para a sacola em 7 dias). */}
+            {ehAtual({ name: product?.name }) && <EscadaAviso modo="produto" escuro={bk} />}
+
             <button
               ref={botaoRef}
               disabled={adicionando}
@@ -776,10 +781,6 @@ export default function ProductClient({
             <p className={`mb-4 text-center text-xs font-bold ${bk ? 'text-emerald-300' : 'text-emerald-700'}`}>
               🚚 {ehRetro(product?.name) ? 'Frete grátis nesta camisa' : <TextoFreteGratis />}
             </p>
-
-            {/* Escada das atuais (2 por 249,90, 3 por 329,90) perto do botão: o maior vazamento do
-                funil é a página do produto (3,3% vão para a sacola em 7 dias, 22/12/2026). */}
-            {ehAtual({ name: product?.name }) && <EscadaAviso modo="produto" escuro={bk} />}
 
             {/* Oferta do combo aqui, e não só no checkout: quem desiste antes nunca via. */}
             {ehCamisa({ name: product?.name }) && (
