@@ -287,9 +287,9 @@ export default function CheckoutPage() {
   const rotuloCombo = (() => {
     const temAntiga = activeItems.some((it: any, i: number) => combos[i].unidades > 0 && !ehPerfume(it));
     const temPerfume = activeItems.some((it: any, i: number) => combos[i].unidades > 0 && ehPerfume(it));
-    if (temAntiga && temPerfume) return 'Combo 2027 + antiga e perfume';
-    if (temPerfume) return 'Combo 2027 + perfume';
-    return 'Combo 2027 + antiga';
+    if (temAntiga && temPerfume) return 'Combo 2027 + Clássica e perfume';
+    if (temPerfume) return 'Perfume por R$ 29,90';
+    return 'Combo 2027 + Clássica';
   })();
 
   // 💰 Desconto do Pix, item a item: produtos de preço já promocional ficam de fora (lib/pix.ts).
@@ -300,7 +300,8 @@ export default function CheckoutPage() {
     ? activeItems.reduce(
         (acc: number, item: any, i: number) =>
           acc +
-          item.price * (item.quantity - combos[i].unidades) * descontoPixItem({ name: item.name }),
+          (item.price * (item.quantity - combos[i].unidades) + combos[i].preco * combos[i].unidades) *
+            descontoPixItem({ name: item.name }),
         0
       )
     : 0;
@@ -317,8 +318,8 @@ export default function CheckoutPage() {
   const subtotalMinimoFrete = activeItems.reduce((acc: number, item: any, i: number) => {
     if (!contaParaMinimoFrete(item.name)) return acc;
     const noCombo = combos[i].unidades;
-    const pix = isPixSelected ? descontoPixItem({ name: item.name }) : 0;
-    return acc + noCombo * combos[i].preco + (item.quantity - noCombo) * item.price * (1 - pix);
+    // Antes do desconto do Pix (Felipe, 22/12/2026), igual ao servidor.
+    return acc + noCombo * combos[i].preco + (item.quantity - noCombo) * item.price;
   }, 0);
 
   // O frete grátis depende do subtotal atual (ex.: trocar Pix por cartão muda o subtotal),

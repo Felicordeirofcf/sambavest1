@@ -1,26 +1,22 @@
-// Ofertas do combo: as camisas de enredo antigas (2025/2026) que valem a vaga de combo.
+// Ofertas do combo: as camisas de enredo antigo (2026, 2025, 2024...) e o perfume que valem vaga de combo.
 //
 // Serve o bump do checkout (components/checkout/BumpCombo.tsx). Devolve a VARIAÇÃO de cada
 // tamanho, porque a sacola guarda o id da variação e é por ele que /api/checkout confere preço
 // e estoque. O desconto em si NÃO vem daqui: quem aplica é lib/combo.ts, na sacola e no servidor.
 import { NextResponse } from 'next/server';
 import { wc } from '../../../lib/automacao/woocommerce';
-import { PRECO_COMBO_ANTIGA, PRECO_COMBO_PERFUME } from '../../../lib/combo';
+import { ehAntiga, ehPerfume, PRECO_COMBO_ANTIGA, PRECO_COMBO_PERFUME } from '../../../lib/combo';
 import { config } from '../../../lib/automacao/config';
 
 export const dynamic = 'force-dynamic';
 
-const RE_ANTIGA = /\b20(25|26)\b/;
-const RE_NOVA = /\b2027\b/;
-const RE_PERFUME = /perfume|col[oô]nia/i;
-
 /** Preco de combo de um produto, ou null quando ele nao entra em combo nenhum. */
 function precoDeCombo(nome: string): number | null {
-  if (RE_PERFUME.test(nome)) return PRECO_COMBO_PERFUME;
-  if (RE_ANTIGA.test(nome) && !RE_NOVA.test(nome)) return PRECO_COMBO_ANTIGA;
+  if (ehPerfume({ name: nome })) return PRECO_COMBO_PERFUME;
+  if (ehAntiga({ name: nome })) return PRECO_COMBO_ANTIGA;
   return null;
 }
-const MAX_OFERTAS = 6;
+const MAX_OFERTAS = 8;
 
 type WcProduto = {
   id: number;
@@ -43,6 +39,8 @@ type WcVariacao = {
 };
 
 export type OfertaCombo = {
+  /** antiga: vaga por camisa 2027; perfume: vaga por qualquer camisa. */
+  tipo: 'antiga' | 'perfume';
   nome: string;
   link: string;
   imagem: string;
@@ -74,12 +72,13 @@ async function montarOfertas(): Promise<OfertaCombo[]> {
     .filter((p) => p.stock_status !== 'outofstock')
     .filter((p) => Number(p.price || p.regular_price || 0) > (precoDeCombo(p.name) as number))
     // O perfume rende mais margem que as camisas antigas, entao abre a lista.
-    .sort((a, b) => Number(RE_PERFUME.test(b.name)) - Number(RE_PERFUME.test(a.name)))
+    .sort((a, b) => Number(ehPerfume(b)) - Number(ehPerfume(a)))
     .slice(0, MAX_OFERTAS);
 
   const ofertas = await Promise.all(
     elegiveis.map(async (p): Promise<OfertaCombo | null> => {
       const precoCombo = precoDeCombo(p.name) as number;
+      const tipo: OfertaCombo['tipo'] = ehPerfume(p) ? 'perfume' : 'antiga';
       // "– VARIAÇÕES" é organização interna do Woo; na loja o cliente não precisa ver.
       const nome = p.name.replace(/\s*[-–]\s*VARIAÇÕES\s*$/i, '').trim();
       const imagem = p.images?.[0]?.src || '';
@@ -90,6 +89,7 @@ async function montarOfertas(): Promise<OfertaCombo[]> {
       if (p.type !== 'variable') {
         const preco = Number(p.price || p.regular_price || 0);
         return {
+          tipo,
           nome,
           link,
           imagem,
@@ -132,6 +132,7 @@ async function montarOfertas(): Promise<OfertaCombo[]> {
 
       const precos = modelos.flatMap((m) => m.tamanhos.map((t) => t.preco));
       return {
+        tipo,
         nome,
         link,
         imagem,

@@ -1,10 +1,10 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { PRECO_COMBO_ANTIGA } from '../../lib/combo';
+import { PRECO_COMBO_ANTIGA, PRECO_COMBO_PAR } from '../../lib/combo';
 import { LimiteFrete, TextoFreteGratis } from '../frete/LimiteFrete';
 
 /**
- * Combos "camisa 2027 + camisa antiga".
+ * Combos "camisa 2027 + camisa de enredo antigo" (as duas por R$ 199,90 com a 2027 a R$ 149,90).
  * Os pares sao fixos (curadoria), mas preco, nome e foto vem do WooCommerce, pra vitrine
  * nunca anunciar um valor diferente do que o checkout cobra. A regra de preco em si mora
  * em lib/combo.ts e e aplicada sozinha na sacola --- nao existe cupom.
@@ -87,12 +87,12 @@ export default async function ComboSection() {
             Leve as duas
           </span>
           <h2 className="mt-4 text-2xl font-extrabold uppercase tracking-tight text-white md:text-4xl">
-            Combo 2027 + camisa de campeã
+            Combo 2027 + Clássica por R$ {reais(PRECO_COMBO_PAR)}
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-sm text-white/70 md:text-base">
-            Levando uma camisa do Carnaval 2027, a camisa antiga sai por{' '}
-            <strong className="text-[#F4A024]">R$ {reais(PRECO_COMBO_ANTIGA)}</strong>. O desconto entra
-            sozinho na sacola, sem cupom, e o frete é grátis a partir de R$ <LimiteFrete />.
+            Uma camisa do Carnaval 2027 e uma Clássica, de enredo de anos anteriores (2026, 2025, 2024...), saem por{' '}
+            <strong className="text-[#F4A024]">R$ {reais(PRECO_COMBO_PAR)} as duas</strong>, com 10% a menos no
+            Pix. O desconto entra sozinho na sacola, sem cupom, e o frete é grátis a partir de R$ <LimiteFrete />.
           </p>
         </div>
 
@@ -118,7 +118,7 @@ export default async function ComboSection() {
                       />
                     )}
                     <span className="absolute left-2 top-2 rounded bg-[#0B1B34]/85 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">
-                      {i === 0 ? '2027' : 'Campeã'}
+                      {i === 0 ? '2027' : 'Clássica'}
                     </span>
                   </div>
                 ))}
@@ -159,7 +159,7 @@ export default async function ComboSection() {
                     href={`/produto/${b.slug}`}
                     className="rounded-lg border-2 border-[#0B1B34] px-3 py-2.5 text-center text-[11px] font-extrabold uppercase tracking-wide text-[#0B1B34] transition hover:bg-[#0B1B34] hover:text-white"
                   >
-                    Escolher a campeã
+                    Escolher a Clássica
                   </Link>
                 </div>
               </div>

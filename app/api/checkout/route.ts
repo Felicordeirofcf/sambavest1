@@ -194,7 +194,7 @@ export async function POST(request: Request) {
     // Pix: 10% fora da Black Friday, 0% durante (o preço já é o da Black).
     // O desconto é por item: produtos de preço já promocional ficam de fora (lib/pix.ts).
     const metodoTemDesconto = metodo.desconto > 0;
-    // Combo: levando uma camisa 2027, cada antiga sai por PRECO_COMBO_ANTIGA (lib/combo.ts).
+    // Combo: 2027 + enredo antigo por R$ 199,90 e perfume por R$ 29,90 com camisa (lib/combo.ts).
     // Calculado aqui, no servidor, a partir do preço do WooCommerce --- o navegador não decide.
     const combos = calcularCombo(
       produtos.map((p) => ({ name: p.name, price: Number(p.price), quantity: quantidades.get(p.id)! }))
@@ -216,15 +216,17 @@ export async function POST(request: Request) {
       const quantity = quantidades.get(p.id)!;
       const cheio = centavos(preco * quantity);
       const descontoDoItem = metodoTemDesconto ? descontoPixItem({ sku: p.sku, name: p.name }) : 0;
-      // As unidades que entram no combo já saem com preço promocional e não acumulam Pix;
-      // as que sobram seguem no preço cheio, com o desconto do Pix normalmente.
+      // Desde 22/12/2026 o Pix vale em cima de tudo, combo incluído (Felipe: "sim"). O perfume
+      // continua sem Pix porque descontoPixItem devolve 0 para ele (lib/pix.ts).
       const combo = combos[indice];
-      const noCombo = centavos(combo.preco * combo.unidades);
+      const noCombo = centavos(combo.preco * combo.unidades * (1 - descontoDoItem));
       const fora = centavos(preco * (quantity - combo.unidades) * (1 - descontoDoItem));
       const comDesconto = centavos(noCombo + fora);
       subtotalProdutos += comDesconto;
       // O perfume não soma para o mínimo do frete grátis (contaParaMinimoFrete, lib/shipping.ts).
-      if (contaParaMinimoFrete(p.name)) subtotalMinimoFrete += comDesconto;
+      // Desde 22/12/2026 o mínimo conta o valor ANTES do desconto do Pix (Felipe: "Contar antes do
+      // Pix"): assim o combo de R$ 199,90 ganha frete grátis no Pix e no cartão.
+      if (contaParaMinimoFrete(p.name)) subtotalMinimoFrete += centavos(combo.preco * combo.unidades + preco * (quantity - combo.unidades));
       const parentId = Number(p.parent_id || 0);
       return {
         product_id: parentId > 0 ? parentId : p.id,

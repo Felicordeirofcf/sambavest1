@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       tarefa:
-        description: 'todas | pedidos | pix | estoque | saude | alertas | abandono | diagnostico | auditoria | diagnostico-me | diagnostico-rastreio | analise-anuncios | lembretes | entrega | rastreio-whatsapp | diagnostico-checkout | wp-cron | vendas-regiao | diagnostico-pix | precos-black | precos-black-aplicar | conferir-envios | saude-whatsapp | diagnostico-ia | conferir-estoque | rotina | social | agentes | agentes-agora | refazer-semana | refazer-semana-video | refazer-semana-legendas | refazer-semana-corrigir'
+        description: 'todas | pedidos | pix | estoque | saude | alertas | abandono | diagnostico | auditoria | diagnostico-me | diagnostico-rastreio | analise-anuncios | lembretes | entrega | rastreio-whatsapp | diagnostico-checkout | wp-cron | vendas-regiao | diagnostico-pix | precos-black | precos-black-aplicar | precos-camisas | precos-camisas-aplicar | conferir-envios | saude-whatsapp | diagnostico-ia | conferir-estoque | rotina | social | agentes | agentes-agora | refazer-semana | refazer-semana-video | refazer-semana-legendas | refazer-semana-corrigir'
         default: 'todas'
 
 jobs:

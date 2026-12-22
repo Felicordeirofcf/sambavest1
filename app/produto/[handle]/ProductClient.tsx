@@ -12,7 +12,7 @@ import { podeOtimizar } from '../../../lib/imagem';
 import { WHATSAPP_NUMBER } from '../../../lib/whatsapp';
 import { ehRetro } from '../../../lib/shipping';
 import { LimiteFrete, TextoFreteGratis } from '../../../components/frete/LimiteFrete';
-import { ehNova } from '../../../lib/combo';
+import { ehCamisa, ehNova } from '../../../lib/combo';
 import BumpCombo from '../../../components/checkout/BumpCombo';
 import { medidaDoProduto, escadaDaEscola } from '../../../lib/medidasCamisas';
 
@@ -774,8 +774,13 @@ export default function ProductClient({
             </p>
 
             {/* Oferta do combo aqui, e não só no checkout: quem desiste antes nunca via. */}
-            {ehNova({ name: product?.name }) && (
-              <BumpCombo itens={[]} modo="produto" tamanhoPreferido={selectedSize} />
+            {ehCamisa({ name: product?.name }) && (
+              <BumpCombo
+                itens={[]}
+                modo="produto"
+                paginaDe2027={ehNova({ name: product?.name })}
+                tamanhoPreferido={selectedSize}
+              />
             )}
 
             <a

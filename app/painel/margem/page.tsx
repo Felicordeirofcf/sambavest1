@@ -294,7 +294,7 @@ function Cenarios() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi rotulo="Camisa 2027 sozinha" valor={brl(soCamisa.liquido)} ajuda={`${pct(soCamisa.margem)} de ${brl(soCamisa.receita)}`} />
         <Kpi rotulo="Grande Rio sozinha" valor={brl(soGrandeRio.liquido)} ajuda={`${pct(soGrandeRio.margem)} de ${brl(soGrandeRio.receita)}`} />
-        <Kpi rotulo="Ganho do perfume no bump" valor={brl(ganhoBump)} ajuda={`a ${brl(PRECO_COMBO_PERFUME)} junto com uma 2027`} />
+        <Kpi rotulo="Ganho do perfume no bump" valor={brl(ganhoBump)} ajuda={`a ${brl(PRECO_COMBO_PERFUME)} junto com uma camisa`} />
         <Kpi rotulo="Perfume avulso" valor={brl(perfumeAvulso.liquido)} ajuda={`${pct(perfumeAvulso.margem)} de ${brl(perfumeAvulso.receita)}`} />
       </div>
 
@@ -363,12 +363,12 @@ function Cenarios() {
       <Cartao titulo="O que a tabela mostra">
         <ul className="space-y-3 text-sm text-slate-700">
           <li>
-            <b className="text-slate-900">O combo da home depende da forma de pagamento.</b> A campeã rende só{' '}
-            {brl(PRECO_COMBO_ANTIGA - PREMISSAS.custoCamisa)} brutos e ainda dispara um frete de{' '}
-            {brl(PREMISSAS.freteMedio)}. No cartão isso dá {brl(comboCartao.liquido - soCamisa.liquido)} contra vender
-            a camisa sozinha. No Pix vira {brl(comboPix.liquido - soCamisaPix.liquido)}, porque a unidade de combo não
-            acumula o desconto do Pix. Como o Pix é a maioria dos pedidos, o combo se paga — mas é a oferta mais
-            frágil da loja.
+            <b className="text-slate-900">O combo da home depende da forma de pagamento.</b> A Clássica entra por{' '}
+            {brl(PRECO_COMBO_ANTIGA)} ({brl(PRECO_COMBO_ANTIGA - PREMISSAS.custoCamisa)} brutos) e o combo passa
+            do mínimo do frete grátis (contado antes do Pix), o que dispara um frete de {brl(PREMISSAS.freteMedio)}. No cartão isso dá{' '}
+            {brl(comboCartao.liquido - soCamisa.liquido)} contra vender a camisa sozinha. No Pix vira{' '}
+            {brl(comboPix.liquido - soCamisaPix.liquido)}: o Pix também desconta o combo, e a loja banca o frete
+            nos dois.
           </li>
           <li>
             <b className="text-slate-900">O perfume é o item de menor percentual e o de melhor retorno.</b>{' '}
@@ -453,7 +453,7 @@ export default async function MargemPage({ searchParams }: { searchParams: Promi
           Essas premissas vivem em <code className="rounded bg-slate-100 px-1 py-0.5">lib/painel/margem.ts</code> e
           valem para as duas abas <b>e para a tela de Anúncios</b>, que lê daqui desde 08/12. Cada uma aceita
           variável de ambiente, então dá para corrigir sem deploy. O resto sai das regras do checkout: combo da
-          antiga a {brl(PRECO_COMBO_ANTIGA)},
+          Clássica a {brl(PRECO_COMBO_ANTIGA)} (2027 + Clássica por R$ 199,90),
           perfume a {brl(PRECO_COMBO_PERFUME)}, Pix {pct(DESCONTO_PIX_PADRAO)}, frete grátis a partir de R${' '}
           {FREE_SHIPPING_THRESHOLD}.
         </p>
