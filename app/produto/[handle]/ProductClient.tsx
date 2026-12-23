@@ -12,8 +12,8 @@ import { podeOtimizar } from '../../../lib/imagem';
 import { WHATSAPP_NUMBER } from '../../../lib/whatsapp';
 import { ehRetro } from '../../../lib/shipping';
 import { LimiteFrete, TextoFreteGratis } from '../../../components/frete/LimiteFrete';
-import { ehAntiga, ehAtual, ehCamisa, ehNova } from '../../../lib/combo';
-import ComboCard from '../../../components/produto/ComboCard';
+import { ehAtual, ehCamisa, ehNova } from '../../../lib/combo';
+import ComboTres from '../../../components/produto/ComboTres';
 import type { CartItem } from '../../../store/cartStore';
 import EscadaAviso from '../../../components/checkout/EscadaAviso';
 import BumpCombo from '../../../components/checkout/BumpCombo';
@@ -417,22 +417,23 @@ export default function ProductClient({
     setTimeout(() => window.location.assign(irParaPagamento ? '/checkout' : '/categoria/todos'), 450);
   };
 
-  // "Levar as duas" do card do Combo: põe a camisa escolhida no card e a desta página na sacola e
-  // vai para o pagamento. Sem tamanho escolhido aqui, cai no aviso de tamanho e nada entra.
-  const levarCombo = (outra: CartItem) => {
+  // "Levar as 3" do card do Combo 3 camisas: põe as outras duas e a desta página na sacola e vai
+  // para o pagamento. Sem tamanho escolhido aqui, cai no aviso de tamanho e nada entra.
+  const levarCombo = (outras: CartItem[]) => {
     if (adicionandoRef.current) return;
+    const modeloVar = matchedVariant ? extractModelFromVariant(matchedVariant) : '';
     const pronta =
       matchedVariant &&
       currentPrice > 0 &&
       matchedVariant.stock_status !== 'outofstock' &&
-      (!extractModelFromVariant(matchedVariant) ||
-        extractModelFromVariant(matchedVariant).toLowerCase() === selectedModel.toLowerCase());
+      (!modeloVar || modeloVar.toLowerCase() === selectedModel.toLowerCase());
     if (!pronta) {
       handleAddToCart(true); // mostra o aviso certo (tamanho, esgotado...) e não adiciona nada
       return;
     }
-    const jaTem = useCartStore.getState().items.some((i) => i.id === outra.id && i.size === outra.size);
-    if (!jaTem) {
+    for (const outra of outras) {
+      const jaTem = useCartStore.getState().items.some((i) => i.id === outra.id && i.size === outra.size);
+      if (jaTem) continue;
       addItem(outra);
       rastrear('AddToCart', {
         ...dadosItens([{ id: outra.id, quantidade: 1, preco: outra.price }]),
@@ -845,11 +846,11 @@ export default function ProductClient({
               <span>⚡</span> {matchedVariant ? 'Comprar agora' : 'Escolha o tamanho'}
             </button>
 
-            {/* Combo 2027 + Clássica logo abaixo do botão, já com as camisas para escolher
-                (Roberto e Felipe, 23/12/2026: "Tem que ter card do combo e já puxar as camisas"). */}
-            {(ehNova({ name: product?.name }) || ehAntiga({ name: product?.name })) && (
-              <ComboCard
-                paginaDe2027={ehNova({ name: product?.name })}
+            {/* Combo das 3 camisas logo abaixo do botão, já com as outras duas para escolher
+                (Felipe, 23/12/2026: "Tem que ter card do combo e já puxar as camisas"). */}
+            {ehNova({ name: product?.name }) && (
+              <ComboTres
+                camisaAtual={product?.name}
                 tamanhoPreferido={selectedSize}
                 escuro={bk}
                 onLevar={levarCombo}

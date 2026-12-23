@@ -47,25 +47,15 @@ type Slide = {
   overlayButtonText?: string;
 };
 
-// Ordem (Roberto e Felipe, 23/12/2026): as 3 camisas a R$ 149,90 primeiro, depois o Combo
-// ("o banner muda com o combão"), e a Beija-Flor com o preço na arte.
+// Ordem (Roberto e Felipe, 23/12/2026): o Combo das 3 camisas por R$ 329,90 primeiro
+// ("coloca COMBO 3 CAMISAS POR 329"), depois as camisas, com o preço na arte da Beija-Flor.
 const slides: Slide[] = [
   {
-    badge: 'Carnaval 2027',
-    title: 'Camisas oficiais do Carnaval 2027: Beija-Flor, Grande Rio e Viradouro por R$ 149,90',
+    badge: 'Combo 3 camisas',
+    title: 'Combo 3 camisas 2027 (Beija-Flor, Grande Rio e Viradouro) por R$ 329,90',
     subtitle: '',
-    image: '/products/hero-3-camisas-149.jpg',
-    imageMobile: '/products/hero-3-camisas-149-mobile.jpg',
-    ctaText: 'Escolher a minha',
-    ctaHref: '/categoria/carnaval-2027',
-    fullImage: true,
-  },
-  {
-    badge: 'Combo',
-    title: 'Combo 2027 + Clássica: as duas camisas por R$ 199,90',
-    subtitle: '',
-    image: '/products/hero-combo-2027-classica.jpg',
-    imageMobile: '/products/hero-combo-2027-classica-mobile.jpg',
+    image: '/products/hero-combo-3-camisas.jpg',
+    imageMobile: '/products/hero-combo-3-camisas-mobile.jpg',
     ctaText: 'Montar meu combo',
     ctaHref: '/#combo',
     fullImage: true,

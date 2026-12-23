@@ -5,7 +5,7 @@ import Image from 'next/image';
 import ProductCard from '../components/product/ProductCard';
 import HeroCarousel from '../components/home/HeroCarousel';
 import AboutAtelie from '../components/home/AboutAtelie';
-import ComboSection from '../components/home/ComboSection';
+import ComboTres from '../components/produto/ComboTres';
 import InstagramReels from '../components/home/InstagramReels'; // 📱 Importação da seção de Reels do Instagram
 import { mapaLimitado } from '../lib/limite';
 import { perfumeNoFim } from '../lib/ordemVitrine';
@@ -159,8 +159,13 @@ export default async function HomePage() {
           <HeroCarousel />
         </div>
 
-        {/* Combos: logo abaixo do banner, é a oferta que o cliente precisa ver primeiro */}
-        <ComboSection />
+        {/* Combo das 3 camisas logo abaixo do banner (Felipe, 23/12/2026: "aqui tem que mostrar o
+            combo das 3 camisas"; o Combo 2027 + Clássica saiu da home). */}
+        <section id="combo" className="w-full scroll-mt-20 bg-[#0B1B34] py-10 md:py-14">
+          <div className="mx-auto max-w-5xl px-4">
+            <ComboTres />
+          </div>
+        </section>
 
         {/* Banners de Categorias com Duas Imagens por Card */}
         <section className="w-full max-w-7xl mx-auto px-4 py-8 md:py-12">
