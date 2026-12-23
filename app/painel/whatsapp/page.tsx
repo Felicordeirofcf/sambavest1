@@ -3,7 +3,7 @@ import { Aviso, Cartao } from '../../../components/painel/ui';
 import { config, integracoes } from '../../../lib/automacao/config';
 import { estadoConexao, qrCode, situacaoWebhook, ultimosDiag } from '../../../lib/automacao/evolution';
 import { exigirLogin } from '../../../lib/painel/auth';
-import { configurarRecebimentoWhatsapp, criarConexaoWhatsapp, desconectarWhatsapp } from '../actions';
+import { configurarRecebimentoWhatsapp, criarConexaoWhatsapp, desconectarWhatsapp, gerarQrDeNovo } from '../actions';
 
 export const maxDuration = 30;
 
@@ -88,7 +88,14 @@ export default async function WhatsappPage({ searchParams }: { searchParams: Pro
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={qr.imagem} alt="QR Code para conectar o WhatsApp" width={260} height={260} />
               ) : (
-                <p className="text-sm text-slate-500 w-[260px] p-6">{erroQr || 'Gerando QR Code…'}</p>
+                <div className="w-[260px] p-6 text-sm text-slate-500">
+                  <p>{erroQr || 'Gerando QR Code…'}</p>
+                  {erroQr && (
+                    <form action={gerarQrDeNovo} className="mt-3">
+                      <button className="rounded-lg px-3 py-2 border border-slate-300 bg-white text-slate-700">Gerar QR Code de novo</button>
+                    </form>
+                  )}
+                </div>
               )}
             </div>
             <ol className="text-sm space-y-2 list-decimal pl-5">
