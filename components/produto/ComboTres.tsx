@@ -26,6 +26,15 @@ const normal = (n: string) => n.toLowerCase().normalize('NFD').replace(/[\u0300-
 
 type Escolha = { modelo: string; tamanho: string };
 
+/**
+ * Foto só da camisa para o card (Felipe, 23/12/2026: "só a foto das camisas sem essa mulher aí no
+ * meio"). A 1ª foto da Beija-Flor 2027 no WooCommerce é com modelo vestindo.
+ */
+const FOTO_SO_CAMISA: { nome: RegExp; foto: string }[] = [
+  { nome: /beija-?\s*flor.*2027/i, foto: '/products/beija-flor-2027-zeneida.webp' },
+];
+const fotoDoCard = (o: OfertaCombo) => FOTO_SO_CAMISA.find((f) => f.nome.test(o.nome))?.foto || o.imagem;
+
 export default function ComboTres({
   camisaAtual,
   tamanhoPreferido = '',
@@ -86,7 +95,7 @@ export default function ComboTres({
         .filter(Boolean)
         .join(' - ')})`.replace(' ()', ''),
       price: tamanho.preco, // preço cheio; a escada abate depois
-      image: o.imagem,
+      image: fotoDoCard(o),
       size: temModelo && temTamanho ? `${modelo.modelo} / ${tamanho.tamanho}` : tamanho.tamanho,
       quantity: 1,
     };
@@ -157,13 +166,13 @@ export default function ComboTres({
                 <div
                   className={`relative shrink-0 rounded-lg bg-[#FAF7EF] ${naHome ? 'h-28 w-24 md:aspect-square md:h-auto md:w-full' : 'h-24 w-20'}`}
                 >
-                  {o.imagem && (
+                  {fotoDoCard(o) && (
                     <Image
-                      src={o.imagem}
+                      src={fotoDoCard(o)}
                       alt={o.nome}
                       fill
                       sizes={naHome ? '(max-width: 768px) 96px, 30vw' : '80px'}
-                      unoptimized={!podeOtimizar(o.imagem)}
+                      unoptimized={!podeOtimizar(fotoDoCard(o))}
                       className="object-contain p-1"
                     />
                   )}
