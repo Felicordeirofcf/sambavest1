@@ -21,7 +21,7 @@ import type { OfertaCombo } from '../../app/api/combo-ofertas/route';
 const reais = (v: number) => v.toFixed(2).replace('.', ',');
 const mesmoTamanho = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
 /** "CAMISA BEIJA-FLOR ENREDO 2027- ZENEIDA" -> "BEIJA-FLOR ENREDO 2027 - ZENEIDA" */
-const nomeCurto = (n: string) => n.replace(/^camisa\s+(masculina\s+)?/i, '').replace(/\s*[-–]\s*/, ' - ').trim();
+const nomeCurto = (n: string) => n.replace(/^camisa\s+(masculina\s+)?/i, '').replace(/(\d{4})\s*[-–]\s*/, '$1 - ').trim();
 const normal = (n: string) => n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 
 type Escolha = { modelo: string; tamanho: string };
