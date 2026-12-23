@@ -72,7 +72,7 @@ export default function BumpCombo({
   // desigual. Então quem tem o tamanho dela aparece primeiro.
   const visiveis = useMemo(() => {
     const disponiveis = ofertas
-      .filter((o) => (o.tipo === 'perfume' ? vagaPerfume > 0 : vagaAntiga > 0))
+      .filter((o) => (o.tipo === 'perfume' ? vagaPerfume > 0 : o.tipo === 'antiga' && vagaAntiga > 0))
       .filter((o) => o.modelos.some((m) => m.tamanhos.some((t) => !naSacola.has(String(t.id)))));
     return [...disponiveis].sort((a, b) => Number(temPreferido(b)) - Number(temPreferido(a)));
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -47,15 +47,28 @@ type Slide = {
   overlayButtonText?: string;
 };
 
+// Ordem (Roberto e Felipe, 23/12/2026): o Combo das 3 camisas por R$ 329,90 primeiro
+// ("coloca COMBO 3 CAMISAS POR 329") e depois as camisas de enredo a R$ 149,90 cada; os banners
+// da Grande Rio e da Beija-Flor saíram ("pode retirar as da grande rio e beija flor").
 const slides: Slide[] = [
   {
-    badge: 'Grande Rio 2027',
-    title: 'Grande Rio 2027 — Sankofa Tabon, camisa oficial por R$ 149,90',
+    badge: 'Combo 3 camisas',
+    title: 'Combo 3 camisas 2027 (Beija-Flor, Grande Rio e Viradouro) por R$ 329,90',
     subtitle: '',
-    image: '/products/hero-grande-rio-2027.jpg',
-    imageMobile: '/products/hero-grande-rio-2027-mobile.jpg',
-    ctaText: 'Garanta a sua',
-    ctaHref: '/produto/camisa-grande-rio-enredo-2027-sankofa-tabon',
+    image: '/products/hero-combo-3-camisas.jpg',
+    imageMobile: '/products/hero-combo-3-camisas-mobile.jpg',
+    ctaText: 'Montar meu combo',
+    ctaHref: '/#combo',
+    fullImage: true,
+  },
+  {
+    badge: 'Carnaval 2027',
+    title: 'Camisas de enredo 2027 por R$ 149,90 cada, R$ 134,91 no Pix',
+    subtitle: '',
+    image: '/products/hero-camisas-enredo-149-cada.jpg',
+    imageMobile: '/products/hero-camisas-enredo-149-cada-mobile.jpg',
+    ctaText: 'Escolher a minha',
+    ctaHref: '/categoria/carnaval-2027',
     fullImage: true,
   },
   {
@@ -66,16 +79,6 @@ const slides: Slide[] = [
     ctaText: 'Ver Lançamento',
     ctaHref: '/categoria/carnaval-2027',
     fullImage: true,
-  },
-  {
-    badge: 'Beija-Flor 2027',
-    title: 'Beija-Flor 2027 — Garanta Já a Sua',
-    subtitle: '',
-    image: '/products/imagem1.jpg',
-    ctaText: 'Ver Lançamento',
-    ctaHref: '/categoria/carnaval-2027',
-    fullImage: true,
-    overlayButtonText: 'Clique Aqui',
   },
 ];
 
