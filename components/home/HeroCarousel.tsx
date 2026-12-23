@@ -47,7 +47,29 @@ type Slide = {
   overlayButtonText?: string;
 };
 
+// Ordem (Roberto e Felipe, 23/12/2026): as 3 camisas a R$ 149,90 primeiro, depois o Combo
+// ("o banner muda com o combão"), e a Beija-Flor com o preço na arte.
 const slides: Slide[] = [
+  {
+    badge: 'Carnaval 2027',
+    title: 'Camisas oficiais do Carnaval 2027: Beija-Flor, Grande Rio e Viradouro por R$ 149,90',
+    subtitle: '',
+    image: '/products/hero-3-camisas-149.jpg',
+    imageMobile: '/products/hero-3-camisas-149-mobile.jpg',
+    ctaText: 'Escolher a minha',
+    ctaHref: '/categoria/carnaval-2027',
+    fullImage: true,
+  },
+  {
+    badge: 'Combo',
+    title: 'Combo 2027 + Clássica: as duas camisas por R$ 199,90',
+    subtitle: '',
+    image: '/products/hero-combo-2027-classica.jpg',
+    imageMobile: '/products/hero-combo-2027-classica-mobile.jpg',
+    ctaText: 'Montar meu combo',
+    ctaHref: '/#combo',
+    fullImage: true,
+  },
   {
     badge: 'Grande Rio 2027',
     title: 'Grande Rio 2027 — Sankofa Tabon, camisa oficial por R$ 149,90',
@@ -69,9 +91,9 @@ const slides: Slide[] = [
   },
   {
     badge: 'Beija-Flor 2027',
-    title: 'Beija-Flor 2027 — Garanta Já a Sua',
+    title: 'Beija-Flor 2027 — camisa oficial por R$ 149,90',
     subtitle: '',
-    image: '/products/imagem1.jpg',
+    image: '/products/hero-beija-flor-2027-preco.jpg',
     ctaText: 'Ver Lançamento',
     ctaHref: '/categoria/carnaval-2027',
     fullImage: true,

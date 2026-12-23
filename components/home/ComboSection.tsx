@@ -72,7 +72,7 @@ export default async function ComboSection() {
   if (combos.length === 0) return null;
 
   return (
-    <section className="relative w-full bg-[#0B1B34] py-12 md:py-16">
+    <section id="combo" className="relative w-full scroll-mt-20 bg-[#0B1B34] py-12 md:py-16">
       {/* Faixa kente separando a seção do banner, que também é escuro */}
       <div
         className="absolute inset-x-0 top-0 h-1.5"

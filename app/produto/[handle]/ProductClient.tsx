@@ -12,7 +12,9 @@ import { podeOtimizar } from '../../../lib/imagem';
 import { WHATSAPP_NUMBER } from '../../../lib/whatsapp';
 import { ehRetro } from '../../../lib/shipping';
 import { LimiteFrete, TextoFreteGratis } from '../../../components/frete/LimiteFrete';
-import { ehAtual, ehCamisa, ehNova } from '../../../lib/combo';
+import { ehAntiga, ehAtual, ehCamisa, ehNova } from '../../../lib/combo';
+import ComboCard from '../../../components/produto/ComboCard';
+import type { CartItem } from '../../../store/cartStore';
 import EscadaAviso from '../../../components/checkout/EscadaAviso';
 import BumpCombo from '../../../components/checkout/BumpCombo';
 import { medidaDoProduto, escadaDaEscola } from '../../../lib/medidasCamisas';
@@ -413,6 +415,31 @@ export default function ProductClient({
     // página só pulava para a vitrine e parecia que a camisa não tinha entrado (Felipe, 22/12/2026).
     if (!irParaPagamento) useCartStore.getState().openCart();
     setTimeout(() => window.location.assign(irParaPagamento ? '/checkout' : '/categoria/todos'), 450);
+  };
+
+  // "Levar as duas" do card do Combo: põe a camisa escolhida no card e a desta página na sacola e
+  // vai para o pagamento. Sem tamanho escolhido aqui, cai no aviso de tamanho e nada entra.
+  const levarCombo = (outra: CartItem) => {
+    if (adicionandoRef.current) return;
+    const pronta =
+      matchedVariant &&
+      currentPrice > 0 &&
+      matchedVariant.stock_status !== 'outofstock' &&
+      (!extractModelFromVariant(matchedVariant) ||
+        extractModelFromVariant(matchedVariant).toLowerCase() === selectedModel.toLowerCase());
+    if (!pronta) {
+      handleAddToCart(true); // mostra o aviso certo (tamanho, esgotado...) e não adiciona nada
+      return;
+    }
+    const jaTem = useCartStore.getState().items.some((i) => i.id === outra.id && i.size === outra.size);
+    if (!jaTem) {
+      addItem(outra);
+      rastrear('AddToCart', {
+        ...dadosItens([{ id: outra.id, quantidade: 1, preco: outra.price }]),
+        content_name: outra.name,
+      });
+    }
+    handleAddToCart(true);
   };
 
   const displayedImage = gallery[activeImage] || '';
@@ -818,6 +845,17 @@ export default function ProductClient({
               <span>⚡</span> {matchedVariant ? 'Comprar agora' : 'Escolha o tamanho'}
             </button>
 
+            {/* Combo 2027 + Clássica logo abaixo do botão, já com as camisas para escolher
+                (Roberto e Felipe, 23/12/2026: "Tem que ter card do combo e já puxar as camisas"). */}
+            {(ehNova({ name: product?.name }) || ehAntiga({ name: product?.name })) && (
+              <ComboCard
+                paginaDe2027={ehNova({ name: product?.name })}
+                tamanhoPreferido={selectedSize}
+                escuro={bk}
+                onLevar={levarCombo}
+              />
+            )}
+
             <button
               disabled={adicionando}
               onClick={() => handleAddToCart(false)}
@@ -836,7 +874,8 @@ export default function ProductClient({
               <BumpCombo
                 itens={[]}
                 modo="produto"
-                paginaDe2027={ehNova({ name: product?.name })}
+                // As Clássicas agora ficam no card do Combo, acima; aqui fica só o perfume.
+                paginaDe2027={false}
                 tamanhoPreferido={selectedSize}
               />
             )}
