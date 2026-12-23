@@ -7,7 +7,7 @@
 // Nada é enviado automaticamente.
 import { config } from './config';
 
-type Init = { method?: string; body?: unknown };
+type Init = { method?: string; body?: unknown; /** Tempo máximo de espera (ms). Sem isso, a Evolution travada derrubava a página do painel em 30 s. */ timeoutMs?: number };
 
 export async function evo<T = unknown>(caminho: string, init: Init = {}): Promise<T> {
   const { url, apiKey } = config.evolution;
@@ -17,6 +17,12 @@ export async function evo<T = unknown>(caminho: string, init: Init = {}): Promis
     headers: { apikey: apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     cache: 'no-store',
+    signal: AbortSignal.timeout(init.timeoutMs ?? 15_000),
+  }).catch((e: Error) => {
+    if (e.name === 'TimeoutError' || e.name === 'AbortError') {
+      throw new Error(`a Evolution não respondeu em ${Math.round((init.timeoutMs ?? 15_000) / 1000)} s (${caminho.split('/').slice(0, 3).join('/')})`);
+    }
+    throw e;
   });
   const texto = await res.text();
   let json: unknown = null;
@@ -50,7 +56,7 @@ export type EstadoEvolution = 'open' | 'connecting' | 'close' | 'inexistente' | 
 /** Situação da conexão: open = conectado; close/connecting = precisa ler o QR Code. */
 export async function estadoConexao(): Promise<{ estado: EstadoEvolution; detalhe?: string }> {
   try {
-    const r = await evo<{ instance?: { state?: string }; state?: string } | null>(`/instance/connectionState/${inst()}`);
+    const r = await evo<{ instance?: { state?: string }; state?: string } | null>(`/instance/connectionState/${inst()}`, { timeoutMs: 8_000 });
     const estado = (r?.instance?.state || r?.state || 'close') as EstadoEvolution;
     return { estado };
   } catch (e) {
@@ -70,7 +76,9 @@ export async function criarInstancia(): Promise<void> {
 
 /** QR Code para conectar o número (imagem em base64, data URL). */
 export async function qrCode(): Promise<{ imagem?: string; codigoPareamento?: string }> {
-  const r = await evo<{ base64?: string; pairingCode?: string; qrcode?: { base64?: string } } | null>(`/instance/connect/${inst()}`);
+  // 22/12: com a sessão caída, o /instance/connect ficou pendurado e a página do QR dava erro
+  // de tempo (30 s) sem mostrar nada. Agora desiste em 12 s e a página oferece gerar de novo.
+  const r = await evo<{ base64?: string; pairingCode?: string; qrcode?: { base64?: string } } | null>(`/instance/connect/${inst()}`, { timeoutMs: 12_000 });
   const b64 = r?.base64 || r?.qrcode?.base64;
   const imagem = b64 && !b64.startsWith('data:') ? `data:image/png;base64,${b64}` : b64;
   return { imagem, codigoPareamento: r?.pairingCode || undefined };
@@ -147,6 +155,18 @@ export async function ultimosDiag(): Promise<RegistroDiag[]> {
 /** Desconecta o número (o celular continua com o WhatsApp normal). */
 export async function desconectar(): Promise<void> {
   await evo(`/instance/logout/${inst()}`, { method: 'DELETE' });
+}
+
+/**
+ * Sessão travada (o QR não sai): encerra a sessão velha na Evolution e reinicia a instância,
+ * para o próximo /instance/connect gerar um QR novo. Não apaga a instância nem o webhook.
+ */
+export async function reiniciarSessao(): Promise<void> {
+  await evo(`/instance/logout/${inst()}`, { method: 'DELETE', timeoutMs: 10_000 }).catch(() => undefined);
+  // Evolution v2: POST; v1: PUT. Tenta os dois; se nenhum existir, o logout já basta.
+  await evo(`/instance/restart/${inst()}`, { method: 'POST', timeoutMs: 10_000 })
+    .catch(() => evo(`/instance/restart/${inst()}`, { method: 'PUT', timeoutMs: 10_000 }))
+    .catch(() => undefined);
 }
 
 /** O número tem WhatsApp? true/false; null se a Evolution não souber responder. */

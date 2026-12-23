@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { responderPeloPainel } from '../../lib/automacao/atendimento';
 import { linkDeAutorizacao } from '../../lib/automacao/bling';
-import { configurarWebhook, criarInstancia, desconectar } from '../../lib/automacao/evolution';
+import { configurarWebhook, criarInstancia, desconectar, reiniciarSessao } from '../../lib/automacao/evolution';
 import { processarPedido } from '../../lib/automacao/pedidos';
 import { adicionarNota, meta, obterPedido, salvarNoPedido, wc } from '../../lib/automacao/woocommerce';
 import { exigirLogin, sairDoPainel, tentarEntrar } from '../../lib/painel/auth';
@@ -296,6 +296,18 @@ export async function desconectarWhatsapp(formData: FormData) {
     voltarWhats((e as Error).message, 'erro');
   }
   voltarWhats('WhatsApp desconectado do painel. O celular continua funcionando normalmente.');
+}
+
+/** QR Code travado: encerra a sessão velha na Evolution e reinicia, para sair um QR novo. */
+export async function gerarQrDeNovo() {
+  await exigirLogin();
+  await auditar('gerarQrDeNovo');
+  try {
+    await reiniciarSessao();
+  } catch (e) {
+    voltarWhats((e as Error).message, 'erro');
+  }
+  voltarWhats('Sessão reiniciada. Se o QR Code não aparecer em alguns segundos, atualize a página.');
 }
 
 // ---------- Alertas no celular ----------
