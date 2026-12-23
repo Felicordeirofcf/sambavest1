@@ -18,6 +18,7 @@ import { podeOtimizar } from '../../lib/imagem';
 import type { OfertaCombo } from '../../app/api/combo-ofertas/route';
 
 const reais = (v: number) => v.toFixed(2).replace('.', ',');
+const OFERECER_CLASSICAS = false;
 const mesmoTamanho = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
 
 type ItemSacola = { id: number | string; name: string; price: number; quantity: number };
@@ -43,7 +44,10 @@ export default function BumpCombo({
   // estar vazia: a vaga é a camisa que a pessoa está prestes a levar.
   const vagas = useMemo(() => vagasCombo(itens), [itens]);
   const noProduto = modo === 'produto';
-  const vagaAntiga = noProduto ? (paginaDe2027 ? 1 : 0) : vagas.antiga;
+  // A oferta das Clássicas saiu do pagamento e da página da camisa (Felipe, 23/12/2026: "esse combo
+  // das antigas pode retirar" e "Tira do pagamento"). Fica só o perfume. A regra de preço do combo
+  // continua em lib/combo.ts: quem montar o par por conta própria ainda paga R$ 199,90.
+  const vagaAntiga = OFERECER_CLASSICAS ? (noProduto ? (paginaDe2027 ? 1 : 0) : vagas.antiga) : 0;
   const vagaPerfume = noProduto ? 1 : vagas.perfume;
   const temVaga = vagaAntiga > 0 || vagaPerfume > 0;
 
