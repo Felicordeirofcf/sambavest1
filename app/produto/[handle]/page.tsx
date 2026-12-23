@@ -6,6 +6,7 @@ import { BF, ofertaDoProduto } from '../../../lib/blackfriday';
 import { faseBF } from '../../../lib/blackfridayPeriodo';
 import { config } from '../../../lib/automacao/config';
 import { precoVitrine } from '../../../lib/combo';
+import { avaliacoesDoWoo, textoVendidas, notaMedia } from '../../../lib/provaSocial';
 
 // Página guardada em cache (ISR): o cliente recebe a página pronta na hora e ela é refeita em
 // segundo plano no máximo a cada 2 min. Preço e estoque são conferidos de novo na sacola e no checkout.
@@ -64,7 +65,18 @@ const buscarProduto = cache(async (handleOrId: string): Promise<any | null> => {
     }
     variations = variations.filter((v) => v.status === undefined || v.status === 'publish');
   }
-  return { product, variations };
+
+  // Avaliações aprovadas (prova social de verdade; sem avaliação, a seção não aparece)
+  let reviews: any[] = [];
+  if (Number(product.rating_count || 0) > 0) {
+    try {
+      const res = await fetch(`${wcUrl}/wp-json/wc/v3/products/reviews?product=${product.id}&status=approved&per_page=6`, opcoes);
+      if (res.ok) reviews = await res.json();
+    } catch (err) {
+      console.error('⚠️ Aviso: Falha ao carregar avaliações.', err);
+    }
+  }
+  return { product, variations, reviews };
 });
 
 const semHtml = (t: string) => (t || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
@@ -105,7 +117,7 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
     console.error('❌ Erro fatal ao carregar produto:', error);
   }
   if (!dados) notFound();
-  const { product, variations } = dados;
+  const { product, variations, reviews } = dados;
 
   // Camisa da Black durante a campanha: tema escuro (igual à página da Black) e fotos na ordem certa
   const black = faseBF() === 'durante' ? await ofertaDoProduto(product).catch(() => null) : null;
@@ -140,6 +152,11 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
       return todas.length ? todas : [''];
     })(),
     image: baseImages[0] || '',
+    // Prova social: só números reais do WooCommerce (lib/provaSocial.ts)
+    vendidas: textoVendidas(product.total_sales),
+    nota: notaMedia(product.average_rating, product.rating_count),
+    quantidadeAvaliacoes: Number(product.rating_count || 0),
+    avaliacoes: avaliacoesDoWoo(reviews),
     categories: product.categories ? product.categories.map((cat: any) => cat.slug) : [],
     attributes: product.attributes
       ? product.attributes.map((attr: any) => ({ id: attr.id, name: attr.name, options: attr.options }))
@@ -202,6 +219,15 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
       availability: emEstoque ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       url: `${SITE}/produto/${product.slug}`,
     },
+    ...(productFormatado.nota
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: Number(product.average_rating).toFixed(1),
+            reviewCount: productFormatado.quantidadeAvaliacoes,
+          },
+        }
+      : {}),
   };
 
   return (

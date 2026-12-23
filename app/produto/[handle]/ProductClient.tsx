@@ -437,7 +437,15 @@ export default function ProductClient({
             className="flex w-full items-center justify-between rounded-xl bg-[#C9A227] px-4 py-3 text-sm font-extrabold uppercase tracking-wider text-[#0B1B34]"
           >
             <span>{matchedVariant ? '⚡ Comprar agora' : 'Escolher tamanho'}</span>
-            <span>{currentPrice.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+            <span>
+              {pctPix > 0 ? (
+                <>
+                  {precoPix.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} <span className="text-[10px] font-bold normal-case">no Pix</span>
+                </>
+              ) : (
+                currentPrice.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+              )}
+            </span>
           </button>
         </div>
       )}
@@ -603,9 +611,50 @@ export default function ProductClient({
             <h1 className={`font-heading text-2xl md:text-3xl font-extrabold uppercase tracking-widest mb-2 ${T.titulo}`}>
               {product?.name}
             </h1>
+            {/* Prova social com números reais do WooCommerce (lib/provaSocial.ts). Diagnóstico de
+                23/12/2026: a página não tinha nenhum sinal de que outras pessoas já compraram. */}
+            {(product?.nota || product?.vendidas) && (
+              <div className={`mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold ${bk ? 'text-white/80' : 'text-gray-700'}`}>
+                {product?.nota && (
+                  <a href="#avaliacoes" className="inline-flex items-center gap-1 hover:underline">
+                    <span className="text-[#C9A227]" aria-hidden>★★★★★</span>
+                    <span>{product.nota}</span>
+                    <span className={bk ? 'text-white/50' : 'text-gray-500'}>
+                      ({product.quantidadeAvaliacoes} {product.quantidadeAvaliacoes === 1 ? 'avaliação' : 'avaliações'})
+                    </span>
+                  </a>
+                )}
+                {product?.vendidas && (
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 ${bk ? 'bg-white/10' : 'bg-amber-50 text-amber-900 border border-amber-200/70'}`}>
+                    🔥 {product.vendidas}
+                  </span>
+                )}
+              </div>
+            )}
 
             <div className="mb-6">
-              <div className="flex flex-wrap items-end gap-3">
+              {/* Loja normal com desconto no Pix: o número grande é o do Pix (é o que a maioria paga)
+                  e o do cartão vem logo abaixo. Diagnóstico de 23/12/2026. */}
+              {!bk && pctPix > 0 && (
+                <div>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <span className={`text-3xl font-black tracking-tight ${T.preco}`}>
+                      R$ {precoPix.toFixed(2).replace('.', ',')}
+                    </span>
+                    <span className="mb-1 text-sm font-extrabold text-emerald-700">no Pix</span>
+                    <span className="mb-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-black text-emerald-900">
+                      {Math.round(pctPix * 100)}% OFF
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-gray-600">
+                    ou <b className="font-bold text-gray-800">R$ {Number(currentPrice || 0).toFixed(2).replace('.', ',')}</b> no cartão
+                    {precoCheio > Number(currentPrice) && (
+                      <span className="ml-2 text-gray-400 line-through">R$ {precoCheio.toFixed(2).replace('.', ',')}</span>
+                    )}
+                  </p>
+                </div>
+              )}
+              <div className={`flex flex-wrap items-end gap-3 ${!bk && pctPix > 0 ? 'hidden' : ''}`}>
                 <span className={`font-black ${bk ? 'text-5xl tracking-tight' : 'text-2xl'} ${T.preco}`}>
                   R$ {Number(currentPrice || 0).toFixed(2).replace('.', ',')}
                 </span>
@@ -626,7 +675,7 @@ export default function ProductClient({
                 </p>
               )}
 
-              {pctPix > 0 && <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/60 shadow-2xs">
+              {bk && pctPix > 0 && <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/60 shadow-2xs">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                 <span className="text-xs font-bold tracking-wide text-emerald-700">
                   R$ {precoPix.toFixed(2).replace('.', ',')} <span className="font-extrabold text-emerald-800">no Pix</span> <span className="text-[10px] bg-emerald-200/70 text-emerald-900 px-1.5 py-0.2 rounded font-black">{Math.round(pctPix * 100)}% OFF</span>
@@ -819,8 +868,37 @@ export default function ProductClient({
             {/* A descrição vinha entre o preço e a escolha de tamanho e empurrava o botão de comprar
                 para fora da tela no celular: 1.521 viram o produto e só 106 foram à sacola. Agora ela
                 fica depois da compra, para quem quiser ler. */}
+            {!bk && (
+              <p className="-mt-4 mb-6 text-center text-[11px] text-gray-500">
+                Loja do Rio de Janeiro · Samba Vest Comércio Ltda · CNPJ 54.923.089/0001-97
+              </p>
+            )}
+
             {product?.short_description && (
               <div className={`text-sm mb-6 font-light ${T.texto}`} dangerouslySetInnerHTML={{ __html: product.short_description }} />
+            )}
+
+            {Array.isArray(product?.avaliacoes) && product.avaliacoes.length > 0 && (
+              <section id="avaliacoes" className="mb-6 scroll-mt-28">
+                <h2 className={`mb-3 text-sm font-extrabold uppercase tracking-widest ${T.titulo}`}>
+                  O que diz quem comprou {product?.nota && <span className="text-[#C9A227]">★ {product.nota}</span>}
+                </h2>
+                <ul className="space-y-3">
+                  {product.avaliacoes.map((a: { id: number; nome: string; nota: number; texto: string; compraConfirmada: boolean }) => (
+                    <li key={a.id} className={`rounded-xl border p-3 text-sm ${bk ? 'border-white/15 bg-white/5' : 'border-gray-200 bg-white'}`}>
+                      <div className="mb-1 flex items-center gap-2 text-xs">
+                        <span className="text-[#C9A227]" aria-label={`${a.nota} de 5 estrelas`}>
+                          {'★'.repeat(a.nota)}
+                          <span className="opacity-30">{'★'.repeat(5 - a.nota)}</span>
+                        </span>
+                        <b className="font-bold">{a.nome}</b>
+                        {a.compraConfirmada && <span className="text-emerald-700">· compra confirmada</span>}
+                      </div>
+                      <p className={bk ? 'text-white/85' : 'text-gray-700'}>{a.texto}</p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
 
             <div id="calcular-frete" className={`mt-2 scroll-mt-28 ${T.frete}`}>
