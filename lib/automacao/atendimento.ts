@@ -288,6 +288,8 @@ export type ResultadoMensagem = {
   intencao?: string;
   respondeu?: boolean;
   humano?: boolean;
+  /** Por que a IA passou para uma pessoa ou ficou calada (vai para o log do webhook). */
+  motivo?: string;
   alertas?: string[];
   erro?: string;
 };
@@ -345,6 +347,7 @@ async function atenderComIA(
     });
     if (ia.humano) {
       res.humano = true;
+      if (ia.motivoHumano) res.motivo = String(ia.motivoHumano).slice(0, 200);
       if (!ia.texto) {
         conversa = await alterarConversa(numero, (c) => {
           c.humanoAte = Date.now() + r.silencioHoras * 3_600_000;
