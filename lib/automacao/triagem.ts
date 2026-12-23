@@ -3,7 +3,9 @@
 //  1) Veio de anúncio (clique no botão do WhatsApp do anúncio)  -> responde.
 //  2) Tem sinal de golpe/robô (link, menu automático, "parceria", "empréstimo"...) -> não responde, vai para uma pessoa.
 //  3) Fala de compra (camisa, tamanho, preço, frete, escola...) ou é um "oi/bom dia" curto -> responde.
-//  4) O resto -> não responde, vai para uma pessoa.
+//  4) O resto -> responde também. 23/12: dois clientes de verdade ficaram sem resposta por
+//     escreverem algo fora da lista de palavras de compra. A IA ainda pode ficar calada
+//     sozinha (nao_responder) se perceber que é robô, e o limite por hora segura loop.
 // Depois da primeira resposta, a própria IA ainda pode calar (semResposta) se perceber que é robô,
 // e o limite por hora em `excedeuLimiteRobo` corta conversa em loop com outro robô.
 
@@ -39,7 +41,7 @@ export function triagemContatoNovo(texto: string, veioDeAnuncio: boolean): Triag
   for (const re of SINAIS_ROBO_OU_GOLPE) if (re.test(t)) return { responder: false, motivo: 'sinal de golpe, propaganda ou robô' };
   for (const re of SINAIS_COMPRA) if (re.test(t)) return { responder: true, motivo: 'fala de compra' };
   if (t.length <= 40 && SAUDACAO_CURTA.test(t)) return { responder: true, motivo: 'saudação curta' };
-  return { responder: false, motivo: 'contato novo sem sinal de compra' };
+  return { responder: true, motivo: 'contato novo sem sinal de golpe (a IA decide)' };
 }
 
 /** A mensagem chegou pelo botão de WhatsApp de um anúncio (Click to WhatsApp). */
