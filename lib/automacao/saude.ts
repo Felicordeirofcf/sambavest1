@@ -6,6 +6,7 @@
 import { alertarCelular } from './alertas';
 import { config, integracoes } from './config';
 import { kvGet, kvSet } from './kv';
+import { horaDeAvisarBancoParado } from './kvLogica';
 import { wc } from './woocommerce';
 
 export type Checagem = { nome: string; ok: boolean; ms: number; detalhe: string };
@@ -63,8 +64,17 @@ export async function ultimaSaude(): Promise<{ em: number; checks: Checagem[] } 
 /** Rotina do cron: testa e alerta na 2ª falha seguida e quando volta. */
 export async function rotinaSaude(alertar: boolean): Promise<{ falhando: string[] }> {
   const checks = await verificarSaude();
-  const estado = (await kvGet<Estado>(CHAVE_ESTADO).catch(() => null)) || {};
   const agora = Date.now();
+  let estado: Estado;
+  try {
+    estado = (await kvGet<Estado>(CHAVE_ESTADO)) || {};
+  } catch (e) {
+    // Banco parado: a contagem de falhas também mora nele, então o aviso normal nunca sairia
+    if (alertar && horaDeAvisarBancoParado(agora)) {
+      await alertarCelular(`🔴 O banco de dados do painel parou\n${(e as Error).message.slice(0, 200)}\nA IA do WhatsApp, os avisos e as automações ficam parados até ele voltar.`);
+    }
+    estado = {};
+  }
   for (const c of checks) {
     // "não configurado" não é queda: não alerta
     if (/não configurado/.test(c.detalhe)) continue;

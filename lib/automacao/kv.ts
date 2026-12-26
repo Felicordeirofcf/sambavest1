@@ -3,6 +3,7 @@
 // Usa Upstash Redis via REST quando configurado; senão cai para memória local,
 // que só serve para testes (na Vercel cada execução pode ter memória separada).
 import { config, integracoes, modoTeste } from './config';
+import { lerEmLotes, motivoDoErro } from './kvLogica';
 
 /** No ambiente de testes toda chave ganha "teste:", para nunca ler nem gravar dado da produção. */
 export function chaveReal(chave: string): string {
@@ -22,7 +23,7 @@ async function redis(comando: (string | number)[]): Promise<unknown> {
     cache: 'no-store',
   });
   const json = (await res.json()) as { result?: unknown; error?: string };
-  if (!res.ok || json.error) throw new Error(`KV: ${json.error || res.status}`);
+  if (!res.ok || json.error) throw new Error(`KV: ${motivoDoErro(json.error || String(res.status))}`);
   return json.result;
 }
 
@@ -35,7 +36,7 @@ export async function kvGetCacheado<T>(chave: string, segundos = 60): Promise<T 
     next: { revalidate: segundos },
   });
   const json = (await res.json()) as { result?: unknown; error?: string };
-  if (!res.ok || json.error) throw new Error(`KV: ${json.error || res.status}`);
+  if (!res.ok || json.error) throw new Error(`KV: ${motivoDoErro(json.error || String(res.status))}`);
   return typeof json.result === 'string' ? (JSON.parse(json.result) as T) : null;
 }
 
@@ -73,6 +74,11 @@ export async function kvMGet<T>(chaves: string[]): Promise<(T | null)[]> {
   return Promise.all(chaves.map((c) => kvGet<T>(c)));
 }
 
+/** Muitas chaves em lotes de MGET (1 comando por lote, em vez de 1 por chave). Ver lerEmLotes. */
+export function kvMGetEmLotes<T>(chaves: string[], opcoes: { lote?: number; tolerante?: boolean } = {}): Promise<(T | null)[]> {
+  return lerEmLotes<T>(chaves, opcoes.lote ?? 50, (lote) => kvMGet<T>(lote), opcoes.tolerante);
+}
+
 export async function kvSet(chave: string, valor: unknown, segundos?: number): Promise<void> {
   const texto = JSON.stringify(valor);
   if (integracoes.kv()) {
@@ -101,6 +107,15 @@ export async function adquirirTrava(chave: string, segundos: number): Promise<bo
   if (atual && (!atual.expiraEm || atual.expiraEm > Date.now())) return false;
   memoria.set(kt, { valor: '1', expiraEm: Date.now() + segundos * 1000 });
   return true;
+}
+
+/**
+ * Quais destas travas já existem. Só lê: serve para pular de uma vez o que já foi feito, sem gastar
+ * uma gravação por item. Quem decide continua sendo adquirirTrava (atômica), chamada para o resto.
+ */
+export async function travasExistentes(chaves: string[]): Promise<Set<string>> {
+  const valores = await kvMGetEmLotes<unknown>(chaves.map((c) => `trava:${c}`), { lote: 100 });
+  return new Set(chaves.filter((_, i) => valores[i] !== null));
 }
 
 export async function liberarTrava(chave: string): Promise<void> {

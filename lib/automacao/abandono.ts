@@ -4,7 +4,7 @@
 // da lista pelo link do e-mail. Ao finalizar a compra, o carrinho é marcado como recuperado.
 import crypto from 'node:crypto';
 import { config, integracoes } from './config';
-import { adquirirTrava, kvGet, kvSet, kvZAdd, kvZRevRange } from './kv';
+import { adquirirTrava, kvGet, kvMGetEmLotes, kvSet, kvZAdd, kvZRevRange } from './kv';
 import { enviarEmail, escapar } from './notificacoes';
 
 const VALIDADE_S = 4 * 86_400;
@@ -114,7 +114,7 @@ export async function sairDaLista(id: string): Promise<boolean> {
 /** Carrinhos das últimas `horas` horas (para o painel). */
 export async function listarAbandonos(horas = 72): Promise<Abandono[]> {
   const ids = await kvZRevRange(INDICE, 0, 199).catch(() => [] as string[]);
-  const lista = await Promise.all(ids.map((id) => kvGet<Abandono>(chave(id)).catch(() => null)));
+  const lista = await kvMGetEmLotes<Abandono>(ids.map(chave), { tolerante: true });
   const limite = Date.now() - horas * 3_600_000;
   return lista.filter((a): a is Abandono => Boolean(a) && a!.atualizadoEm >= limite);
 }

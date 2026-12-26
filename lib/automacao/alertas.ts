@@ -9,7 +9,7 @@
 import { telefoneWhatsapp } from './whatsapp';
 import { config, integracoes } from './config';
 import { enviarTextoEvolution } from './evolution';
-import { adquirirTrava, kvGet, kvSet } from './kv';
+import { adquirirTrava, kvGet, kvSet, travasExistentes } from './kv';
 import { registrarExecucao } from './monitor';
 import { listarPedidos, WcPedido } from './woocommerce';
 
@@ -111,8 +111,11 @@ export async function alertarCelular(texto: string, opcoes: { chave?: string; tt
   if (!alertasLigados()) return [];
   try {
     if (opcoes.chave && !(await adquirirTrava(`alerta:${opcoes.chave}`, opcoes.ttlS ?? 3 * 86_400))) return [];
-  } catch {
-    // sem KV: segue (no máximo repete)
+  } catch (e) {
+    // Sem banco não dá para saber se este alerta já saiu: segura, em vez de repetir a cada rodada.
+    // A trava não foi gravada, então ele sai na primeira rodada depois que o banco voltar.
+    console.error('[alertas] segurado (sem banco)', opcoes.chave, (e as Error).message);
+    return [];
   }
   const canais: string[] = [];
   const erros: string[] = [];
@@ -249,12 +252,15 @@ export async function rotinaAlertas(prazo: number): Promise<ResultadoAlertas> {
       const linhas = (await estoque()).filter(
         (l) => l.gerencia && typeof l.quantidade === 'number' && l.quantidade < config.alertas.estoqueMinimo && (!idsBF || idsBF.has(l.produtoId))
       );
-      for (const l of linhas) {
+      const chaveEstoque = (l: (typeof linhas)[number]) => `estoque:${l.variacaoId || l.produtoId}:${l.quantidade}`;
+      // Quase todos já foram avisados: uma leitura só separa os novos
+      const jaAvisados = await travasExistentes(linhas.map((l) => `alerta:${chaveEstoque(l)}`));
+      for (const l of linhas.filter((x) => !jaAvisados.has(`alerta:${chaveEstoque(x)}`))) {
         const q = l.quantidade as number;
         // Avisa de novo quando o número muda (2 → 1 → 0)
         const enviados = await alertarCelular(
           q <= 0 ? `🚫 Esgotou: ${l.produto} · ${l.variacao}` : `📦 Estoque acabando: ${l.produto} · ${l.variacao} · restam ${q}`,
-          { chave: `estoque:${l.variacaoId || l.produtoId}:${q}`, ttlS: 7 * 86_400 }
+          { chave: chaveEstoque(l), ttlS: 7 * 86_400 }
         );
         if (enviados.length) r.estoque++;
       }
@@ -448,7 +454,7 @@ export async function rotinaMelhorias(enviar: boolean, forcar = false): Promise<
   // Cada sugestão vai para o celular no máximo 1 vez por dia, todas numa mensagem só
   const hoje = diaLocal();
   const novas = [];
-  for (const m of lista) if (await adquirirTrava(`alerta:melhoria:${m.id}:${hoje}`, 2 * 86_400).catch(() => true)) novas.push(m);
+  for (const m of lista) if (await adquirirTrava(`alerta:melhoria:${m.id}:${hoje}`, 2 * 86_400).catch(() => false)) novas.push(m);
   if (!novas.length) return 0;
   const icone = { erro: '🔴', atencao: '🟡', ok: '🟢' } as const;
   await alertarCelular(

@@ -1,5 +1,6 @@
 // Peças visuais do Growth (Central de comando, rotina, metas e aprovações).
 import type { ReactNode } from 'react';
+import { agruparFalhas } from '../../lib/automacao/kvLogica';
 import type { Progresso } from '../../lib/growth/metasLogica';
 
 export function Titulo({ titulo, sub, acao }: { titulo: string; sub?: ReactNode; acao?: ReactNode }) {
@@ -53,8 +54,8 @@ export function SeloPrioridade({ p }: { p: keyof typeof COR_PRIORIDADE }) {
 export function Falhas({ falhas }: { falhas: string[] }) {
   if (!falhas.length) return null;
   return (
-    <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-      Não consegui ler agora: {falhas.join(', ')}. O resto da tela usa o que deu para ler; nenhum número foi inventado.
+    <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 break-words text-xs text-amber-900">
+      Não consegui ler agora: {agruparFalhas(falhas)}. O resto da tela usa o que deu para ler; nenhum número foi inventado.
     </p>
   );
 }
