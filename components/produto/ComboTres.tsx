@@ -12,7 +12,7 @@
 // na sacola e no servidor.
 import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
-import { PRECO_ESCADA_3 } from '../../lib/combo';
+import { PRECO_ESCADA_3, precoPixCombo3 } from '../../lib/combo';
 import { descontoPixAtual } from '../../lib/pix';
 import { podeOtimizar } from '../../lib/imagem';
 import { useCartStore, type CartItem } from '../../store/cartStore';
@@ -137,7 +137,7 @@ export default function ComboTres({
           <p className="text-[11px] font-black uppercase tracking-widest">Combo 3 camisas 2027</p>
           <p className="text-2xl font-black leading-tight md:text-3xl">As 3 por R$ {reais(PRECO_ESCADA_3)}</p>
           <p className="text-xs font-bold">
-            R$ {reais(PRECO_ESCADA_3 / 3)} cada{pix > 0 && <> · no Pix R$ {reais(PRECO_ESCADA_3 * (1 - pix))}</>}
+            R$ {reais(PRECO_ESCADA_3 / 3)} cada{pix > 0 && <> · no Pix R$ {reais(precoPixCombo3(pix))}</>}
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-[#0B1B34] px-3 py-1 text-[10px] font-black uppercase tracking-widest text-[#F4A024]">

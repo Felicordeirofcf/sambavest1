@@ -26,7 +26,7 @@ export const PRECO_COMBO_ANTIGA = Math.round((PRECO_COMBO_PAR - PRECO_CAMISA) * 
 export const PRECO_COMBO_PERFUME = 44.9;
 
 // Escada das camisas atuais (Felipe, 22/12/2026): 1 por R$ 149,90, 2 por R$ 249,90 e
-// 3 por R$ 329,90, com o Pix 10% valendo em cima ("R$ 329,90 com Pix 10%"). "Atuais" sao as
+// 3 por R$ 329,90. Pix: 10% em 1 e 2 camisas; no trio, 5% desde 27/12/2026 (DESCONTO_PIX_COMBO_3). "Atuais" sao as
 // camisas de enredo 2027 e a Retro 80 ("Entra na escada"). As Classicas (enredos antigos)
 // continuam no combo 2027 + Classica e nao entram na escada.
 // No ar desde 22/12/2026 (Felipe: "Publicar agora"; antes estava marcada para 26/12).
@@ -35,6 +35,17 @@ export const PRECO_COMBO_PERFUME = 44.9;
 export const PRECO_ESCADA_2 = 249.9;
 /** Tres camisas atuais. */
 export const PRECO_ESCADA_3 = 329.9;
+/**
+ * Pix do Combo 3 camisas (o degrau de 3 da escada): 5% em vez de 10% (Felipe, 27/12/2026: "Baixar
+ * para 5%"). Vale so nos trios; a camisa avulsa e o par de R$ 249,90 seguem com o Pix normal.
+ * 329,90 com 5% = R$ 313,40.
+ */
+export const DESCONTO_PIX_COMBO_3 = 0.05;
+
+/** O Pix normal (igual a DESCONTO_PIX_PADRAO de lib/pix.ts; repetido aqui porque os testes importam
+ * este arquivo direto, sem o Next). */
+const DESCONTO_PIX_PADRAO = 0.1;
+
 /** Inicio da escada, horario de Sao Paulo. Troca por NEXT_PUBLIC_ESCADA_INICIO sem deploy de codigo. */
 export const INICIO_ESCADA = '2026-12-22T00:00:00-03:00';
 
@@ -123,6 +134,12 @@ export type LinhaCombo = {
   preco: number;
   /** Valor exato das `unidades` (antes do Pix), quando nao e preco x unidades (escada). */
   total?: number;
+  /**
+   * Parte do desconto do Pix que vale nessas unidades (1 = o Pix inteiro). So a escada usa: nos
+   * trios o Pix e 5% (DESCONTO_PIX_COMBO_3), entao a linha recebe a media ponderada entre os trios
+   * e a sobra. Use sempre fatorPixCombo().
+   */
+  fatorPix?: number;
   /** De onde vem o abatimento, para o rotulo do resumo. */
   tipo?: 'classica' | 'perfume' | 'escada';
 };
@@ -130,6 +147,27 @@ export type LinhaCombo = {
 /** Valor cobrado pelas unidades de combo de uma linha, antes do Pix. Use sempre esta funcao. */
 export function valorCombo(linha: LinhaCombo): number {
   return typeof linha.total === 'number' ? linha.total : linha.preco * linha.unidades;
+}
+
+/** Fator do Pix nas unidades de combo de uma linha (1 quando a linha nao tem regra propria). */
+export function fatorPixCombo(linha: LinhaCombo): number {
+  return typeof linha.fatorPix === 'number' ? linha.fatorPix : 1;
+}
+
+/**
+ * Fator do Pix para N camisas na escada: os trios (R$ 329,90 cada) tem Pix de 5% e a sobra (1 ou 2
+ * camisas) o Pix normal. Devolve a media ponderada pelo valor, para multiplicar o Pix normal.
+ */
+export function fatorPixEscada(n: number): number {
+  const valor = precoEscada(n);
+  if (!(valor > 0)) return 1;
+  const trios = Math.floor(n / 3) * PRECO_ESCADA_3;
+  return (trios * (DESCONTO_PIX_COMBO_3 / DESCONTO_PIX_PADRAO) + (valor - trios)) / valor;
+}
+
+/** Pix do Combo 3 camisas para mostrar nas vitrines (R$ 313,40). 0% de Pix (Black Friday) devolve o cheio. */
+export function precoPixCombo3(descontoPix: number): number {
+  return descontoPix > 0 ? r2(PRECO_ESCADA_3 * (1 - descontoPix * (DESCONTO_PIX_COMBO_3 / DESCONTO_PIX_PADRAO))) : PRECO_ESCADA_3;
 }
 
 export type OpcoesCombo = {
@@ -194,13 +232,14 @@ export function calcularCombo(itens: ItemCombo[], opcoes: OpcoesCombo = {}): Lin
     // Trava: a escada so vale quando sai mais barata que as camisas no preco delas.
     if (n >= 2 && valor < cheio - 0.004) {
       let restante = valor;
+      const fatorPix = fatorPixEscada(n);
       const indices = naEscada.map((u, i) => (u > 0 ? i : -1)).filter((i) => i >= 0);
       indices.forEach((i, k) => {
         const unidades = naEscada[i];
         const parte =
           k === indices.length - 1 ? r2(restante) : r2((valor * unidades * itens[i].price) / cheio);
         restante = r2(restante - parte);
-        linhas[i] = { unidades, preco: r2(parte / unidades), total: parte, tipo: 'escada' };
+        linhas[i] = { unidades, preco: r2(parte / unidades), total: parte, tipo: 'escada', fatorPix };
       });
     }
   }

@@ -10,7 +10,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { podeOtimizar } from '../../lib/imagem';
 import { descontoPixItem } from '../../lib/pix';
-import { calcularCombo, valorCombo, PRECO_COMBO_PERFUME } from '../../lib/combo';
+import { calcularCombo, valorCombo, fatorPixCombo, PRECO_COMBO_PERFUME } from '../../lib/combo';
 import BumpCombo from '../../components/checkout/BumpCombo';
 import EscadaAviso from '../../components/checkout/EscadaAviso';
 import { marcarEtapa, origemAtual } from '../../components/analytics/Etapa';
@@ -302,7 +302,7 @@ export default function CheckoutPage() {
     ? activeItems.reduce(
         (acc: number, item: any, i: number) =>
           acc +
-          (item.price * (item.quantity - combos[i].unidades) + valorCombo(combos[i])) *
+          (item.price * (item.quantity - combos[i].unidades) + valorCombo(combos[i]) * fatorPixCombo(combos[i])) *
             descontoPixItem({ name: item.name }),
         0
       )
@@ -312,7 +312,10 @@ export default function CheckoutPage() {
   const basePix = subtotal - descontoCombo;
   const pctPix = basePix > 0 ? descontoPix / basePix : 0;
   // true quando todos os itens da sacola tem o mesmo desconto (nenhum de fora)
+  // e o percentual fecha num número inteiro: o Combo 3 camisas tem Pix de 5% e, misturado com
+  // camisas de 10%, a média (6,6%...) confundiria; aí o resumo mostra só "Desconto Pix".
   const descontoUniforme =
+    Math.abs(pctPix * 100 - Math.round(pctPix * 100)) < 0.05 &&
     activeItems.length > 0 &&
     activeItems.every((i: any) => descontoPixItem({ name: i.name }) === descontoPixItem({ name: activeItems[0].name }));
   const subtotalComDesconto = subtotal - descontoCombo - descontoPix;

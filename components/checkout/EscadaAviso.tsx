@@ -7,7 +7,7 @@
 // - checkout: "leve mais uma por R$ X" conforme o que já está na sacola.
 import { useMemo, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { PRECO_CAMISA, PRECO_ESCADA_2, PRECO_ESCADA_3, escadaAtiva, precoEscada as precoEscadaAtual, proximoDegrau } from '../../lib/combo';
+import { PRECO_CAMISA, PRECO_ESCADA_2, PRECO_ESCADA_3, escadaAtiva, precoEscada as precoEscadaAtual, proximoDegrau, precoPixCombo3 } from '../../lib/combo';
 import { descontoPixAtual } from '../../lib/pix';
 
 const reais = (v: number) => v.toFixed(2).replace('.', ',');
@@ -47,7 +47,7 @@ export default function EscadaAviso({
           <div>
             <p className="text-[11px] font-black uppercase tracking-widest">Leve 3 e economize R$ {reais(economia3)}</p>
             <p className="text-2xl font-black leading-tight">3 camisas por R$ {reais(PRECO_ESCADA_3)}</p>
-            <p className="text-xs font-bold">R$ {reais(PRECO_ESCADA_3 / 3)} cada{pix > 0 && <> · no Pix R$ {reais(PRECO_ESCADA_3 * (1 - pix))}</>}</p>
+            <p className="text-xs font-bold">R$ {reais(PRECO_ESCADA_3 / 3)} cada{pix > 0 && <> · no Pix R$ {reais(precoPixCombo3(pix))}</>}</p>
           </div>
           <span className="shrink-0 rounded-full bg-[#0B1B34] px-3 py-1 text-[10px] font-black uppercase tracking-widest text-[#F4A024]">
             Melhor preço
