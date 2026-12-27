@@ -31,7 +31,10 @@ export async function POST(request: Request) {
   const itens: Record<string, { preco: number; precoCheio: number; disponivel: boolean }> = {};
   await Promise.all(
     ids.map(async (id) => {
-      const res = await fetch(`${wcUrl}/wp-json/wc/v3/products/${id}`, { headers: { Authorization: auth }, next: { revalidate: 30 } });
+      // Sem cache: com revalidate a 1ª consulta devolvia um preço velho guardado (a Viradouro 2027
+      // aparecia a R$ 99 em 27/12/2026, dias depois da troca para R$ 149,90). O servidor do checkout
+      // também busca sem cache, então tela e cobrança batem.
+      const res = await fetch(`${wcUrl}/wp-json/wc/v3/products/${id}`, { headers: { Authorization: auth }, cache: 'no-store' });
       if (res.status === 404) {
         itens[id] = { preco: 0, precoCheio: 0, disponivel: false };
         return;
