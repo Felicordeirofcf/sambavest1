@@ -298,13 +298,17 @@ export default function CheckoutPage() {
   // A sacola não guarda SKU, então aqui casa pelo nome; quem cobra de verdade é o servidor,
   // que usa o SKU e é a fonte da verdade.
   const isPixSelected = paymentMethod === 'appmax_pix';
+  // Arredonda linha a linha, igual ao servidor (/api/checkout): sem isso o Combo 3 camisas
+  // aparecia R$ 313,41 na tela e o servidor cobrava R$ 313,40.
+  const c2 = (v: number) => Math.round(v * 100) / 100;
   const descontoPix = isPixSelected
-    ? activeItems.reduce(
-        (acc: number, item: any, i: number) =>
-          acc +
-          (item.price * (item.quantity - combos[i].unidades) + valorCombo(combos[i]) * fatorPixCombo(combos[i])) *
-            descontoPixItem({ name: item.name }),
-        0
+    ? c2(
+        activeItems.reduce((acc: number, item: any, i: number) => {
+          const d = descontoPixItem({ name: item.name });
+          const noCombo = valorCombo(combos[i]);
+          const fora = item.price * (item.quantity - combos[i].unidades);
+          return acc + noCombo + fora - c2(noCombo * (1 - d * fatorPixCombo(combos[i]))) - c2(fora * (1 - d));
+        }, 0)
       )
     : 0;
 
