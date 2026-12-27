@@ -260,8 +260,13 @@ export async function decidirSugestao(id: string, acao: Decisao['acao'] | 'desfa
 /**
  * 1x por dia: a partir das 9h, se ainda não houver análise feita hoje (automática ou pelo botão),
  * roda e manda o resumo para o celular. Assim o custo fica em ~1 análise por dia.
+ * Desligada em 27/12/2026 (Felipe: economia, anúncios parados). Religa com ANUNCIOS_ANALISE_DIARIA=true
+ * na Vercel. O botão do painel e ?forcar=1 continuam funcionando.
  */
+export const analiseDiariaLigada = () => process.env.ANUNCIOS_ANALISE_DIARIA === 'true';
+
 export async function rotinaAnaliseAnuncios(forcar = false): Promise<string> {
+  if (!forcar && !analiseDiariaLigada()) return 'desligada (ANUNCIOS_ANALISE_DIARIA)';
   if (!iaAnunciosDisponivel()) return 'sem ANTHROPIC_API_KEY';
   const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false }));
   const ultima = await lerAnaliseAnuncios();
