@@ -112,7 +112,16 @@ export async function gerarPix(id: number, chave: string): Promise<DadosPix> {
   }
 
   // Só uma geração por vez: dois cliques ou duas abas não criam dois Pix na AppMax
-  if (!(await adquirirTrava(`pix:${id}`, 60))) {
+  let pegou: boolean;
+  try {
+    pegou = await adquirirTrava(`pix:${id}`, 60);
+  } catch (e) {
+    // Sem a trava não geramos aqui (poderia sair Pix em dobro). A tela recebe o endereço do plano B e
+    // abre a página de pagamento do WordPress, em vez de deixar o cliente parado.
+    console.error('[pix] sem banco para a trava:', (e as Error).message);
+    return { ...atual, ok: false, motivo: 'geração no site indisponível agora' };
+  }
+  if (!pegou) {
     for (let i = 0; i < 12; i++) {
       await new Promise((r) => setTimeout(r, 2000));
       const p = await obterPedido(id).catch(() => null);
@@ -168,6 +177,7 @@ export async function gerarPix(id: number, chave: string): Promise<DadosPix> {
     await registrarFalha('pix-erro', msg);
     return { ...atual, ok: false, motivo: msg };
   } finally {
-    await liberarTrava(`pix:${id}`);
+    // O Pix já foi gerado ou não: falhar ao soltar a trava (ela vence em 60 s) não pode virar erro na tela
+    await liberarTrava(`pix:${id}`).catch(() => undefined);
   }
 }

@@ -4,7 +4,7 @@
 //   wa:conversas          → lista ordenada pelo horário da última mensagem (para o painel)
 import { chaveTelefone } from './whatsapp';
 import { sincronizarCrm } from '../painel/crm';
-import { adquirirTrava, kvGet, kvSet, kvZAdd, kvZRemAbaixoDe, kvZRevRange, liberarTrava } from './kv';
+import { adquirirTrava, kvGet, kvMGetEmLotes, kvSet, kvZAdd, kvZRemAbaixoDe, kvZRevRange, liberarTrava } from './kv';
 
 export type Autor = 'cliente' | 'robo' | 'loja' | 'aviso';
 
@@ -93,8 +93,9 @@ export async function atualizarStatus(numero: string, id: string, status: string
 }
 
 export async function listarConversas(limite = 50): Promise<Conversa[]> {
-  await kvZRemAbaixoDe(INDICE, Date.now() - VALIDADE_S * 1000);
   const ids = await kvZRevRange(INDICE, 0, limite - 1);
-  const conversas = await Promise.all(ids.map((i) => kvGet<Conversa>(`wa:conversa:${i}`)));
+  const conversas = await kvMGetEmLotes<Conversa>(ids.map((i) => `wa:conversa:${i}`));
+  // Conversa vencida ainda na lista: tira as antigas do índice (só quando aparece uma, para não gravar a cada leitura)
+  if (conversas.some((c) => !c)) await kvZRemAbaixoDe(INDICE, Date.now() - VALIDADE_S * 1000);
   return conversas.filter((c): c is Conversa => Boolean(c));
 }

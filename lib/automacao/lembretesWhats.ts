@@ -14,7 +14,7 @@ import { listarAbandonos } from './abandono';
 import { config } from './config';
 import { obterConversa, registrarSaida } from './conversas';
 import { temWhatsapp } from './evolution';
-import { adquirirTrava, kvGet, kvIncr, kvSet } from './kv';
+import { adquirirTrava, kvGet, kvIncr, kvSet, travasExistentes } from './kv';
 import { chaveTelefone, telefoneWhatsapp } from './whatsapp';
 import { linkPagamento, listarPedidos, type WcPedido } from './woocommerce';
 
@@ -150,7 +150,11 @@ export async function rotinaLembretesWhats(prazo: number): Promise<ResultadoLemb
   const pular = (motivo: string) => (r.pulados[motivo] = (r.pulados[motivo] || 0) + 1);
   const chaveDia = `lembretes:dia:${diaLocal()}`;
 
-  for (const c of await candidatos()) {
+  const lista = await candidatos();
+  // Quem já recebeu sai antes, numa leitura só (a trava atômica abaixo continua valendo para o resto)
+  const feitos = await travasExistentes(lista.map((c) => `lembretes:feito:${c.chave}`));
+  for (const c of lista) {
+    if (feitos.has(`lembretes:feito:${c.chave}`)) continue;
     if (r.enviados.length >= POR_RODADA || Date.now() > prazo - 8_000) break;
     const tel = telefoneWhatsapp(c.telefone || '');
     if (!tel) {

@@ -199,10 +199,19 @@ export async function anotarNaPeca(id: string, nota: string) {
 }
 
 /** Fila do motor: peças com vídeo na fila ou gerando, mais antigas primeiro. */
-export async function filaDoMotor(): Promise<Conteudo[]> {
-  return (await lerCru())
+const filaDeVideo = (lista: Conteudo[]) =>
+  lista
     .filter((c) => c.geracao?.video && (c.geracao.video.status === 'na_fila' || c.geracao.video.status === 'gerando'))
     .sort((a, b) => a.geracao!.video!.pedidoEm - b.geracao!.video!.pedidoEm);
+const filaDeCortes = (lista: Conteudo[]) =>
+  lista
+    .filter((c) => c.geracao?.cortes && (c.geracao.cortes.status === 'na_fila' || c.geracao.cortes.status === 'gerando'))
+    .sort((a, b) => a.geracao!.cortes!.pedidoEm - b.geracao!.cortes!.pedidoEm);
+
+/** Vídeos e cortes que o motor precisa fazer, numa leitura só (o PC pergunta a cada poucos minutos). */
+export async function filasDoMotor(): Promise<{ videos: Conteudo[]; cortes: Conteudo[] }> {
+  const lista = await lerCru();
+  return { videos: filaDeVideo(lista), cortes: filaDeCortes(lista) };
 }
 
 export async function respostaDoMotorNaPeca(id: string, acao: 'pegar' | 'pronto' | 'falhou', dados: { versao: number; pronto?: RespostaPronto; erro?: string }) {
@@ -242,12 +251,6 @@ export async function criarPecasDosCortes(id: string): Promise<Resultado<{ criad
 }
 
 /** Fila de cortes do motor: entrevistas na fila ou sendo transcritas, mais antigas primeiro. */
-export async function filaDeCortes(): Promise<Conteudo[]> {
-  return (await lerCru())
-    .filter((c) => c.geracao?.cortes && (c.geracao.cortes.status === 'na_fila' || c.geracao.cortes.status === 'gerando'))
-    .sort((a, b) => a.geracao!.cortes!.pedidoEm - b.geracao!.cortes!.pedidoEm);
-}
-
 export async function respostaDeCortesNaPeca(id: string, acao: 'pegar' | 'pronto' | 'falhou', dados: { versao: number; pronto?: RespostaCortes; erro?: string }) {
   return alterar(id, (c) => respostaDeCortes(c, acao, dados, Date.now()));
 }

@@ -7,7 +7,7 @@
 //   crm:contato:<chave>  → o contato (sem validade)
 //   crm:contatos         → lista ordenada pela última atividade
 import type { Conversa } from '../automacao/conversas';
-import { kvGet, kvSet, kvZAdd, kvZRevRange } from '../automacao/kv';
+import { kvGet, kvMGetEmLotes, kvSet, kvZAdd, kvZRevRange } from '../automacao/kv';
 import { chaveTelefone } from '../automacao/whatsapp';
 
 export const ETAPAS = [
@@ -53,6 +53,11 @@ export function obterContato(chave: string): Promise<ContatoCrm | null> {
   return kvGet<ContatoCrm>(chaveKv(chave));
 }
 
+/** Vários contatos de uma vez, na ordem das chaves (null = não existe). */
+export function obterContatos(chaves: string[]): Promise<(ContatoCrm | null)[]> {
+  return kvMGetEmLotes<ContatoCrm>(chaves.map(chaveKv), { lote: 100 });
+}
+
 export async function salvarContato(c: ContatoCrm): Promise<void> {
   await kvSet(chaveKv(c.chave), c);
   await kvZAdd(INDICE, c.ultimaAtividade, c.chave);
@@ -95,16 +100,16 @@ export async function sincronizarCrm(conversa: Conversa): Promise<ContatoCrm | n
 /** Contatos do mais recente para o mais antigo. */
 export async function listarContatos(limite = 500): Promise<ContatoCrm[]> {
   const chaves = await kvZRevRange(INDICE, 0, limite - 1);
-  const lista = await Promise.all(chaves.map((k) => obterContato(k)));
+  const lista = await obterContatos(chaves);
   return lista.filter((c): c is ContatoCrm => Boolean(c));
 }
 
 /** Garante que conversas que existiam antes do CRM também tenham contato. */
 export async function importarConversas(conversas: Conversa[]): Promise<number> {
   let novos = 0;
-  for (const conv of conversas) {
-    const chave = chaveTelefone(conv.numero) || conv.numero;
-    if (!(await obterContato(chave))) {
+  const contatos = await obterContatos(conversas.map((c) => chaveTelefone(c.numero) || c.numero));
+  for (const [i, conv] of conversas.entries()) {
+    if (!contatos[i]) {
       await sincronizarCrm(conv);
       novos++;
     }

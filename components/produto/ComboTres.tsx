@@ -12,7 +12,7 @@
 // na sacola e no servidor.
 import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
-import { PRECO_ESCADA_3 } from '../../lib/combo';
+import { PRECO_ESCADA_3, precoPixCombo3 } from '../../lib/combo';
 import { descontoPixAtual } from '../../lib/pix';
 import { podeOtimizar } from '../../lib/imagem';
 import { useCartStore, type CartItem } from '../../store/cartStore';
@@ -74,9 +74,13 @@ export default function ComboTres({
   // Na home as 3 camisas; na página, as outras 2 (com a da página fecham 3).
   if (visiveis.length < (naHome ? 3 : 2)) return null;
 
+  // Com mais de um modelo, nada vem marcado: o cliente escolhe o modelo e depois o tamanho
+  // (Felipe, 27/12/2026: "corrija o card"; a Viradouro abria em Feminino e dava para levar o
+  // modelo errado sem perceber). Com um modelo só, ele já vem escolhido.
   function selecao(o: OfertaCombo) {
     const sel = escolha[o.nome];
-    const modelo = o.modelos.find((m) => m.modelo === sel?.modelo) || o.modelos[0];
+    const modelo = o.modelos.find((m) => m.modelo === sel?.modelo) || (o.modelos.length === 1 ? o.modelos[0] : undefined);
+    if (!modelo) return { modelo: undefined, tamanho: '' };
     if (sel?.tamanho) return { modelo, tamanho: sel.tamanho };
     const sugerido = modelo.tamanhos.find((t) => mesmoTamanho(t.tamanho, tamanhoPreferido));
     const unico = modelo.tamanhos.length === 1 && modelo.tamanhos[0].tamanho === 'Único';
@@ -85,6 +89,7 @@ export default function ComboTres({
 
   function item(o: OfertaCombo): CartItem | null {
     const { modelo, tamanho: nomeTamanho } = selecao(o);
+    if (!modelo) return null;
     const tamanho = modelo.tamanhos.find((t) => t.tamanho === nomeTamanho);
     if (!tamanho) return null;
     const temModelo = modelo.modelo !== 'Único';
@@ -123,6 +128,7 @@ export default function ComboTres({
 
   const pix = descontoPixAtual();
   const faltam = itens.filter((x) => !x).length;
+  const faltaModelo = visiveis.some((o) => !selecao(o).modelo);
 
   return (
     <section
@@ -137,7 +143,7 @@ export default function ComboTres({
           <p className="text-[11px] font-black uppercase tracking-widest">Combo 3 camisas 2027</p>
           <p className="text-2xl font-black leading-tight md:text-3xl">As 3 por R$ {reais(PRECO_ESCADA_3)}</p>
           <p className="text-xs font-bold">
-            R$ {reais(PRECO_ESCADA_3 / 3)} cada{pix > 0 && <> · no Pix R$ {reais(PRECO_ESCADA_3 * (1 - pix))}</>}
+            R$ {reais(PRECO_ESCADA_3 / 3)} cada{pix > 0 && <> · no Pix R$ {reais(precoPixCombo3(pix))}</>}
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-[#0B1B34] px-3 py-1 text-[10px] font-black uppercase tracking-widest text-[#F4A024]">
@@ -155,7 +161,7 @@ export default function ComboTres({
         <div className={`grid gap-3 ${naHome ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}>
           {visiveis.map((o) => {
             const sel = selecao(o);
-            const estoque = sel.modelo.tamanhos.find((t) => t.tamanho === sel.tamanho);
+            const estoque = sel.modelo?.tamanhos.find((t) => t.tamanho === sel.tamanho);
             return (
               <article
                 key={o.nome}
@@ -183,10 +189,15 @@ export default function ComboTres({
                   {o.modelos.length > 1 && (
                     <select
                       aria-label={`Modelo da ${o.nome}`}
-                      value={sel.modelo.modelo}
+                      value={sel.modelo?.modelo ?? ''}
                       onChange={(e) => setEscolha((x) => ({ ...x, [o.nome]: { modelo: e.target.value, tamanho: '' } }))}
-                      className="mt-2 w-full rounded border border-gray-300 px-2 py-1.5 text-xs text-[#0B1B34]"
+                      className={`mt-2 w-full rounded border px-2 py-1.5 text-xs text-[#0B1B34] ${
+                        sel.modelo ? 'border-gray-300' : 'border-[#C8102E] font-bold'
+                      }`}
                     >
+                      <option value="" disabled>
+                        Escolha o modelo
+                      </option>
                       {o.modelos.map((m) => (
                         <option key={m.modelo} value={m.modelo}>
                           {m.modelo}
@@ -195,14 +206,14 @@ export default function ComboTres({
                     </select>
                   )}
 
-                  {sel.modelo.tamanhos.length > 1 || sel.modelo.tamanhos[0]?.tamanho !== 'Único' ? (
+                  {!sel.modelo ? null : sel.modelo.tamanhos.length > 1 || sel.modelo.tamanhos[0]?.tamanho !== 'Único' ? (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {sel.modelo.tamanhos.map((t) => (
                         <button
                           key={t.id}
                           type="button"
                           onClick={() =>
-                            setEscolha((x) => ({ ...x, [o.nome]: { modelo: sel.modelo.modelo, tamanho: t.tamanho } }))
+                            setEscolha((x) => ({ ...x, [o.nome]: { modelo: sel.modelo!.modelo, tamanho: t.tamanho } }))
                           }
                           aria-pressed={sel.tamanho === t.tamanho}
                           className={`min-w-9 rounded-lg border px-2 py-1 text-xs font-bold transition ${
@@ -237,7 +248,9 @@ export default function ComboTres({
         >
           {prontos
             ? `Levar as 3 por R$ ${reais(PRECO_ESCADA_3)}`
-            : faltam === 1
+            : faltaModelo
+              ? 'Escolha o modelo e o tamanho de cada camisa'
+              : faltam === 1
               ? 'Escolha o tamanho da camisa que falta'
               : 'Escolha o tamanho de cada camisa'}
         </button>

@@ -4,7 +4,7 @@ import { listarConversas } from '../automacao/conversas';
 import { integracoes } from '../automacao/config';
 import { kvGet, kvSet } from '../automacao/kv';
 import { chaveTelefone } from '../automacao/whatsapp';
-import { ContatoCrm, Etapa, importarConversas, listarContatos, obterContato, salvarContato } from './crm';
+import { ContatoCrm, Etapa, importarConversas, listarContatos, obterContato, obterContatos, salvarContato } from './crm';
 import { pedidosRecentes, PedidoResumo, STATUS_PAGO } from './dados';
 
 export type ContatoComPedidos = ContatoCrm & {
@@ -78,12 +78,18 @@ const DIAS_NO_QUADRO = 90;
  */
 export async function sincronizarPedidosNoCrm(porTel: Map<string, PedidoResumo[]>, agora = Date.now()): Promise<number> {
   let mudou = 0;
+  const candidatos: { chave: string; ps: PedidoResumo[]; ultimo: PedidoResumo; etapa: Etapa; marca: string }[] = [];
   for (const [chave, ps] of porTel) {
     const ultimo = [...ps].sort((a, b) => b.criado - a.criado)[0];
     if (!ultimo || agora - ultimo.criado > DIAS_NO_QUADRO * 86_400_000) continue;
     const etapa = etapaDoPedido(ultimo, agora);
     if (!etapa) continue;
-    const marca = `${ultimo.id}:${etapa}`;
+    candidatos.push({ chave, ps, ultimo, etapa, marca: `${ultimo.id}:${etapa}` });
+  }
+  // Uma leitura só para achar quem mudou; quem mudou é lido de novo logo antes de gravar
+  const lidos = await obterContatos(candidatos.map((c) => c.chave));
+  for (const [i, { chave, ps, ultimo, etapa, marca }] of candidatos.entries()) {
+    if (lidos[i]?.marcaPedido === marca) continue;
     const atividade = Math.max(ultimo.criado, ultimo.pago || 0);
     const atual = await obterContato(chave);
     if (atual?.marcaPedido === marca) continue;

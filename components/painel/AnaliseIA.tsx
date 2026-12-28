@@ -27,11 +27,13 @@ export function AnaliseIA({
   analise,
   decisoes,
   disponivel,
+  diaria,
   erro,
 }: {
   analise: AnaliseSalva | null;
   decisoes: Record<string, Decisao>;
   disponivel: boolean;
+  diaria: boolean;
   erro?: string;
 }) {
   const a = analise?.analise;
@@ -46,7 +48,7 @@ export function AnaliseIA({
           </h2>
           <p className="text-xs text-slate-500">
             {analise
-              ? `Feita ${dataHora(analise.em)} · roda sozinha 1x por dia (a partir das 9h) · a IA só sugere, quem decide é você`
+              ? `Feita ${dataHora(analise.em)} · ${diaria ? 'roda sozinha 1x por dia (a partir das 9h)' : 'análise diária desligada, só pelo botão'} · a IA só sugere, quem decide é você`
               : 'A IA lê os números da Meta e do site e sugere o que fazer. Ela só sugere: quem decide é você.'}
           </p>
         </div>

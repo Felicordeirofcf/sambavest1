@@ -10,7 +10,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { podeOtimizar } from '../../lib/imagem';
 import { descontoPixItem } from '../../lib/pix';
-import { calcularCombo, valorCombo, PRECO_COMBO_PERFUME } from '../../lib/combo';
+import { calcularCombo, valorCombo, fatorPixCombo, PRECO_COMBO_PERFUME } from '../../lib/combo';
 import BumpCombo from '../../components/checkout/BumpCombo';
 import EscadaAviso from '../../components/checkout/EscadaAviso';
 import { marcarEtapa, origemAtual } from '../../components/analytics/Etapa';
@@ -298,13 +298,17 @@ export default function CheckoutPage() {
   // A sacola não guarda SKU, então aqui casa pelo nome; quem cobra de verdade é o servidor,
   // que usa o SKU e é a fonte da verdade.
   const isPixSelected = paymentMethod === 'appmax_pix';
+  // Arredonda linha a linha, igual ao servidor (/api/checkout): sem isso o Combo 3 camisas
+  // aparecia R$ 313,41 na tela e o servidor cobrava R$ 313,40.
+  const c2 = (v: number) => Math.round(v * 100) / 100;
   const descontoPix = isPixSelected
-    ? activeItems.reduce(
-        (acc: number, item: any, i: number) =>
-          acc +
-          (item.price * (item.quantity - combos[i].unidades) + valorCombo(combos[i])) *
-            descontoPixItem({ name: item.name }),
-        0
+    ? c2(
+        activeItems.reduce((acc: number, item: any, i: number) => {
+          const d = descontoPixItem({ name: item.name });
+          const noCombo = valorCombo(combos[i]);
+          const fora = item.price * (item.quantity - combos[i].unidades);
+          return acc + noCombo + fora - c2(noCombo * (1 - d * fatorPixCombo(combos[i]))) - c2(fora * (1 - d));
+        }, 0)
       )
     : 0;
 
@@ -312,7 +316,10 @@ export default function CheckoutPage() {
   const basePix = subtotal - descontoCombo;
   const pctPix = basePix > 0 ? descontoPix / basePix : 0;
   // true quando todos os itens da sacola tem o mesmo desconto (nenhum de fora)
+  // e o percentual fecha num número inteiro: o Combo 3 camisas tem Pix de 5% e, misturado com
+  // camisas de 10%, a média (6,6%...) confundiria; aí o resumo mostra só "Desconto Pix".
   const descontoUniforme =
+    Math.abs(pctPix * 100 - Math.round(pctPix * 100)) < 0.05 &&
     activeItems.length > 0 &&
     activeItems.every((i: any) => descontoPixItem({ name: i.name }) === descontoPixItem({ name: activeItems[0].name }));
   const subtotalComDesconto = subtotal - descontoCombo - descontoPix;

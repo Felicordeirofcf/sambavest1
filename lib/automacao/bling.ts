@@ -39,6 +39,7 @@ async function pedirTokens(params: Record<string, string>): Promise<Tokens> {
     expira_em: Date.now() + (Number(json.expires_in) || 21600) * 1000,
   };
   await kvSet(CHAVE_TOKENS, tokens);
+  tokenLembrado = null;
   return tokens;
 }
 
@@ -100,7 +101,12 @@ export async function estadoTokens(): Promise<{ salvosNoKv: boolean; expiraEm?: 
   return t ? { salvosNoKv: true, expiraEm: new Date(t.expira_em).toISOString() } : { salvosNoKv: false };
 }
 
+// Uma rodada do cron chama o Bling mais de 10 vezes seguidas: o token lido vale por 1 min nesta
+// execução, em vez de uma leitura no banco por chamada. Se o Bling recusar (401), lê de novo e renova.
+let tokenLembrado: { token: string; ate: number } | null = null;
+
 async function tokenAtual(forcarRenovacao = false): Promise<string> {
+  if (!forcarRenovacao && tokenLembrado && Date.now() < tokenLembrado.ate) return tokenLembrado.token;
   let tokens = await kvGet<Tokens>(CHAVE_TOKENS);
   if (!tokens) {
     if (!config.bling.refreshToken) {
@@ -115,6 +121,7 @@ async function tokenAtual(forcarRenovacao = false): Promise<string> {
   if (forcarRenovacao || !tokens.access_token || tokens.expira_em - Date.now() < 5 * 60_000) {
     tokens = await renovarTokens(tokens.refresh_token);
   }
+  tokenLembrado = { token: tokens.access_token, ate: Math.min(Date.now() + 60_000, tokens.expira_em - 5 * 60_000) };
   return tokens.access_token;
 }
 

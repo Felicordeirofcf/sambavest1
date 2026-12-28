@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularCombo, ehAntiga, ehAtual, ehCamisa, economiaCombo, precoEscada, proximoDegrau, valorCombo, escadaAtiva, PRECO_COMBO_ANTIGA, PRECO_COMBO_PAR, vagasCombo } from '../lib/combo.ts';
+import { calcularCombo, ehAntiga, ehAtual, ehCamisa, economiaCombo, precoEscada, proximoDegrau, valorCombo, escadaAtiva, PRECO_COMBO_ANTIGA, PRECO_COMBO_PAR, vagasCombo, fatorPixCombo, fatorPixEscada, precoPixCombo3 } from '../lib/combo.ts';
 
 const nova = (q = 1) => ({ name: 'CAMISA BEIJA-FLOR ENREDO 2027- ZENEIDA', price: 149.9, quantity: q });
 const antiga = (q = 1, ano = 2025) => ({ name: `CAMISA VIRADOURO ENREDO ${ano} - MALUNGUINHO`, price: 149.9, quantity: q });
@@ -115,4 +115,35 @@ test('próximo degrau para o empurrão do checkout', () => {
   assert.deepEqual(proximoDegrau([nova()], { escada: true }), { naEscada: 1, proxima: 100 });
   assert.deepEqual(proximoDegrau([nova(2)], { escada: true }), { naEscada: 2, proxima: 80 });
   assert.equal(proximoDegrau([nova()], { escada: false }), null);
+});
+
+// Pix do Combo 3 camisas: 5% nos trios, 10% no resto (Felipe, 27/12/2026: "Baixar para 5%").
+const pixDe = (itens: It[], taxa = 0.1) => {
+  const linhas = calcularCombo(itens, { escada: true });
+  const c = (v: number) => Math.round(v * 100) / 100;
+  return c(
+    linhas.reduce((s, l, i) => {
+      const t = /perfume/i.test(itens[i].name || '') ? 0 : taxa;
+      return s + c(valorCombo(l) * (1 - t * fatorPixCombo(l))) + c(itens[i].price * (itens[i].quantity - l.unidades) * (1 - t));
+    }, 0)
+  );
+};
+
+test('Pix: 3 camisas saem por R$ 313,40 (5%), 2 por R$ 224,91 e 1 por R$ 134,91 (10%)', () => {
+  assert.equal(pixDe([nova(), nova(), retro()]), 313.4);
+  assert.equal(pixDe([nova(3)]), 313.4);
+  assert.equal(pixDe([nova(2)]), 224.91);
+  assert.equal(pixDe([nova()]), 134.91);
+  assert.equal(precoPixCombo3(0.1), 313.4);
+  assert.equal(precoPixCombo3(0), 329.9);
+});
+
+test('Pix: 4 camisas = trio a 5% + 1 avulsa a 10%; 3 camisas + perfume', () => {
+  // 329,90 * 0,95 + 149,90 * 0,90 = 313,405 + 134,91
+  assert.equal(pixDe([nova(4)]), 448.32);
+  assert.equal(pixDe([nova(), nova(), nova(), perfume()]), 358.3);
+  // 3 de 2027 + 1 Clássica: combo 199,90 e escada de 2 (249,90), tudo a 10%.
+  assert.equal(pixDe([nova(3), antiga()]), 404.82);
+  assert.equal(fatorPixEscada(2), 1);
+  assert.equal(fatorPixEscada(3), 0.5);
 });

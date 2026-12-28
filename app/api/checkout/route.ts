@@ -25,7 +25,7 @@ const METODOS: Record<string, { gateway: string; titulo: string; desconto: numbe
 };
 
 import { descontoPixAtual, descontoPixItem, DESCONTO_PIX_PADRAO } from '../../../lib/pix';
-import { calcularCombo, precoVitrine, valorCombo } from '../../../lib/combo';
+import { calcularCombo, precoVitrine, valorCombo, fatorPixCombo } from '../../../lib/combo';
 import { contaParaMinimoFrete } from '../../../lib/shipping';
 import { documentoValido } from '../../../lib/documento';
 import { registrarFalha } from '../../../lib/automacao/monitor';
@@ -220,7 +220,8 @@ export async function POST(request: Request) {
       // Desde 22/12/2026 o Pix vale em cima de tudo, combo incluído (Felipe: "sim"). O perfume
       // continua sem Pix porque descontoPixItem devolve 0 para ele (lib/pix.ts).
       const combo = combos[indice];
-      const noCombo = centavos(valorCombo(combo) * (1 - descontoDoItem));
+      // No Combo 3 camisas o Pix e 5% (Felipe, 27/12/2026): fatorPixCombo da a parte que vale.
+      const noCombo = centavos(valorCombo(combo) * (1 - descontoDoItem * fatorPixCombo(combo)));
       const fora = centavos(preco * (quantity - combo.unidades) * (1 - descontoDoItem));
       const comDesconto = centavos(noCombo + fora);
       subtotalProdutos += comDesconto;

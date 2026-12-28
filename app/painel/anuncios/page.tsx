@@ -4,7 +4,7 @@ import { Colunas, Diagnostico, Funil, LinhaServico } from '../../../components/p
 import { listarAbandonos } from '../../../lib/automacao/abandono';
 import { falhasNosDias } from '../../../lib/automacao/monitor';
 import { lerMelhorias } from '../../../lib/automacao/melhorias';
-import { iaAnunciosDisponivel, lerAnaliseAnuncios, lerDecisoes } from '../../../lib/automacao/agenteAnuncios';
+import { analiseDiariaLigada, iaAnunciosDisponivel, lerAnaliseAnuncios, lerDecisoes } from '../../../lib/automacao/agenteAnuncios';
 import { AnaliseIA } from '../../../components/painel/AnaliseIA';
 import { rotinaMelhorias } from '../../../lib/automacao/alertas';
 import { diagnosticar } from '../../../lib/painel/diagnostico';
@@ -176,7 +176,7 @@ export default async function AnunciosPage({ searchParams }: { searchParams: Pro
       )}
       {erroSite && <Aviso tipo="erro">Não consegui ler os pedidos do WooCommerce: {erroSite}</Aviso>}
 
-      {integracoes.metaAds() && <AnaliseIA analise={analiseIA} decisoes={decisoesIA} disponivel={iaAnunciosDisponivel()} erro={sp.erroIA} />}
+      {integracoes.metaAds() && <AnaliseIA analise={analiseIA} decisoes={decisoesIA} disponivel={iaAnunciosDisponivel()} diaria={analiseDiariaLigada()} erro={sp.erroIA} />}
 
       {melhorias && (
         <Cartao
