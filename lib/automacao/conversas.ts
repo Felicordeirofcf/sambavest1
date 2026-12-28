@@ -32,6 +32,8 @@ export type Conversa = {
    */
   soHumano?: boolean;
   naoLidas: number;
+  /** Última mensagem do contato que ficou sem resposta de propósito (robô ou propaganda de outra empresa). */
+  semRespostaId?: string;
   pedidos?: number[]; // pedidos encontrados para este número
 };
 

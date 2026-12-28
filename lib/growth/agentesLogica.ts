@@ -52,10 +52,12 @@ export function slotDevido(agora: number): { chave: string; slot: string } | nul
 // ---------------- Atendimento (WhatsApp) ----------------
 
 export type ConversaResumo = {
-  mensagens: { de: 'cliente' | 'robo' | 'loja' | 'aviso'; em: number }[];
+  mensagens: { id?: string; de: 'cliente' | 'robo' | 'loja' | 'aviso'; em: number }[];
   ultimaDoClienteEm?: number;
   humanoAte?: number;
   soHumano?: boolean;
+  /** Mensagem que a IA deixou sem resposta de propósito (robô ou propaganda). */
+  semRespostaId?: string;
   naoLidas: number;
   pedidos?: number[];
 };
@@ -73,6 +75,8 @@ export type ResumoAtendimento = {
   paradas: ItemConversa[];
   comPessoaSemResposta: number;
   comPessoaTotal: number;
+  /** Sem resposta de propósito nos últimos 3 dias: robô ou propaganda de outra empresa. */
+  quietas: number;
 };
 
 /** Parada = a última mensagem é do cliente e ninguém respondeu há `minParada` minutos (até 3 dias). */
@@ -80,6 +84,7 @@ export function resumirConversas(lista: ConversaResumo[], agora: number, minPara
   const paradas: ItemConversa[] = [];
   let comPessoaTotal = 0;
   let comPessoaSemResposta = 0;
+  let quietas = 0;
   lista.forEach((c, i) => {
     const comPessoa = Boolean(c.soHumano || (c.humanoAte && c.humanoAte > agora));
     if (comPessoa) comPessoaTotal++;
@@ -87,6 +92,10 @@ export function resumirConversas(lista: ConversaResumo[], agora: number, minPara
     if (!ultima || ultima.de !== 'cliente') return;
     const esperando = agora - ultima.em;
     if (esperando < minParada * MIN || esperando > 3 * DIA) return;
+    if (ultima.id && ultima.id === c.semRespostaId) {
+      quietas++;
+      return;
+    }
     if (comPessoa) comPessoaSemResposta++;
     const fecha = c.ultimaDoClienteEm ? c.ultimaDoClienteEm + DIA - agora : null;
     paradas.push({
@@ -98,7 +107,7 @@ export function resumirConversas(lista: ConversaResumo[], agora: number, minPara
     });
   });
   paradas.sort((a, b) => b.esperandoMin - a.esperandoMin);
-  return { lidas: lista.length, paradas: paradas.slice(0, 12), comPessoaSemResposta, comPessoaTotal };
+  return { lidas: lista.length, paradas: paradas.slice(0, 12), comPessoaSemResposta, comPessoaTotal, quietas };
 }
 
 // ---------------- Conteúdo ----------------

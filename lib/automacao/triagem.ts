@@ -3,9 +3,9 @@
 //  1) Veio de anúncio (clique no botão do WhatsApp do anúncio)  -> responde.
 //  2) Tem sinal de golpe/robô (link, menu automático, "parceria", "empréstimo"...) -> não responde, vai para uma pessoa.
 //  3) Fala de compra (camisa, tamanho, preço, frete, escola...) ou é um "oi/bom dia" curto -> responde.
-//  4) O resto -> responde também. 23/12: dois clientes de verdade ficaram sem resposta por
-//     escreverem algo fora da lista de palavras de compra. A IA ainda pode ficar calada
-//     sozinha (nao_responder) se perceber que é robô, e o limite por hora segura loop.
+//  4) O resto -> responde também: cliente de verdade nem sempre usa uma palavra de compra. A IA
+//     ainda pode ficar calada sozinha (nao_responder) se perceber que é robô.
+// Aviso automático de empresa (mensagemAutomaticaDeEmpresa) nem chega aqui: fica sem resposta.
 // Depois da primeira resposta, a própria IA ainda pode calar (semResposta) se perceber que é robô,
 // e o limite por hora em `excedeuLimiteRobo` corta conversa em loop com outro robô.
 
@@ -54,7 +54,41 @@ export function mensagemDeAnuncio(message: unknown): boolean {
   }
 }
 
-/** Corta loop com robô de outra empresa: a IA não manda mais que `max` mensagens por hora na mesma conversa. */
-export function excedeuLimiteRobo(mensagens: { de: string; em: number }[], agora = Date.now(), max = 8): boolean {
-  return mensagens.filter((m) => m.de === 'robo' && agora - m.em < 3_600_000).length >= max;
+/**
+ * Mensagem que só conta de empresa (API oficial) consegue mandar: modelo, botões, lista.
+ * Cliente comum não tem como enviar isso, então é aviso automático de outra empresa.
+ * [placeholderMessage] fica de fora: é mensagem de cliente que o WhatsApp ainda não abriu.
+ */
+export function mensagemAutomaticaDeEmpresa(texto: string): boolean {
+  return /^\[(templateMessage|buttonsMessage|listMessage|interactiveMessage|highlyStructuredMessage)\]$/.test(texto.trim());
+}
+
+const FALA_DE_ROBO =
+  /mensagem automatica|atendimento automatico|resposta automatica|assistente (virtual|digital|bancari[oa]|financeir[oa]|inteligente)|sou (um|o|seu) robo|sou uma ia\b|\bdigite\s+\d|nao consegui processar sua solicitacao/;
+
+/** Do outro lado parece um robô: se apresenta como um, ou repete a mesma frase 3 vezes. */
+export function pareceRobo(falas: string[]): boolean {
+  const vezes = new Map<string, number>();
+  for (const f of falas) {
+    const t = sem(f).trim();
+    if (FALA_DE_ROBO.test(t) || mensagemAutomaticaDeEmpresa(f)) return true;
+    if (t.length < 15) continue; // "sim", "ok", "bom dia" se repetem em conversa normal
+    const n = (vezes.get(t) || 0) + 1;
+    if (n >= 3) return true;
+    vezes.set(t, n);
+  }
+  return false;
+}
+
+/**
+ * Corta loop com robô de outra empresa.
+ * Aconteceu em 27/12: um cliente comprando fez 8 perguntas em 6 minutos, bateu no limite fixo de
+ * 8 respostas por hora e ficou sem resposta no meio da venda. Agora as 8 respostas só param a IA
+ * se o outro lado parecer robô; para qualquer conversa, o teto é `teto` respostas por hora.
+ */
+export function excedeuLimiteRobo(mensagens: { de: string; em: number; texto?: string }[], agora = Date.now(), max = 8, teto = 30): boolean {
+  const ultimaHora = mensagens.filter((m) => agora - m.em < 3_600_000);
+  const daIA = ultimaHora.filter((m) => m.de === 'robo').length;
+  if (daIA >= teto) return true;
+  return daIA >= max && pareceRobo(ultimaHora.filter((m) => m.de === 'cliente').map((m) => m.texto || ''));
 }

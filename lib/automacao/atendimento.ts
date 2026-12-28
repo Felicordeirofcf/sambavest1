@@ -351,6 +351,8 @@ async function atenderComIA(
       if (!ia.texto) {
         conversa = await alterarConversa(numero, (c) => {
           c.humanoAte = Date.now() + r.silencioHoras * 3_600_000;
+          // Calada de propósito: não conta como cliente esperando (o resumo mostra à parte)
+          if (ia.semResposta) c.semRespostaId = ultimaDoCliente(c);
         });
         // semResposta: a IA decidiu que responder seria pior que ficar calado (robo de
         // outra empresa, propaganda, quem nao e cliente). Nem o aviso padrao sai; a
@@ -469,6 +471,16 @@ export async function processarMensagem(
   const comHumano = Boolean(conversa.soHumano) || Boolean(conversa.humanoAte && conversa.humanoAte > agora);
 
   const iaLigada = config.whatsapp.ia.ativa && iaDisponivel();
+
+  // Aviso automático de outra empresa (modelo, botões, lista): responder só puxa conversa com um robô.
+  // 28/12: o assistente de um banco mandou um modelo, a IA pediu "por escrito" e ele voltou a escrever.
+  const { mensagemAutomaticaDeEmpresa } = await import('./triagem');
+  if (!ehTexto && mensagemAutomaticaDeEmpresa(texto)) {
+    await alterarConversa(numero, (c) => {
+      c.semRespostaId = m.id;
+    });
+    return { ...res, ignorada: 'mensagem automática de outra empresa' };
+  }
 
   // A loja só atende automaticamente quem ela já procurou: campanha, aviso de pedido,
   // lembrete de carrinho ou uma mensagem de uma pessoa da loja. Quem chega sozinho

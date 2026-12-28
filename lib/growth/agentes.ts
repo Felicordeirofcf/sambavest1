@@ -91,6 +91,7 @@ async function atendimento(agora: number): Promise<Coleta> {
     `Conversas lidas (mais recentes): ${r.lidas}`,
     `Paradas há 30 min ou mais esperando resposta: ${r.paradas.length}`,
     `Passadas para uma pessoa da loja: ${r.comPessoaTotal} (${r.comPessoaSemResposta} com o cliente esperando)`,
+    `Sem resposta de propósito (robô ou propaganda de outra empresa): ${r.quietas}`,
     `IA do WhatsApp: ${process.env.WHATSAPP_IA === 'false' ? 'desligada' : 'ligada'}`,
   ];
   for (const p of r.paradas) {
