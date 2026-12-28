@@ -131,6 +131,7 @@ export async function lerEstado(agora = Date.now()): Promise<Estado> {
   // Conversa esperando: a última mensagem é do cliente, nos últimos 3 dias
   const conversasEsperando = conversas.filter((c) => {
     const ultima = c.mensagens[c.mensagens.length - 1];
+    if (ultima?.id && ultima.id === c.semRespostaId) return false; // robô ou propaganda: a IA calou de propósito
     return ultima && ultima.de === 'cliente' && agora - ultima.em < 3 * DIA;
   }).length;
 

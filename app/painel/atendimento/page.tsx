@@ -47,8 +47,11 @@ const FILTROS = [
 type Filtro = (typeof FILTROS)[number][0];
 
 const ultimaDe = (c: Conversa) => c.mensagens[c.mensagens.length - 1];
-const comPessoa = (c: Conversa, agora: number) => Boolean(c.humanoAte && c.humanoAte > agora);
-const esperando = (c: Conversa) => ultimaDe(c)?.de === 'cliente';
+// soHumano não vence: sem ele aqui, o painel dizia "a IA responde" (e escondia o botão de devolver)
+// 2 h depois de uma resposta pelo celular, com a IA ainda travada.
+const comPessoa = (c: Conversa, agora: number) => Boolean(c.soHumano || (c.humanoAte && c.humanoAte > agora));
+const quieta = (c: Conversa) => Boolean(c.semRespostaId && ultimaDe(c)?.id === c.semRespostaId);
+const esperando = (c: Conversa) => ultimaDe(c)?.de === 'cliente' && !quieta(c);
 
 function passaFiltro(c: Conversa, f: Filtro, agora: number) {
   if (f === 'esperando') return esperando(c);
@@ -64,6 +67,7 @@ const CORES_AVATAR = ['bg-emerald-600', 'bg-sky-600', 'bg-violet-600', 'bg-amber
 const corAvatar = (n: string) => CORES_AVATAR[Number(n.slice(-2)) % CORES_AVATAR.length] || CORES_AVATAR[0];
 
 function Selo({ c, agora }: { c: Conversa; agora: number }) {
+  if (quieta(c)) return <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">robô, sem resposta</span>;
   if (comPessoa(c, agora) && esperando(c))
     return <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700">precisa de você</span>;
   if (comPessoa(c, agora)) return <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">com você</span>;
@@ -329,7 +333,9 @@ export default async function AtendimentoPainel({
                   <div className="truncate text-[16px]">{nomeDe(aberta)}</div>
                   <div className="wa-suave truncate text-[13px]">
                     {comPessoa(aberta, agora)
-                      ? `com você até ${hora(aberta.humanoAte!)} · a IA não responde`
+                      ? aberta.soHumano
+                        ? 'com você · a IA só volta se você devolver'
+                        : `com você até ${hora(aberta.humanoAte!)} · a IA não responde`
                       : iaLigada
                         ? 'a IA responde esta conversa'
                         : `+${aberta.numero}`}

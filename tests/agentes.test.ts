@@ -41,6 +41,16 @@ test('conversa parada: última do cliente há 30 min ou mais, até 3 dias', () =
   assert.equal(r.comPessoaSemResposta, 1);
 });
 
+test('conversa calada de propósito não conta como parada, até o contato escrever de novo', () => {
+  const agora = sp('2026-12-28T17:30');
+  const robo = { mensagens: [{ id: 'a', de: 'cliente' as const, em: agora - 124 * MIN }], semRespostaId: 'a', naoLidas: 1 };
+  assert.equal(resumirConversas([robo], agora).paradas.length, 0);
+  assert.equal(resumirConversas([robo], agora).quietas, 1);
+  const voltou = { ...robo, mensagens: [...robo.mensagens, { id: 'b', de: 'cliente' as const, em: agora - 40 * MIN }] };
+  assert.equal(resumirConversas([voltou], agora).paradas.length, 1);
+  assert.equal(resumirConversas([voltou], agora).quietas, 0);
+});
+
 const peca = (p: Partial<Conteudo>): Conteudo =>
   ({ id: 'x', titulo: 'Peça', formato: 'post', plataformas: ['instagram'], pilar: 'noticia', legenda: '', hashtags: [], roteiro: [], telas: [], midias: [], fontes: [], status: 'rascunho', versao: 1, origem: 'painel', criadoEm: 0, atualizadoEm: 0, historico: [], ...p }) as Conteudo;
 
