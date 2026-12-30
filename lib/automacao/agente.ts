@@ -20,6 +20,7 @@ import { products } from '../products';
 import { MEDIDAS, regrasComerciais } from './conhecimentoLoja';
 import { lerLimiteFrete } from '../configLoja';
 import { formatarLimite, FREE_SHIPPING_THRESHOLD } from '../shipping';
+import { problemaDeEntrega } from './triagem';
 import { anotarEspera, esperaDoCliente } from './listaEspera';
 
 const API = 'https://api.anthropic.com/v1/messages';
@@ -923,9 +924,10 @@ export async function responderComIA(params: {
   if (!iaDisponivel()) return { ...res, humano: true, motivoHumano: 'ANTHROPIC_API_KEY não configurada' };
 
   const limiteFrete = await lerLimiteFrete();
+  const pedidosDele = await blocoPedidosDoCliente(params.numeroCliente);
   const system = instrucoes(
     params.conversa?.nome,
-    [await blocoPedidosDoCliente(params.numeroCliente), await blocoEsperaDoCliente(params.numeroCliente)].filter(Boolean).join('\n\n'),
+    [pedidosDele, await blocoEsperaDoCliente(params.numeroCliente)].filter(Boolean).join('\n\n'),
     limiteFrete
   );
   const textoCliente = [...(params.conversa?.mensagens || []).filter((m) => m.de === 'cliente').map((m) => m.texto || ''), params.texto].join('\n');
@@ -936,6 +938,10 @@ export async function responderComIA(params: {
   // Fala do cliente que esta sendo respondida agora (o historico junta mensagens seguidas).
   const ultimaFala = [...messages].reverse().find((m) => m.role === 'user');
   const falaAtual = typeof ultimaFala?.content === 'string' ? ultimaFala.content : params.texto;
+  // Entrega ou rastreio de pedido já enviado: a transferência vale na primeira vez. Olha a última
+  // hora, porque o cliente conta o problema em várias mensagens curtas.
+  const falasRecentes = (params.conversa?.mensagens || []).filter((m) => m.de === 'cliente' && Date.now() - m.em < 3_600_000).map((m) => m.texto || '');
+  const entrega = problemaDeEntrega([...falasRecentes, falaAtual], pedidosDele.includes('· rastreio '));
   let transferenciaDevolvida = false;
   let fugaBloqueada = false;
   // Venda fechada nesta resposta: o código do Pix (ou o link) TEM que chegar ao cliente,
@@ -982,7 +988,7 @@ export async function responderComIA(params: {
         // O cliente ja deu o CPF: isso so acontece quando ele esta fechando no Pix. Transferir
         // aqui e abandonar a venda pronta. Mandamos a IA voltar e fechar.
         const tentouPix = res.ferramentas.some((x) => x.nome === 'gerar_pix' || x.nome === 'gerar_link_cartao');
-        if (temCpf && !tentouPix && !fugaBloqueada) {
+        if (temCpf && !tentouPix && !fugaBloqueada && !entrega) {
           fugaBloqueada = true;
           res.ferramentas.push({ nome: f.name, entrada: f.input, saida: 'bloqueada: venda fechavel' });
           resultados.push({
@@ -1001,7 +1007,7 @@ export async function responderComIA(params: {
         // defeito, cancelamento, troca, pagamento, desconto...) e sem ferramenta com erro, a IA
         // volta a atender. Uma vez só: se insistir, a transferência vale.
         const ferramentaFalhou = res.ferramentas.some((x) => typeof x.saida === 'string' && x.saida.includes('"erro"'));
-        if (!transferenciaDevolvida && !fugaBloqueada && !ferramentaFalhou && !temMotivoParaPessoa(falaAtual)) {
+        if (!transferenciaDevolvida && !fugaBloqueada && !ferramentaFalhou && !entrega && !temMotivoParaPessoa(falaAtual)) {
           transferenciaDevolvida = true;
           res.ferramentas.push({ nome: f.name, entrada: f.input, saida: 'devolvida: sem motivo para pessoa' });
           resultados.push({

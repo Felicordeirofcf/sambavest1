@@ -2,6 +2,7 @@
 // Regras puras: horários de envio, leitura das conversas, do calendário e dos envios, e o texto do e-mail.
 // O e-mail NÃO leva dado pessoal de cliente (nome, telefone, endereço, e-mail, CPF): só nº de pedido,
 // contagens, tempos e títulos de peças. Os agentes repassam o resumo no chat do Felipe.
+import { conversaComPessoa } from '../automacao/triagem.ts';
 import type { Conteudo } from './conteudoLogica.ts';
 
 const FUSO = 'America/Sao_Paulo';
@@ -56,6 +57,7 @@ export type ConversaResumo = {
   ultimaDoClienteEm?: number;
   humanoAte?: number;
   soHumano?: boolean;
+  aguardaPessoa?: boolean;
   /** Mensagem que a IA deixou sem resposta de propósito (robô ou propaganda). */
   semRespostaId?: string;
   naoLidas: number;
@@ -86,7 +88,7 @@ export function resumirConversas(lista: ConversaResumo[], agora: number, minPara
   let comPessoaSemResposta = 0;
   let quietas = 0;
   lista.forEach((c, i) => {
-    const comPessoa = Boolean(c.soHumano || (c.humanoAte && c.humanoAte > agora));
+    const comPessoa = conversaComPessoa(c, agora);
     if (comPessoa) comPessoaTotal++;
     const ultima = c.mensagens.filter((m) => m.de !== 'aviso').at(-1);
     if (!ultima || ultima.de !== 'cliente') return;

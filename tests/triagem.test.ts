@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { excedeuLimiteRobo, mensagemAutomaticaDeEmpresa, pareceRobo, triagemContatoNovo } from '../lib/automacao/triagem.ts';
+import { conversaComPessoa, excedeuLimiteRobo, mensagemAutomaticaDeEmpresa, pareceRobo, problemaDeEntrega, triagemContatoNovo } from '../lib/automacao/triagem.ts';
 
 test('contato novo sem palavra de compra agora é respondido pela IA', () => {
   assert.equal(triagemContatoNovo('Gostaria de mais informações, por favor', false).responder, true);
@@ -55,4 +55,17 @@ test('aviso automático de empresa é reconhecido; mensagem de cliente ainda fec
   assert.equal(mensagemAutomaticaDeEmpresa('[placeholderMessage]'), false);
   assert.equal(mensagemAutomaticaDeEmpresa('📷 Foto'), false);
   assert.equal(mensagemAutomaticaDeEmpresa('quero a camisa [templateMessage]'), false);
+});
+
+test('29/12: rastreio que não abre de pedido enviado é assunto para uma pessoa; pergunta de quem está comprando não', () => {
+  assert.equal(problemaDeEntrega(['Bom dia', 'o código de rastreio não abre'], true), true);
+  assert.equal(problemaDeEntrega(['minha camisa ainda não chegou'], true), true);
+  assert.equal(problemaDeEntrega(['tem código de rastreio?'], false), false);
+  assert.equal(problemaDeEntrega(['quero ver a da Viradouro'], true), false);
+});
+
+test('conversa passada pela IA segue com pessoa depois que a pausa de 2 h acaba', () => {
+  assert.equal(conversaComPessoa({ humanoAte: AGORA - 1, aguardaPessoa: true }, AGORA), true);
+  assert.equal(conversaComPessoa({ humanoAte: AGORA - 1 }, AGORA), false);
+  assert.equal(conversaComPessoa({ soHumano: true }, AGORA), true);
 });

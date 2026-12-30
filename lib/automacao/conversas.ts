@@ -32,6 +32,11 @@ export type Conversa = {
    */
   soHumano?: boolean;
   naoLidas: number;
+  /**
+   * A IA passou para uma pessoa e ninguém da loja respondeu ainda. Não vence com humanoAte:
+   * a pausa da IA acaba em 2 h, mas o cliente continua esperando uma pessoa.
+   */
+  aguardaPessoa?: boolean;
   /** Última mensagem do contato que ficou sem resposta de propósito (robô ou propaganda de outra empresa). */
   semRespostaId?: string;
   pedidos?: number[]; // pedidos encontrados para este número

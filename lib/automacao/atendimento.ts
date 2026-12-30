@@ -336,6 +336,7 @@ async function atenderComIA(
         c.mensagens.push({ id, de: 'robo', texto: ia.texto!, em: Date.now() });
         if (ia.pedidos) c.pedidos = ia.pedidos;
         if (ia.humano) c.humanoAte = Date.now() + r.silencioHoras * 3_600_000;
+        c.aguardaPessoa = ia.humano ? true : undefined;
       });
       res.respondeu = true;
     }
@@ -353,6 +354,7 @@ async function atenderComIA(
           c.humanoAte = Date.now() + r.silencioHoras * 3_600_000;
           // Calada de propósito: não conta como cliente esperando (o resumo mostra à parte)
           if (ia.semResposta) c.semRespostaId = ultimaDoCliente(c);
+          else c.aguardaPessoa = true;
         });
         // semResposta: a IA decidiu que responder seria pior que ficar calado (robo de
         // outra empresa, propaganda, quem nao e cliente). Nem o aviso padrao sai; a
@@ -622,6 +624,7 @@ export async function processarMensagem(
   res.humano = true;
   conversa = await alterarConversa(numero, (c) => {
     c.humanoAte = Date.now() + r.silencioHoras * 3_600_000;
+    c.aguardaPessoa = true;
   });
   // Com a IA ligada, o cliente sempre recebe um aviso (mesmo sem WHATSAPP_RESPOSTA_HUMANO)
   const aviso = r.humano || (iaLigada ? AVISO_HUMANO_PADRAO : '');
@@ -662,6 +665,7 @@ export async function registrarEco(m: EcoMeta): Promise<ResultadoMensagem> {
     // "Oiii / Bom dia" e ficou sem resposta porque uma mensagem nossa das 07:53 tinha
     // desligado a IA naquela conversa para sempre.
     c.humanoAte = Date.now() + config.whatsapp.respostas.silencioHoras * 3_600_000;
+    c.aguardaPessoa = undefined;
   });
   return { ...res, humano: true };
 }
@@ -686,6 +690,7 @@ export async function responderPeloPainel(numero: string, texto: string): Promis
     // cada mensagem digitada aqui. Passado o silêncio, a IA volta a atender sozinha.
     // Para travar de vez, use o botão "Assumir" (esse sim liga o soHumano).
     cv.humanoAte = Date.now() + config.whatsapp.respostas.silencioHoras * 3_600_000;
+    cv.aguardaPessoa = undefined;
   });
 }
 

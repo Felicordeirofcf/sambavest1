@@ -44,6 +44,23 @@ export function triagemContatoNovo(texto: string, veioDeAnuncio: boolean): Triag
   return { responder: true, motivo: 'contato novo sem sinal de golpe (a IA decide)' };
 }
 
+const FALA_DE_ENTREGA =
+  /rastre|transportadora|encomenda|meu pedido|minha(s)? (camisa|compra)|nao (chegou|veio|abre|atualiza|aparece|recebi)|cade\b|onde (esta|anda)|atras(ad|o)|demora|extravi|devolvid/;
+
+/**
+ * Cliente com pedido já enviado falando da entrega ou do rastreio (29/12): a IA tentou passar para
+ * uma pessoa em 4 mensagens seguidas e o site devolveu todas, porque "rastreio" não estava na lista
+ * de motivos. Sem pedido enviado, a mesma pergunta é de quem está comprando: a IA responde.
+ */
+export function problemaDeEntrega(falas: string[], temPedidoEnviado: boolean): boolean {
+  return temPedidoEnviado && FALA_DE_ENTREGA.test(sem(falas.join('\n')));
+}
+
+/** Passada para uma pessoa (pela loja ou pela IA) e ainda não devolvida nem respondida. */
+export function conversaComPessoa(c: { soHumano?: boolean; humanoAte?: number; aguardaPessoa?: boolean }, agora: number): boolean {
+  return Boolean(c.soHumano || c.aguardaPessoa || (c.humanoAte && c.humanoAte > agora));
+}
+
 /** A mensagem chegou pelo botão de WhatsApp de um anúncio (Click to WhatsApp). */
 export function mensagemDeAnuncio(message: unknown): boolean {
   try {

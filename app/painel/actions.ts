@@ -426,6 +426,7 @@ export async function acaoAtendimento(formData: FormData) {
       if (acao === 'devolver') {
         c.humanoAte = undefined;
         c.soHumano = undefined;
+        c.aguardaPessoa = undefined;
       }
     });
   }

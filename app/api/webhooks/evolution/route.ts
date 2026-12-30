@@ -98,6 +98,7 @@ export async function POST(request: Request) {
       if (!ehDisparo) {
         c.humanoAte = Date.now() + config.whatsapp.respostas.silencioHoras * 3_600_000;
         c.soHumano = true;
+        c.aguardaPessoa = undefined;
       }
     });
     gravadas++;

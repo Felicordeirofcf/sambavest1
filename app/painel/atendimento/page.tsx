@@ -9,6 +9,7 @@ import { semJanela24h } from '../../../lib/automacao/atendimento';
 import { config, integracoes } from '../../../lib/automacao/config';
 import { Conversa, janelaAberta, listarConversas, obterConversa, type Mensagem } from '../../../lib/automacao/conversas';
 import { estadoConexao } from '../../../lib/automacao/evolution';
+import { conversaComPessoa } from '../../../lib/automacao/triagem';
 import { chaveTelefone } from '../../../lib/automacao/whatsapp';
 import { exigirLogin } from '../../../lib/painel/auth';
 import { lerRegistroIA } from '../../../lib/automacao/registroIA';
@@ -49,7 +50,7 @@ type Filtro = (typeof FILTROS)[number][0];
 const ultimaDe = (c: Conversa) => c.mensagens[c.mensagens.length - 1];
 // soHumano não vence: sem ele aqui, o painel dizia "a IA responde" (e escondia o botão de devolver)
 // 2 h depois de uma resposta pelo celular, com a IA ainda travada.
-const comPessoa = (c: Conversa, agora: number) => Boolean(c.soHumano || (c.humanoAte && c.humanoAte > agora));
+const comPessoa = conversaComPessoa;
 const quieta = (c: Conversa) => Boolean(c.semRespostaId && ultimaDe(c)?.id === c.semRespostaId);
 const esperando = (c: Conversa) => ultimaDe(c)?.de === 'cliente' && !quieta(c);
 
@@ -335,7 +336,9 @@ export default async function AtendimentoPainel({
                     {comPessoa(aberta, agora)
                       ? aberta.soHumano
                         ? 'com você · a IA só volta se você devolver'
-                        : `com você até ${hora(aberta.humanoAte!)} · a IA não responde`
+                        : aberta.aguardaPessoa
+                          ? 'a IA passou para você · o cliente espera a sua resposta'
+                          : `com você até ${hora(aberta.humanoAte!)} · a IA não responde`
                       : iaLigada
                         ? 'a IA responde esta conversa'
                         : `+${aberta.numero}`}
